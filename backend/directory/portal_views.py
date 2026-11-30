@@ -54,6 +54,7 @@ class CurrentUserView(APIView):
             "is_superadmin": is_super_admin(user),
             "account_type": profile.account_type,
             "theme": profile.theme,
+            "language": profile.language,
             "has_business": BusinessMember.objects.filter(user=user, business__deleted_at__isnull=True).exists(),
             "avatar": request.build_absolute_uri(profile.avatar.url) if profile.avatar else "",
             "home": home_for(user),
@@ -999,7 +1000,8 @@ class PreferencesView(APIView):
 
     @staticmethod
     def _body(profile):
-        return {"whatsapp_alerts": profile.whatsapp_alerts, "theme": profile.theme, "account_type": profile.account_type}
+        return {"whatsapp_alerts": profile.whatsapp_alerts, "theme": profile.theme, "account_type": profile.account_type,
+                "language": profile.language}
 
     def get(self, request):
         profile, _ = Profile.objects.get_or_create(id=request.user)
@@ -1019,6 +1021,11 @@ class PreferencesView(APIView):
                 return Response({"detail": "Choose one of the listed themes."}, status=status.HTTP_400_BAD_REQUEST)
             profile.theme = request.data["theme"]
             changed.append("theme")
+        if "language" in request.data:
+            if request.data.get("language") not in Profile.Language.values:
+                return Response({"detail": "Choose Gujarati, Hindi or English."}, status=status.HTTP_400_BAD_REQUEST)
+            profile.language = request.data["language"]
+            changed.append("language")
         if "account_type" in request.data:
             if request.data.get("account_type") not in Profile.AccountType.values:
                 return Response({"detail": "Choose resident or business owner."}, status=status.HTTP_400_BAD_REQUEST)

@@ -50,7 +50,7 @@ class OTPAuthTests(TestCase):
 
         verify = self.client.post(
             "/api/auth/otp/verify/",
-            {"mobile": "9876543210", "code": sent_codes[0][1]},
+            {"mobile": "9876543210", "code": sent_codes[0][1], "intent": "signup"},
             format="json",
         )
         self.assertEqual(verify.status_code, 200)
@@ -148,7 +148,7 @@ class GoogleLoginTests(TestCase):
         from django.test import override_settings
         with override_settings(GOOGLE_CLIENT_ID="test-client.apps.googleusercontent.com"), \
                 mock.patch("accounts.google.fetch_token_info", return_value=claims):
-            return self.client.post("/api/auth/google/", {"credential": "x" * 40}, format="json")
+            return self.client.post("/api/auth/google/", {"credential": "x" * 40, "intent": "signup"}, format="json")
 
     def test_new_google_user_gets_token_and_account(self):
         response = self.login(self.claims)
@@ -196,7 +196,7 @@ class DemoEmailLoginTests(TestCase):
         self.client = APIClient()
 
     def post(self, email):
-        return self.client.post("/api/auth/demo-email/", {"email": email}, format="json")
+        return self.client.post("/api/auth/demo-email/", {"email": email, "intent": "signup"}, format="json")
 
     @override_settings(DEMO_EMAIL_LOGIN=False)
     def test_disabled_by_default(self):
@@ -279,6 +279,13 @@ class EmailPasswordAuthTests(TestCase):
         self.assertEqual(ok.status_code, 200)
         self.assertEqual(ok.json()["theme"], "dark")
 
+    def test_language_preference_is_saved_per_account(self):
+        self.register()
+        self.assertEqual(self.client.get("/api/auth/me/").json()["language"], "")  # new: app shows Gujarati
+        self.assertEqual(self.client.patch("/api/me/preferences/", {"language": "hi"}, format="json").json()["language"], "hi")
+        self.assertEqual(self.client.patch("/api/me/preferences/", {"language": "fr"}, format="json").status_code, 400)
+        self.assertEqual(self.client.get("/api/auth/me/").json()["language"], "hi")
+
     def test_clear_errors(self):
         self.assertEqual(self.register(email="not-an-email").json()["field"], "email")
         self.assertEqual(self.register(name="").json()["field"], "name")
@@ -294,7 +301,9 @@ class EmailPasswordAuthTests(TestCase):
         self.assertEqual(wrong.status_code, 400)
         self.assertEqual(wrong.json()["detail"], "Email or password is incorrect.")
         missing = self.client.post("/api/auth/email/login/", {"email": "nobody@example.com", "password": "whatever-123"}, format="json")
-        self.assertEqual(missing.json()["detail"], "Email or password is incorrect.")
+        self.assertEqual(missing.status_code, 404)
+        self.assertEqual(missing.json()["code"], "no_account")
+        self.assertIn("sign up first", missing.json()["detail"])
 
     def test_staff_can_log_in_with_username(self):
         User.objects.create_user(username="ops", password="Ops-pass-2026", is_staff=True)
@@ -339,7 +348,7 @@ class GoogleOnlyTests(TestCase):
         from unittest import mock
         with override_settings(GOOGLE_CLIENT_ID="test-client.apps.googleusercontent.com"), \
                 mock.patch("accounts.google.fetch_token_info", return_value=claims):
-            return self.client.post("/api/auth/google/", {"credential": "x" * 40, **body}, format="json")
+            return self.client.post("/api/auth/google/", {"credential": "x" * 40, "intent": "signup", **body}, format="json")
 
     def test_new_user_gets_identity_profile_and_chosen_role(self):
         from accounts.models import Profile, SocialIdentity
@@ -376,6 +385,31 @@ class GoogleOnlyTests(TestCase):
             data = self.client.get("/api/auth/config/").json()
         self.assertEqual(data, {"google_client_id": "abc.apps.googleusercontent.com", "google_enabled": True, "password_login": False})
 
+    def test_login_without_signup_is_refused_and_creates_nothing(self):
+        from accounts.models import Profile, SocialIdentity
+        with override_settings(GOOGLE_CLIENT_ID="test-client.apps.googleusercontent.com"), \
+                patch("accounts.google.fetch_token_info", return_value=self.claims):
+            for body in ({}, {"intent": "login"}, {"intent": "anything"}):
+                response = self.client.post("/api/auth/google/", {"credential": "x" * 40, **body}, format="json")
+                self.assertEqual(response.status_code, 404, body)
+                self.assertEqual(response.json()["code"], "no_account")
+        self.assertEqual(User.objects.count(), 0)
+        self.assertEqual(Profile.objects.count(), 0)
+        self.assertEqual(SocialIdentity.objects.count(), 0)
+        self.assertIn(self.client.get("/api/auth/me/").status_code, (401, 403))
+
+    def test_signup_then_login_works(self):
+        self.assertEqual(self.login(self.claims).status_code, 200)
+        self.client.post("/api/auth/logout/")
+        self.assertIn(self.client.get("/api/auth/me/").status_code, (401, 403))
+        from unittest import mock
+        with override_settings(GOOGLE_CLIENT_ID="test-client.apps.googleusercontent.com"), \
+                mock.patch("accounts.google.fetch_token_info", return_value=self.claims):
+            again = self.client.post("/api/auth/google/", {"credential": "x" * 40, "intent": "login"}, format="json")
+        self.assertEqual(again.status_code, 200, again.content)
+        self.assertFalse(again.json()["new"])
+        self.assertEqual(self.client.get("/api/auth/me/").status_code, 200)
+
     def test_dashboards_need_sign_in(self):
         self.assertIn(self.client.get("/api/auth/me/").status_code, (401, 403))
         self.assertIn(self.client.get("/api/owner/businesses/").status_code, (401, 403))
@@ -395,7 +429,7 @@ class SuperAdminBootstrapTests(TestCase):
                   "email": email, "email_verified": "true", "sub": sub, "name": "Owner Person"}
         with override_settings(GOOGLE_CLIENT_ID="cid.apps.googleusercontent.com", SUPERADMIN_EMAILS={"boss@example.com"}), \
                 mock.patch("accounts.google.fetch_token_info", return_value=claims):
-            return self.client.post("/api/auth/google/", {"credential": "x" * 40, "account_type": "resident"}, format="json")
+            return self.client.post("/api/auth/google/", {"credential": "x" * 40, "account_type": "resident", "intent": "signup"}, format="json")
 
     def test_configured_email_becomes_superadmin_and_lands_on_admin(self):
         response = self.login("Boss@Example.com", "g-boss")

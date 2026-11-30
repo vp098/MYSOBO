@@ -5,9 +5,15 @@ const API_BASE = "/api";
 
 export class ApiError extends Error {
   status: number;
-  constructor(message: string, status: number) {
+  /** Machine-readable reason from the API, e.g. "no_account" or "exists". */
+  code: string;
+  /** Form field the error belongs to, when the API names one. */
+  field: string;
+  constructor(message: string, status: number, code = "", field = "") {
     super(message);
     this.status = status;
+    this.code = code;
+    this.field = field;
   }
 }
 
@@ -37,8 +43,8 @@ export async function apiRequest<T>(path: string, init: RequestInit = {}): Promi
   if (UNSAFE.has(method)) headers.set("X-CSRFToken", await csrfToken());
   const response = await fetch(`${API_BASE}/${path.replace(/^\/+/, "")}`, { ...init, headers, credentials: "same-origin" });
   if (!response.ok) {
-    const body = await response.json().catch(() => null) as { detail?: string } | null;
-    throw new ApiError(body?.detail ?? `API request failed: ${response.status}`, response.status);
+    const body = await response.json().catch(() => null) as { detail?: string; code?: string; field?: string } | null;
+    throw new ApiError(body?.detail ?? `API request failed: ${response.status}`, response.status, body?.code ?? "", body?.field ?? "");
   }
   if (response.status === 204) return undefined as T;
   return response.json() as Promise<T>;
@@ -251,6 +257,8 @@ export type PortalUser = {
   is_superadmin: boolean;
   account_type: "resident" | "business_owner";
   theme: "warm" | "neutral" | "light" | "dark";
+  /** Saved language ("" until the person picks one; the app then shows Gujarati). */
+  language?: "" | "gu" | "en" | "hi";
   has_business: boolean;
   home: string;
   avatar?: string;

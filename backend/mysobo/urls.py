@@ -9,7 +9,7 @@ from accounts.notification_views import NotificationsReadView, NotificationsView
 from drf_spectacular.views import SpectacularAPIView, SpectacularSwaggerView
 from rest_framework.authtoken.views import obtain_auth_token
 from accounts.views import AuthConfigView, DemoEmailLoginView, EmailLoginView, EmailRegisterView, GoogleLoginView, OTPRequestView, OTPVerifyView
-from support.views import AdminTicketActionView, AdminTicketsView, TicketDetailView, TicketReplyView, TicketsView
+from support.views import AdminTicketActionView, AdminTicketsView, TicketAttachmentView, TicketDetailView, TicketReplyView, TicketsView
 from directory.views import SearchSuggestView
 from directory.manage_views import AdminCatalogItemView, AdminCatalogView, AdminUserUpdateView, OwnerCatalogItemView, OwnerCatalogView
 from directory.insights import AdminOverviewView, AdminUsersView, MyActivityView, MyProfileView, OffersFeedView
@@ -88,6 +88,7 @@ urlpatterns = [
     path("api/support/tickets/", TicketsView.as_view(), name="support-tickets"),
     path("api/support/tickets/<uuid:ticket_id>/", TicketDetailView.as_view(), name="support-ticket"),
     path("api/support/tickets/<uuid:ticket_id>/reply/", TicketReplyView.as_view(), name="support-ticket-reply"),
+    path("api/support/tickets/<uuid:ticket_id>/attachment/", TicketAttachmentView.as_view(), name="support-ticket-attachment"),
     path("api/admin/tickets/", AdminTicketsView.as_view(), name="admin-tickets"),
     path("api/admin/tickets/<uuid:ticket_id>/", AdminTicketActionView.as_view(), name="admin-ticket-action"),
     path("api/invoices/<uuid:invoice_id>/pdf/", InvoicePdfView.as_view(), name="invoice-pdf"),

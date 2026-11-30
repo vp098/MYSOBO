@@ -53,11 +53,13 @@ export type GoogleState = "loading" | "ready" | "not_configured" | "load_failed"
  * network errors are all reported; closing Google's window simply leaves the
  * button in place (Google does not report a cancelled pop-up).
  */
-export function GoogleSignIn({ accountType, signup = false, onSuccess, onState }: {
+export function GoogleSignIn({ accountType, signup = false, onSuccess, onState, onNoAccount }: {
   accountType?: "resident" | "business_owner";
   signup?: boolean;
   onSuccess: (result: LoginResult & { new?: boolean }) => void;
   onState?: (state: GoogleState) => void;
+  /** Login only: this Google account has never signed up. The server creates nothing in that case. */
+  onNoAccount?: () => void;
 }) {
   const { t, lang } = useT();
   const holder = useRef<HTMLDivElement>(null);
@@ -70,6 +72,10 @@ export function GoogleSignIn({ accountType, signup = false, onSuccess, onState }
   typeRef.current = accountType;
   const successRef = useRef(onSuccess);
   successRef.current = onSuccess;
+  const noAccountRef = useRef(onNoAccount);
+  noAccountRef.current = onNoAccount;
+  const signupRef = useRef(signup);
+  signupRef.current = signup;
 
   useEffect(() => { onState?.(state); }, [state, onState]);
 
@@ -86,9 +92,17 @@ export function GoogleSignIn({ accountType, signup = false, onSuccess, onState }
           setError("");
           setPending(true);
           try {
-            successRef.current(await apiPost<LoginResult & { new?: boolean }>("/auth/google/", { credential, account_type: typeRef.current }));
+            successRef.current(await apiPost<LoginResult & { new?: boolean }>("/auth/google/", {
+              credential,
+              account_type: typeRef.current,
+              intent: signupRef.current ? "signup" : "login",
+            }));
           } catch (cause) {
-            if (cause instanceof ApiError && cause.status === 403) setError(t("au.blocked"));
+            if (cause instanceof ApiError && cause.code === "no_account") {
+              if (noAccountRef.current) noAccountRef.current();
+              else setError(t("au.noAccountBody"));
+            }
+            else if (cause instanceof ApiError && cause.status === 403) setError(t("au.blocked"));
             else if (cause instanceof ApiError && cause.status === 503) setError(t("au.notConfigured"));
             else if (cause instanceof ApiError && cause.status === 409) setError(cause.message);
             else if (cause instanceof ApiError && cause.status === 400) setError(t("au.googleRejected"));

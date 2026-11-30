@@ -546,6 +546,8 @@ RAZORPAY_ENABLED = bool(RAZORPAY_KEY_ID and RAZORPAY_KEY_SECRET)
 INVOICE_SELLER_NAME = env("INVOICE_SELLER_NAME", "MySobo") or "MySobo"
 INVOICE_SELLER_ADDRESS = env("INVOICE_SELLER_ADDRESS", "South Bopal, Ahmedabad, Gujarat") or ""
 INVOICE_SELLER_GSTIN = (env("INVOICE_SELLER_GSTIN", "") or "").strip().upper()
+INVOICE_SELLER_EMAIL = (env("INVOICE_SELLER_EMAIL", "") or "").strip()
+INVOICE_SELLER_PHONE = (env("INVOICE_SELLER_PHONE", "") or "").strip()
 # The app is served from the Vercel address and, once DNS points there, from
 # FRONTEND_URL (custom domain, with and without www). Trust all of them so
 # switching domains never breaks logout or saves with "CSRF Failed".

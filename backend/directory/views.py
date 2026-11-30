@@ -745,9 +745,11 @@ class SearchSuggestView(APIView):
             "subcategory": item.subcategory.name if item.subcategory_id else "",
             "verified": item.verification_level >= 2,
         } for item in qs[:6]]
+        from .search import expand
         category_q = Q()
         for word in used:
-            category_q |= Q(name__icontains=word)
+            for term in expand(word):  # Gujarati/Hindi words also suggest English category names
+                category_q |= Q(name__icontains=term)
         categories = [{"slug": item.slug, "name": item.name, "kind": "service" if item.supports_services else "product"}
                       for item in Category.objects.filter(category_q, active=True).order_by("priority", "name")[:4]] if used else []
         subs = [{"slug": item.slug, "name": item.name, "category": item.category.name, "category_slug": item.category.slug}

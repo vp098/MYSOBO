@@ -25,7 +25,7 @@ class Ticket(models.Model):
         OTHER = "other", "Something else"
 
     class Status(models.TextChoices):
-        OPEN = "open", "Open"
+        OPEN = "open", "Pending"
         IN_PROGRESS = "in_progress", "In progress"
         WAITING = "waiting", "Waiting for your reply"
         RESOLVED = "resolved", "Resolved"
@@ -43,6 +43,10 @@ class Ticket(models.Model):
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
     resolved_at = models.DateTimeField(null=True, blank=True)
+    # Optional screenshot or PDF. Kept in private storage and only served to the
+    # ticket owner and super admins through /api/support/tickets/<id>/attachment/.
+    attachment = models.FileField(upload_to="support-attachments/", blank=True, default="", db_default="", max_length=300)
+    attachment_name = models.CharField(max_length=200, blank=True, default="", db_default="")
 
     class Meta:
         indexes = [

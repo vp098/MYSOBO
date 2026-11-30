@@ -62,8 +62,19 @@ class OwnerCategoryTests(TestCase):
         self.assertEqual(self.add("x").status_code, 400)
         self.assertEqual(self.add("visit http://spam.example").status_code, 400)
         self.assertEqual(self.add("12345").status_code, 400)
-        self.assertEqual(self.client.post("/api/owner/categories/", {"name": "Tailor"}, format="json").status_code, 400)
+        self.assertEqual(self.client.post("/api/owner/categories/", {"name": "Tailor", "category_id": "not-a-uuid"}, format="json").status_code, 400)
         self.assertIn(APIClient().post("/api/owner/categories/", {"name": "Tailor", "category_id": str(self.beauty.id)}, format="json").status_code, (401, 403))
+
+    def test_main_category_is_optional(self):
+        # "It belongs under" may be left empty: the name is saved under the internal "Other" category.
+        response = self.client.post("/api/owner/categories/", {"name": "Tailor"}, format="json")
+        self.assertEqual(response.status_code, 201, response.content)
+        other = Category.objects.get(slug="other")
+        self.assertEqual(response.json()["category_id"], str(other.id))
+        self.assertTrue(Subcategory.objects.filter(category=other, name="Tailor").exists())
+        again = self.client.post("/api/owner/categories/", {"name": "Bakery", "category_id": ""}, format="json")
+        self.assertEqual(again.status_code, 201)
+        self.assertEqual(Category.objects.filter(slug="other").count(), 1)
 
     def test_admin_can_hide_rename_and_hidden_names_stay_blocked(self):
         sub_id = self.add("Nail Art").json()["subcategory_id"]

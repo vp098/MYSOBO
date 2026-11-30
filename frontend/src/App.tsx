@@ -1206,18 +1206,22 @@ export function EditBusinessForm({ business, onSubmit, open = false, pending = f
   );
 }
 
-export function BusinessForm({ onSubmit, defaultKind = "service", pending = false, extra, submitLabel }: {
+export function BusinessForm({ onSubmit, defaultKind = "service", pending = false, extra, submitLabel, formId, hideSubmit = false }: {
   onSubmit: (event: FormEvent<HTMLFormElement>) => void;
   defaultKind?: Business["kind"];
   pending?: boolean;
   extra?: ReactNode;
   submitLabel?: string;
+  /** Lets a button outside the form (e.g. the wizard's Next) submit it with form={formId}. */
+  formId?: string;
+  /** Hide the built-in submit button when the page supplies its own. */
+  hideSubmit?: boolean;
 }) {
   const { data } = useQuery({ queryKey: ["categories"], queryFn: () => apiGet<Category[]>("/categories/") });
   const { t } = useT();
   const choices = data ?? [];
   return (
-    <form className="stackForm" onSubmit={onSubmit} aria-busy={pending}>
+    <form id={formId} className="stackForm" onSubmit={onSubmit} aria-busy={pending}>
       <label>{t("form.name")}<input name="name" required maxLength={200} /></label>
       <BusinessClassificationFields categories={choices} defaultKind={defaultKind} />
       <label>{t("form.description")}<textarea name="description" rows={3} /></label>
@@ -1225,7 +1229,7 @@ export function BusinessForm({ onSubmit, defaultKind = "service", pending = fals
       <label>{t("form.whatsapp")}<input name="whatsapp" inputMode="tel" /></label>
       <label>{t("form.address")}<input name="address" /></label>
       {extra}
-      <button className="button" type="submit" disabled={pending}>{submitLabel ?? t("form.create")}</button>
+      {!hideSubmit && <button className="button" type="submit" disabled={pending}>{submitLabel ?? t("form.create")}</button>}
     </form>
   );
 }

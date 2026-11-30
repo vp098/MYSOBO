@@ -42,6 +42,8 @@ const messages = {
   "cp.addTitle": ["Add a new category", "નવી કેટેગરી ઉમેરો", "नई कैटेगरी जोड़ें"],
   "cp.newName": ["Category name", "કેટેગરીનું નામ", "कैटेगरी का नाम"],
   "cp.newNameHint": ["For example: Mehndi artist", "દા.ત.: મહેંદી આર્ટિસ્ટ", "जैसे: मेहंदी आर्टिस्ट"],
+  "cp.parentOptional": ["It belongs under (optional)", "કઈ મુખ્ય કેટેગરીમાં આવે છે (વૈકલ્પિક)", "किस मुख्य कैटेगरी में आती है (वैकल्पिक)"],
+  "cp.parentSkip": ["Not sure / skip", "ખબર નથી / છોડો", "पता नहीं / छोड़ें"],
   "cp.parent": ["It belongs under", "કઈ મુખ્ય કેટેગરીમાં આવે છે", "किस मुख्य कैटेगरी में आती है"],
   "cp.shared": ["New categories are added to the shared list for every business owner. The SOBO team may tidy the name.", "નવી કેટેગરી બધા વ્યવસાય માલિકોની યાદીમાં ઉમેરાય છે. SOBO ટીમ નામ સુધારી શકે છે.", "नई कैटेगरी सभी व्यवसाय मालिकों की सूची में जुड़ती है। SOBO टीम नाम सुधार सकती है।"],
   "cp.back": ["Back to list", "યાદીમાં પાછા", "सूची पर वापस"],
@@ -51,6 +53,13 @@ const messages = {
   "cp.needName": ["Type the category name.", "કેટેગરીનું નામ લખો.", "कैटेगरी का नाम लिखें।"],
   "cp.added": ["“{name}” was added and selected.", "“{name}” ઉમેરાઈ અને પસંદ થઈ.", "“{name}” जोड़ी गई और चुनी गई।"],
   "cp.existing": ["“{name}” already exists, so we selected it.", "“{name}” પહેલેથી છે, તેથી તે પસંદ કરી.", "“{name}” पहले से है, इसलिए उसे चुन लिया।"],
+  "orb.label": ["Everything South Bopal needs", "સાઉથ બોપલની દરેક જરૂરિયાત", "साउथ बोपल की हर ज़रूरत"],
+  "orb.message": ["SOBO brings everything South Bopal needs into one convenient digital platform: shopping and daily needs, food and dining, parks and lifestyle, health and medical, and home services.", "SOBO સાઉથ બોપલની દરેક જરૂરિયાત એક જ સરળ ડિજિટલ પ્લેટફોર્મ પર લાવે છે: શોપિંગ અને રોજિંદી જરૂરિયાતો, ખાણી-પીણી, પાર્ક અને લાઇફસ્ટાઇલ, આરોગ્ય અને મેડિકલ, અને ઘર સેવાઓ.", "SOBO साउथ बोपल की हर ज़रूरत एक ही आसान डिजिटल प्लेटफ़ॉर्म पर लाता है: शॉपिंग और रोज़मर्रा की ज़रूरतें, खाना-पीना, पार्क और लाइफ़स्टाइल, स्वास्थ्य और मेडिकल, और होम सर्विसेज़।"],
+  "orb.shopping": ["Shopping & Daily Needs", "શોપિંગ અને રોજિંદી જરૂરિયાતો", "शॉपिंग और रोज़मर्रा की ज़रूरतें"],
+  "orb.food": ["Food & Dining", "ખાણી-પીણી", "खाना-पीना"],
+  "orb.parks": ["Parks & Lifestyle", "પાર્ક અને લાઇફસ્ટાઇલ", "पार्क और लाइफ़स्टाइल"],
+  "orb.health": ["Health & Medical", "આરોગ્ય અને મેડિકલ", "स्वास्थ्य और मेडिकल"],
+  "orb.home": ["Home Services", "ઘર સેવાઓ", "होम सर्विसेज़"],
   "nt.label": ["Notifications", "સૂચનાઓ", "सूचनाएँ"],
   "nt.labelUnread": ["Notifications, {n} unread", "સૂચનાઓ, {n} વાંચી નથી", "सूचनाएँ, {n} अपठित"],
   "nt.title": ["Notifications", "સૂચનાઓ", "सूचनाएँ"],
@@ -59,6 +68,8 @@ const messages = {
   "nt.empty": ["No notifications yet. New invoices and application updates appear here.", "હજી કોઈ સૂચના નથી. નવા ઇન્વૉઇસ અને અરજીના અપડેટ અહીં દેખાશે.", "अभी कोई सूचना नहीं। नए इनवॉइस और आवेदन अपडेट यहाँ दिखेंगे।"],
   "nt.viewInvoice": ["View invoice", "ઇન્વૉઇસ જુઓ", "इनवॉइस देखें"],
   "nt.payNow": ["Pay now", "હમણાં ચૂકવો", "अभी भुगतान करें"],
+  "nt.readResponse": ["Read full response", "આખો જવાબ વાંચો", "पूरा जवाब पढ़ें"],
+  "nt.openTicket": ["Open request", "વિનંતી ખોલો", "अनुरोध खोलें"],
   "ob.needCategory": ["Choose a category, or add yours if it is missing.", "કેટેગરી પસંદ કરો, અથવા ન હોય તો તમારી ઉમેરો.", "कैटेगरी चुनें, या न हो तो अपनी जोड़ें।"],
   "ob.needPhone": ["Add a phone or WhatsApp number so residents can reach you.", "ફોન કે WhatsApp નંબર ઉમેરો જેથી રહેવાસીઓ સંપર્ક કરી શકે.", "फ़ोन या WhatsApp नंबर जोड़ें ताकि निवासी संपर्क कर सकें।"],
   "ob.needPhoto": ["Add at least one photo", "ઓછામાં ઓછો એક ફોટો ઉમેરો", "कम से कम एक फ़ोटो जोड़ें"],
@@ -230,12 +241,23 @@ const messages = {
   "sp.cat.technical": ["Something is not working", "કંઈક કામ કરતું નથી", "कुछ काम नहीं कर रहा"],
   "sp.cat.report": ["Report a business", "વ્યવસાયની ફરિયાદ", "व्यवसाय की शिकायत"],
   "sp.cat.other": ["Something else", "બીજું કંઈક", "कुछ और"],
-  "sp.st.open": ["Open", "ખુલ્લી", "खुली"],
+  "sp.st.open": ["Pending", "બાકી", "लंबित"],
   "sp.st.in_progress": ["In progress", "કામ ચાલુ", "काम जारी"],
   "sp.st.waiting": ["Waiting for your reply", "તમારા જવાબની રાહ", "आपके जवाब का इंतज़ार"],
   "sp.st.resolved": ["Resolved", "ઉકેલાઈ ગઈ", "हल हो गई"],
   "sp.st.closed": ["Closed", "બંધ", "बंद"],
   "sp.subject": ["Subject", "વિષય", "विषय"],
+  "sp.attach": ["Screenshot or file (optional)", "સ્ક્રીનશૉટ કે ફાઇલ (વૈકલ્પિક)", "स्क्रीनशॉट या फ़ाइल (वैकल्पिक)"],
+  "sp.attachPick": ["Attach a screenshot or PDF", "સ્ક્રીનશૉટ કે PDF જોડો", "स्क्रीनशॉट या PDF जोड़ें"],
+  "sp.attachHint": ["JPG, PNG, WebP or PDF. Photos are resized automatically; PDFs up to 3.5 MB.", "JPG, PNG, WebP કે PDF. ફોટા આપમેળે નાના થાય છે; PDF 3.5 MB સુધી.", "JPG, PNG, WebP या PDF. फ़ोटो अपने-आप छोटी होती है; PDF 3.5 MB तक।"],
+  "sp.attachType": ["Attach a screenshot (JPG, PNG, WebP) or a PDF.", "સ્ક્રીનશૉટ (JPG, PNG, WebP) કે PDF જોડો.", "स्क्रीनशॉट (JPG, PNG, WebP) या PDF जोड़ें।"],
+  "sp.attachTooBig": ["This PDF is larger than 3.5 MB. Please attach a smaller file or a screenshot.", "આ PDF 3.5 MB થી મોટી છે. નાની ફાઇલ કે સ્ક્રીનશૉટ જોડો.", "यह PDF 3.5 MB से बड़ी है। छोटी फ़ाइल या स्क्रीनशॉट जोड़ें।"],
+  "sp.attachFailed": ["Your request was sent, but the attachment could not be uploaded. You can describe it in a reply.", "તમારી વિનંતી મોકલાઈ, પણ જોડાણ અપલોડ ન થયું. જવાબમાં વિગત લખી શકો છો.", "आपका अनुरोध भेजा गया, पर अटैचमेंट अपलोड नहीं हुआ। जवाब में बता सकते हैं।"],
+  "sp.remove": ["Remove", "દૂર કરો", "हटाएँ"],
+  "sp.viewAttachment": ["Attachment", "જોડાણ", "अटैचमेंट"],
+  "sp.createdTitle": ["Your complaint has been submitted", "તમારી ફરિયાદ મોકલાઈ ગઈ છે", "आपकी शिकायत भेज दी गई है"],
+  "sp.ticketId": ["Ticket ID", "ટિકિટ ID", "टिकट ID"],
+  "sp.track": ["Track status", "સ્થિતિ જુઓ", "स्थिति देखें"],
   "sp.description": ["What happened?", "શું થયું?", "क्या हुआ?"],
   "sp.noListing": ["Not about a listing", "લિસ્ટિંગ વિશે નથી", "लिस्टिंग के बारे में नहीं"],
   "sp.submit": ["Send request", "વિનંતી મોકલો", "अनुरोध भेजें"],
@@ -1033,6 +1055,13 @@ const messages = {
   "au.errPasswordLogin": ["Enter your password.", "તમારો પાસવર્ડ લખો.", "अपना पासवर्ड लिखें।"],
   "au.exists": ["You already have an account with this email.", "આ ઇમેઇલ સાથે તમારું એકાઉન્ટ પહેલેથી છે.", "इस ईमेल से आपका खाता पहले से है।"],
   "au.asideTitle": ["Everything South Bopal needs, in one trusted place", "સાઉથ બોપલની દરેક જરૂરિયાત, એક વિશ્વસનીય જગ્યાએ", "साउथ बोपल की हर ज़रूरत, एक भरोसेमंद जगह पर"],
+  "au.chooseMode": ["Sign up or log in", "સાઇન અપ કે લૉગ ઇન", "साइन अप या लॉग इन"],
+  "au.noAccountTitle": ["No account found", "કોઈ એકાઉન્ટ મળ્યું નથી", "कोई खाता नहीं मिला"],
+  "au.noAccountBody": ["You have not signed up with SOBO yet. Please create your free account first, then you can log in any time.", "તમે હજી SOBO પર સાઇન અપ કર્યું નથી. પહેલાં તમારું મફત એકાઉન્ટ બનાવો, પછી ગમે ત્યારે લૉગ ઇન કરી શકશો.", "आपने अभी SOBO पर साइन अप नहीं किया है। पहले अपना मुफ़्त खाता बनाएँ, फिर कभी भी लॉग इन कर सकते हैं।"],
+  "au.goSignup": ["Sign up now", "હમણાં સાઇન અપ કરો", "अभी साइन अप करें"],
+  "au.orEmail": ["or continue with email", "અથવા ઇમેઇલથી આગળ વધો", "या ईमेल से आगे बढ़ें"],
+  "au.wrongPassword": ["That password is not right. Please try again.", "પાસવર્ડ ખોટો છે. ફરી પ્રયત્ન કરો.", "पासवर्ड सही नहीं है। फिर से कोशिश करें।"],
+  "au.tooMany": ["Too many attempts. Please wait a minute and try again.", "ઘણા પ્રયત્નો થયા. એક મિનિટ રાહ જોઈ ફરી પ્રયત્ન કરો.", "बहुत ज़्यादा कोशिशें। एक मिनट रुककर फिर कोशिश करें।"],
   "au.perk5": ["Every listing checked by the MySobo team", "દરેક લિસ્ટિંગ MySobo ટીમ દ્વારા ચકાસાયેલ", "हर लिस्टिंग MySobo टीम द्वारा जाँची गई"],
   "au.footer": ["© 2026 MySobo · South Bopal, Ahmedabad", "© 2026 MySobo · સાઉથ બોપલ, અમદાવાદ", "© 2026 MySobo · साउथ बोपल, अहमदाबाद"],
   "ov.morning": ["Good morning, {name}", "સુપ્રભાત, {name}", "सुप्रभात, {name}"],
@@ -1128,6 +1157,17 @@ const LANG_INDEX: Record<Lang, 0 | 1 | 2> = { en: 0, gu: 1, hi: 2 };
 function isLang(value: unknown): value is Lang {
   return value === "gu" || value === "en" || value === "hi";
 }
+
+/** True when this browser has a language the person picked (or that was restored from their account). */
+export function hasSavedLanguage() {
+  try {
+    return isLang(localStorage.getItem(STORAGE_KEY));
+  } catch {
+    return false;
+  }
+}
+
+export { isLang };
 
 function initialLang(): Lang {
   try {
