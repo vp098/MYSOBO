@@ -2775,3 +2775,100 @@ button, .button, .smallButton, .statusPill, .subcategoryChip, .kindTabs button, 
 .payBanner { margin: 0 0 12px; padding: 10px 12px; border-radius: 10px; font-size: 14px; border: 1px solid #DCE8DF; background: #EAF8ED; color: #1F613B; }
 .payBanner.bad { background: #FEF3F2; border-color: #FDA29B; color: #B42318; }
 .payBanner.info { background: #FCFEFB; color: #4A544C; }
+
+/* ---------- Searchable category picker ---------- */
+.pickField { display: grid; gap: 7px; color: var(--on-surface-variant); font-size: 14px; font-weight: 700; min-width: 0; }
+.cpField { position: relative; min-width: 0; }
+.cpTrigger { display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%; min-height: 44px; padding: 10px 12px; border: 1px solid var(--outline-variant); border-radius: 12px; background: var(--card); color: var(--on-surface); font: inherit; font-weight: 500; text-align: left; cursor: pointer; }
+.cpTrigger span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cpTrigger.empty span { color: var(--on-surface-variant); }
+.cpTrigger[aria-expanded="true"], .cpTrigger:focus-visible { border-color: var(--primary); outline: 2px solid color-mix(in srgb, var(--primary) 25%, transparent); }
+.cpNote { display: block; margin-top: 6px; color: var(--primary); font-weight: 600; }
+.cpPanel { position: absolute; top: calc(100% + 6px); left: 0; right: 0; z-index: 35; display: grid; overflow: hidden; border-radius: 14px; background: var(--card); box-shadow: 0 16px 40px rgba(15, 58, 34, .18), inset 0 0 0 1px var(--outline-variant); }
+.cpSearch { display: flex; align-items: center; gap: 8px; padding: 8px 10px; border-bottom: 1px solid var(--outline-variant); color: var(--on-surface-variant); }
+.stackForm .cpSearch input, .cpSearch input { flex: 1; min-width: 0; min-height: 40px; border: 0; padding: 6px 2px; background: transparent; color: var(--on-surface); font: inherit; font-weight: 500; outline: none; }
+.cpClear { display: grid; place-items: center; width: 32px; height: 32px; border: 0; border-radius: 50%; background: var(--surface-container-high); color: var(--on-surface-variant); cursor: pointer; }
+.cpList { max-height: min(320px, 45vh); margin: 0; padding: 6px; overflow-y: auto; overscroll-behavior: contain; list-style: none; }
+.cpList li { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 44px; padding: 8px 10px; border-radius: 10px; color: var(--on-surface); cursor: pointer; }
+.cpList li span { display: grid; min-width: 0; }
+.cpList li b { font-weight: 600; overflow-wrap: anywhere; }
+.cpList li small { color: var(--on-surface-variant); font-weight: 500; font-size: 12.5px; }
+.cpList li.sub { padding-left: 22px; }
+.cpList li.main b { font-weight: 700; }
+.cpList li.active { background: var(--surface-container-high); }
+.cpList li[aria-selected="true"] { color: var(--primary); }
+.cpList .cpEmpty { cursor: default; color: var(--on-surface-variant); font-weight: 500; }
+.cpAdd { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 52px; padding: 10px 14px; border: 0; border-top: 1px solid var(--outline-variant); background: var(--primary-container); color: var(--primary); font: inherit; text-align: left; cursor: pointer; }
+.cpAdd span { display: grid; }
+.cpAdd small { color: var(--on-surface-variant); font-weight: 500; }
+.cpAddForm { display: grid; gap: 12px; padding: 14px; }
+.cpAddTitle { margin: 0; color: var(--on-surface); font-size: 15px; }
+.cpAddActions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
+.cpRename { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.cpRename input { min-height: 36px; padding: 4px 10px; border: 1px solid var(--outline-variant); border-radius: 10px; }
+
+/* ---------- Notification bell ---------- */
+.ntWrap { position: relative; flex: none; }
+.ntBell { position: relative; display: grid; place-items: center; width: 42px; height: 42px; border: 1px solid var(--outline-variant); border-radius: 50%; background: var(--card); color: var(--on-surface); cursor: pointer; }
+.ntBell:hover, .ntBell[aria-expanded="true"] { border-color: var(--primary); color: var(--primary); }
+.ntCount { position: absolute; top: -4px; right: -4px; display: grid; place-items: center; min-width: 20px; height: 20px; padding: 0 5px; border-radius: 999px; background: #D92D20; color: #fff; font-family: var(--font-ui); font-size: 11px; font-weight: 800; box-shadow: 0 0 0 2px var(--card); }
+.ntPanel { position: absolute; top: calc(100% + 8px); right: 0; z-index: 45; display: grid; grid-template-rows: auto minmax(0, 1fr); width: min(380px, calc(100vw - 24px)); max-height: min(520px, calc(100dvh - 90px)); overflow: hidden; border-radius: 16px; background: var(--card); box-shadow: 0 16px 40px rgba(15, 58, 34, .2), inset 0 0 0 1px var(--outline-variant); }
+.ntHead { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 12px 14px; border-bottom: 1px solid var(--outline-variant); }
+.ntAll { display: inline-flex; align-items: center; gap: 6px; min-height: 36px; padding: 0 10px; border: 0; border-radius: 999px; background: none; color: var(--primary); font: inherit; font-size: 13px; font-weight: 700; cursor: pointer; }
+.ntList { margin: 0; padding: 6px; overflow-y: auto; overscroll-behavior: contain; list-style: none; }
+.ntList li { border-radius: 12px; }
+.ntList li.unread { background: color-mix(in srgb, var(--primary-container) 55%, transparent); }
+.ntList li + li { margin-top: 4px; }
+.ntItem { display: flex; gap: 10px; width: 100%; padding: 10px; border: 0; background: none; color: var(--on-surface); font: inherit; text-align: left; cursor: pointer; }
+.ntDot { flex: none; width: 9px; height: 9px; margin-top: 6px; border-radius: 50%; background: var(--primary); }
+.ntText { display: grid; gap: 3px; min-width: 0; }
+.ntText b { font-size: 14px; overflow-wrap: anywhere; }
+.ntText span { color: var(--on-surface-variant); font-size: 13px; line-height: 1.4; overflow-wrap: anywhere; }
+.ntText small { color: var(--on-surface-variant); font-size: 12px; }
+.ntActions { display: flex; flex-wrap: wrap; gap: 8px; padding: 0 10px 10px 29px; }
+.ntEmpty { margin: 0; padding: 20px 16px; color: var(--on-surface-variant); font-size: 14px; }
+@media (max-width: 640px) {
+  .ntPanel { position: fixed; top: calc(var(--topbar-h, 64px) + 6px); left: 12px; right: 12px; width: auto; }
+}
+
+/* ---------- Submission success, saves, invoice focus ---------- */
+.obDone { max-width: 680px; margin: 0 auto; text-align: center; }
+.obDone h1 { margin: 6px 0 10px; font-size: clamp(22px, 4vw, 30px); line-height: 1.2; }
+.obDone p { margin: 0 0 8px; color: var(--on-surface-variant); }
+.obDone .odFacts { margin: 18px 0; text-align: left; }
+.obDone .wizNav { justify-content: center; flex-wrap: wrap; gap: 10px; }
+.obDoneIcon { font-size: 48px; line-height: 1; }
+.avBig.pending { outline: 3px dashed var(--primary); outline-offset: 3px; }
+tr.invFocus td { background: color-mix(in srgb, var(--primary-container) 70%, transparent); }
+
+/* ---------- Small-phone fixes (320-430px) ---------- */
+/* Tables ignore width: 1px, so a screen-reader-only table widened the page. */
+table.srOnly { display: block; max-width: 1px; max-height: 1px; }
+/* A closed filter drawer stays out of tab order and screen readers. */
+@media (max-width: 1100px) {
+  .cxSide:not(.open) { visibility: hidden; transition: transform var(--motion-medium) var(--ease-standard), visibility 0s linear var(--motion-medium); }
+}
+@media (max-width: 430px) {
+  .topActions { gap: 6px; }
+  .acctButton { padding: 0 4px; }
+  .acctButton > svg { display: none; }
+  .langButton > span { display: none; }
+  .navInstall, .ntBell { width: 40px; height: 40px; }
+}
+@media (max-width: 374px) {
+  .topbar .brand .wordmark { display: none; }
+}
+/* Search bars: an <input> has a built-in ~20-character width that stopped the
+   bar shrinking on small phones; width 0 + flex lets it fill what is left. */
+.ssForm input { width: 0; flex: 1 1 auto; }
+.smartSearch, .ssForm, .lnSearch { min-width: 0; max-width: 100%; }
+.lnCopy { grid-template-columns: minmax(0, 1fr); }
+@media (max-width: 360px) {
+  .ssForm { gap: 6px; padding-left: 12px; }
+  .ssGo, .smartSearch.large .ssGo { padding: 0 12px; }
+}
+/* Overview KPI cards: let the label row shrink inside its column, and wrap on small phones. */
+.ovKpi { grid-template-columns: minmax(0, 1fr); }
+@media (max-width: 380px) {
+  .ovKpiTop span:first-child { white-space: normal; overflow-wrap: anywhere; }
+}

@@ -91,11 +91,36 @@ class OwnerBusinessesView(APIView):
         return Response(data)
 
 
+def application_reference(business):
+    return f"APP-{str(business.id).replace('-', '')[:8].upper()}"
+
+
+def missing_for_approval(business):
+    """What a listing still needs before the team can review it."""
+    missing = []
+    if not (business.name or "").strip():
+        missing.append("name")
+    if not business.category_id:
+        missing.append("category")
+    if not ((business.phone or "").strip() or (business.whatsapp or "").strip()):
+        missing.append("phone")
+    if not business.photos.exists() and not business.cover_image and not business.logo:
+        missing.append("photo")
+    return missing
+
+
+MISSING_LABELS = {"name": "a business name", "category": "a category", "phone": "a phone or WhatsApp number", "photo": "at least one photo"}
+
+
 class OwnerRequestApprovalView(APIView):
-    """An owner asks the MySobo team to approve a listing so it goes live."""
+    """An owner asks the MySobo team to approve a listing so it goes live.
+
+    Checks the listing is complete, records the request once (a repeat call
+    returns the same reference), and tells the Super Admins about it."""
 
     permission_classes = (permissions.IsAuthenticated,)
 
+    @transaction.atomic
     def post(self, request, business_id):
         business = get_object_or_404(
             Business.objects.select_for_update(),
@@ -105,7 +130,14 @@ class OwnerRequestApprovalView(APIView):
         )
         if not business.hidden:
             return Response({"detail": "This listing is already live."}, status=status.HTTP_409_CONFLICT)
-        if business.approval_requested_at is None:
+        missing = missing_for_approval(business)
+        if missing:
+            return Response({
+                "detail": "Add " + ", ".join(MISSING_LABELS[item] for item in missing) + " before sending for approval.",
+                "code": "incomplete", "missing": missing,
+            }, status=status.HTTP_400_BAD_REQUEST)
+        first = business.approval_requested_at is None
+        if first:
             business.approval_requested_at = timezone.now()
             business.save(update_fields=["approval_requested_at", "updated_at"])
             AuditLog.objects.create(
@@ -115,8 +147,25 @@ class OwnerRequestApprovalView(APIView):
                 target_id=str(business.id),
                 after={"approval_requested_at": business.approval_requested_at.isoformat()},
             )
+        reference = application_reference(business)
+        # New listings enter the queue when created, so notify on this explicit
+        # submit too; the key (listing + request time) keeps it to one message.
+        if business.approval_requested_at:
+            from accounts.notify import ADMIN_VERIFICATION, OWNER_APPROVALS, business_owners, notify, super_admins
+            stamp = business.approval_requested_at.isoformat()
+            owner_name = request.user.get_full_name() or request.user.email or request.user.username
+            notify(super_admins(), "application_submitted", f"application:{business.id}:{stamp}",
+                   f"New business application: {business.name}",
+                   f"{reference} from {owner_name}. Review the details and photos, then approve or ask for changes.",
+                   ADMIN_VERIFICATION)
+            notify(business_owners(business), "application_received", f"application-received:{business.id}:{stamp}",
+                   f"Application {reference} received",
+                   f"{business.name} is waiting for the SOBO team's review. We will let you know once it is checked.",
+                   OWNER_APPROVALS)
         return Response({
             "id": str(business.id),
+            "reference": reference,
+            "status": "awaiting_approval",
             "approval_requested_at": business.approval_requested_at,
         })
 
@@ -655,6 +704,14 @@ class AdminBusinessVerifyView(APIView):
             before=before,
             after={"verification_level": business.verification_level, "hidden": business.hidden},
         )
+        from accounts.notify import OWNER_APPROVALS, business_owners, notify
+        stamp = timezone.now().isoformat()
+        if decision == "verify":
+            notify(business_owners(business), "application_approved", f"review:{business.id}:{stamp}",
+                   f"{business.name} is approved and live", "Your listing is now visible to residents.", OWNER_APPROVALS)
+        else:
+            notify(business_owners(business), "application_changes", f"review:{business.id}:{stamp}",
+                   f"{business.name} needs changes", business.verification_note or "The team asked for changes. Open the listing to see what to fix.", OWNER_APPROVALS)
         return Response({"id": str(business.id), "verification_level": business.verification_level, "hidden": business.hidden})
 
 

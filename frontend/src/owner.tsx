@@ -863,6 +863,7 @@ function MyBusinesses({ owned, isLoading, perform, askApproval }: DashData) {
   const [kind, setKind] = useState("");
   const [state, setState] = useState("");
   const [editing, setEditing] = useState(() => new URLSearchParams(window.location.search).get("edit") ?? "");
+  const [saving, setSaving] = useState(false);
 
   const list = owned.filter((item) => {
     const text = `${item.name} ${item.category?.name ?? ""} ${item.address ?? ""}`.toLowerCase();
@@ -890,10 +891,12 @@ function MyBusinesses({ owned, isLoading, perform, askApproval }: DashData) {
             business={editingBusiness}
             extra={<BusinessExtraFields business={editingBusiness} />}
             open
-            onSubmit={(event) => {
+            pending={saving}
+            onSubmit={async (event) => {
               event.preventDefault();
               const form = new FormData(event.currentTarget);
-              void perform(() => apiPatch(`/businesses/${editingBusiness.id}/`, {
+              setSaving(true);
+              await perform(() => apiPatch(`/businesses/${editingBusiness.id}/`, {
                 name: form.get("name"),
                 category_id: form.get("category_id") || undefined,
                 subcategory_id: form.get("subcategory_id") || undefined,
@@ -908,6 +911,8 @@ function MyBusinesses({ owned, isLoading, perform, askApproval }: DashData) {
                 home_visit: form.get("home_visit") === "on",
                 onsite_visit: form.get("onsite_visit") === "on",
               }), t("owner.updated"));
+              setSaving(false);
+              document.querySelector(".app.dash .odMain")?.scrollTo({ top: 0, behavior: "smooth" });
             }}
           />
           <BusinessExtras business={editingBusiness} perform={perform} />

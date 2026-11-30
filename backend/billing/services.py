@@ -99,7 +99,20 @@ def create_invoice(business, plan, period_start, actor=None):
         after={"number": invoice.number, "business": business.name, "plan": plan, "total_paise": invoice.total_paise},
     )
     store_pdf(invoice)
+    _notify_invoice(invoice)
     return invoice, True
+
+
+def _notify_invoice(invoice):
+    from accounts.notify import OWNER_INVOICES, business_owners, notify, rupees
+
+    notify(
+        business_owners(invoice.business), "invoice_created", f"invoice:{invoice.id}",
+        f"New invoice {invoice.number}: {rupees(invoice.total_paise)}",
+        f"{invoice.business_name} · {invoice.get_plan_display()} plan, {invoice.period_start:%d %b} to {invoice.period_end:%d %b %Y}. "
+        f"Due by {invoice.due_on:%d %b %Y}.",
+        f"{OWNER_INVOICES}?invoice={invoice.id}",
+    )
 
 
 def store_pdf(invoice):
@@ -171,6 +184,13 @@ def settle_invoice(invoice, method, gateway_ref, admin):
                "total_paise": invoice.total_paise, "method": method},
     )
     store_pdf(invoice)
+    from accounts.notify import OWNER_INVOICES, business_owners, notify, rupees
+    notify(
+        business_owners(business), "invoice_paid", f"invoice-paid:{invoice.id}",
+        f"Payment received for {invoice.number}",
+        f"{rupees(invoice.total_paise)} paid. {business.name} is on the {invoice.get_plan_display()} plan until {invoice.period_end:%d %b %Y}.",
+        OWNER_INVOICES,
+    )
     return invoice
 
 

@@ -9,6 +9,7 @@ import { AdminInvoices, AdminPricing, type AdminPlan } from "./adminBilling";
 import { AdminTickets, type Ticket } from "./support";
 import { AdminCatalog, AdminOverview, AdminUsers } from "./adminOverview";
 import { AdminOnlinePayments } from "./payments";
+import { OwnerAddedCategories } from "./categoryPicker";
 import { DashTabbar, useScrollMainToTop } from "./dashboard";
 import { ThemePicker } from "./theme";
 
@@ -192,7 +193,7 @@ export function SuperAdminDashboard({ user, onAuthChange }: { user?: PortalUser;
 
           {active.path === "verification" && <Verification claims={claims} pending={pendingApprovals} run={run} />}
           {active.path === "businesses" && <AllBusinesses businesses={businesses} run={run} />}
-          {active.path === "categories" && <><SaHead title="Categories & subcategories" copy="Main categories, nested subcategories, listing type, order, icons and images." /><section className="odCard"><CategoryManager run={run} /></section></>}
+          {active.path === "categories" && <><SaHead title="Categories & subcategories" copy="Main categories, nested subcategories, listing type, order, icons and images." /><OwnerAddedCategories /><section className="odCard"><CategoryManager run={run} /></section></>}
           {active.path === "catalog" && <><AdminCatalog run={run} /><SaHead title="Category fields" copy="Custom fields per category: label, key, type (text, number, yes/no, choice), show as filter and required. Open a category below and use its fields section." /><section className="odCard"><CategoryManager run={run} /></section></>}
           {active.path === "offers" && <Offers posts={posts} run={run} />}
           {active.path === "plan-requests" && <PlanRequests requests={planRequests} run={run} />}

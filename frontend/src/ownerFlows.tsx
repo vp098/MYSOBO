@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type FormEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { ApiError, apiDelete, apiGet, apiPatch, apiPost, apiUploadWithProgress, type Business, type PortalUser } from "./services/api";
@@ -57,6 +57,8 @@ export function OnboardingWizard({ owned }: DashData) {
   const [files, setFiles] = useState<File[]>([]);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState("");
+  const [done, setDone] = useState<{ reference: string; name: string; plan: PlanKey; photos: number; businessId: string } | null>(null);
+  const saved = useRef<{ businessId: string; uploaded: number; planRequested: boolean } | null>(null);
   const { data: pricing } = useQuery({ queryKey: ["public-plans"], queryFn: () => apiGet<PublicPlans>("/plans/") });
   // A new listing starts on Free until a paid plan's payment is recorded.
   const FREE_PHOTO_LIMIT = pricing?.plans.find((row) => row.plan === "free")?.max_photos ?? 3;
@@ -69,6 +71,8 @@ export function OnboardingWizard({ owned }: DashData) {
     const form = new FormData(event.currentTarget);
     const gst = String(form.get("gst_number") ?? "").trim().toUpperCase();
     if (gst && !GSTIN.test(gst)) { setError(t("ob.gstHint")); return; }
+    if (!form.get("category_id")) { setError(t("ob.needCategory")); return; }
+    if (!String(form.get("phone") ?? "").trim() && !String(form.get("whatsapp") ?? "").trim()) { setError(t("ob.needPhone")); return; }
     setError("");
     setDraft({
       name: String(form.get("name") ?? "").trim(),
@@ -95,27 +99,42 @@ export function OnboardingWizard({ owned }: DashData) {
   }
 
   async function submit() {
-    if (!draft) return;
+    if (!draft || busy) return;
+    if (!files.length) { setError(t("ob.needPhoto")); setStep(3); return; }
     setError("");
     try {
-      setBusy(t("ob.creating"));
-      const name = String(draft.name);
-      const slug = `${name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/(^-|-$)/g, "") || "business"}-${Date.now().toString(36)}`;
-      const created = await apiPost<Business>("/businesses/", { ...draft, slug });
-      if (files.length) {
-        setBusy(t("ob.uploading"));
-        const form = new FormData();
-        files.forEach((file) => form.append("files", file, file.name));
-        await apiUploadWithProgress(`/owner/businesses/${created.id}/photos/`, form, () => undefined);
+      // Each step is remembered, so "Try again" after a failure continues instead of starting over.
+      if (!saved.current) {
+        setBusy(t("ob.creating"));
+        const name = String(draft.name);
+        const slug = `${name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/(^-|-$)/g, "") || "business"}-${Date.now().toString(36)}`;
+        const created = await apiPost<Business>("/businesses/", { ...draft, slug });
+        saved.current = { businessId: created.id, uploaded: 0, planRequested: false };
       }
-      if (plan !== "free") {
+      const progress = saved.current;
+      for (let index = progress.uploaded; index < files.length; index += 1) {
+        const form = new FormData();
+        form.append("files", files[index], files[index].name);
+        setBusy(t("ob.uploadingN", { n: index + 1, total: files.length, pct: 0 }));
+        await apiUploadWithProgress(`/owner/businesses/${progress.businessId}/photos/`, form, (fraction) => {
+          setBusy(t("ob.uploadingN", { n: index + 1, total: files.length, pct: Math.round(fraction * 100) }));
+        });
+        progress.uploaded = index + 1;
+      }
+      if (plan !== "free" && !progress.planRequested) {
         setBusy(t("ob.requestingPlan"));
-        await apiPost("/owner/plans/", { business_id: created.id, plan });
+        try {
+          await apiPost("/owner/plans/", { business_id: progress.businessId, plan });
+        } catch (cause) {
+          if (!(cause instanceof ApiError && cause.status === 409)) throw cause; // already requested
+        }
+        progress.planRequested = true;
       }
       setBusy(t("ob.sending"));
-      await apiPost(`/owner/businesses/${created.id}/request-approval/`);
+      const result = await apiPost<{ reference: string; status: string }>(`/owner/businesses/${progress.businessId}/request-approval/`);
       await queryClient.invalidateQueries();
-      navigate(`${to("approvals")}?new=${created.id}`);
+      setDone({ reference: result.reference, name: String(draft.name), plan, photos: files.length, businessId: progress.businessId });
+      document.querySelector(".app.dash .odMain")?.scrollTo({ top: 0 });
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : t("err.request"));
     } finally {
@@ -124,6 +143,30 @@ export function OnboardingWizard({ owned }: DashData) {
   }
 
   const planRow = pricing?.plans.find((row) => row.plan === plan);
+
+  if (done) {
+    const paid = done.plan !== "free";
+    return (
+      <section className="odCard obDone" aria-labelledby="ob-done-title">
+        <div className="obDoneIcon" aria-hidden="true">🎉</div>
+        <h1 id="ob-done-title">{t("ob.doneTitle")}</h1>
+        <p>{t("ob.doneThanks")}</p>
+        <p>{t("ob.doneWait")}</p>
+        <dl className="odFacts obReview">
+          <div><dt>{t("ob.doneRef")}</dt><dd><code>{done.reference}</code></dd></div>
+          <div><dt>{t("ob.r.name")}</dt><dd>{done.name}</dd></div>
+          <div><dt>{t("ob.doneApp")}</dt><dd><span className="odBadge wait">{t("ob.doneAppStatus")}</span></dd></div>
+          <div><dt>{t("ob.donePay")}</dt><dd>{paid ? t("ob.donePayPlan", { plan: t(`od.plan.${done.plan}` as MessageKey) }) : t("ob.donePayFree")}</dd></div>
+          <div><dt>{t("ob.r.photos")}</dt><dd>{done.photos}</dd></div>
+        </dl>
+        <p className="odSmall">{t("ob.doneThanks2")}</p>
+        <div className="wizNav">
+          <Link className="odBtn outline" to={to("")}>{t("ob.doneHome")}</Link>
+          <Link className="odBtn" to={`${to("approvals")}?new=${done.businessId}`}>{t("ob.doneTrack")}</Link>
+        </div>
+      </section>
+    );
+  }
 
   return (
     <div className="wiz obWiz">
@@ -203,10 +246,10 @@ export function OnboardingWizard({ owned }: DashData) {
                 </label>
               )}
             </div>
-            <p className="odSmall">{t("ob.photoCount", { n: files.length, max: FREE_PHOTO_LIMIT })}</p>
+            <p className="odSmall">{t("ob.photoCount", { n: files.length, max: FREE_PHOTO_LIMIT })}{!files.length && ` · ${t("ob.needPhoto")}`}</p>
             <div className="wizNav">
               <button type="button" className="odBtn outline" onClick={() => setStep(2)}>{t("wiz.back")}</button>
-              <button type="button" className="odBtn" onClick={() => setStep(4)}>{t("wiz.next")} <Icon name="arrow" size={16} /></button>
+              <button type="button" className="odBtn" disabled={!files.length} onClick={() => setStep(4)}>{t("wiz.next")} <Icon name="arrow" size={16} /></button>
             </div>
           </>
         )}
@@ -227,8 +270,8 @@ export function OnboardingWizard({ owned }: DashData) {
               <div><dt>{t("ob.r.photos")}</dt><dd>{files.length}</dd></div>
             </dl>
             <div className="wizNav">
-              <button type="button" className="odBtn outline" disabled={Boolean(busy)} onClick={() => setStep(3)}>{t("wiz.back")}</button>
-              <button type="button" className="odBtn" disabled={Boolean(busy)} onClick={() => void submit()}>{busy || t("ob.submit")}</button>
+              <button type="button" className="odBtn outline" disabled={Boolean(busy) || Boolean(saved.current)} onClick={() => setStep(3)}>{t("wiz.back")}</button>
+              <button type="button" className="odBtn" disabled={Boolean(busy)} aria-busy={Boolean(busy)} onClick={() => void submit()}>{busy || (error && saved.current ? t("ob.retry") : t("ob.submit"))}</button>
             </div>
           </>
         )}
@@ -392,18 +435,32 @@ export function AvatarPicker({ user }: { user: PortalUser }) {
   const { t } = useT();
   const queryClient = useQueryClient();
   const [error, setError] = useState("");
+  const [saved, setSaved] = useState("");
   const [busy, setBusy] = useState(false);
+  const [pending, setPending] = useState<File | null>(null);
+  const preview = useMemo(() => (pending ? URL.createObjectURL(pending) : ""), [pending]);
+  useEffect(() => () => { if (preview) URL.revokeObjectURL(preview); }, [preview]);
 
-  async function upload(file: File | undefined) {
+  function choose(file: File | undefined) {
     if (!file) return;
+    setError("");
+    setSaved("");
+    setPending(file);
+  }
+
+  async function save() {
+    if (!pending) return;
     setBusy(true);
     setError("");
     try {
       const form = new FormData();
-      form.append("file", file, file.name);
+      form.append("file", pending, pending.name);
       await apiUploadWithProgress("/me/avatar/", form, () => undefined);
       await queryClient.invalidateQueries({ queryKey: ME_KEY });
+      setPending(null);
+      setSaved(t("pf.saved"));
     } catch (cause) {
+      // The previous picture stays as it was.
       setError(cause instanceof Error ? cause.message : t("err.request"));
     } finally {
       setBusy(false);
@@ -412,9 +469,11 @@ export function AvatarPicker({ user }: { user: PortalUser }) {
 
   async function remove() {
     setError("");
+    setSaved("");
     try {
       await apiDelete("/me/avatar/");
       await queryClient.invalidateQueries({ queryKey: ME_KEY });
+      setSaved(t("pf.removed"));
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : t("err.request"));
     }
@@ -423,14 +482,25 @@ export function AvatarPicker({ user }: { user: PortalUser }) {
   const initial = (user.name || user.email || user.username).charAt(0).toUpperCase();
   return (
     <div className="avPick">
-      <span className="avBig">{user.avatar ? <img src={user.avatar} alt="" /> : initial}</span>
+      <span className={`avBig ${pending ? "pending" : ""}`}>{preview ? <img src={preview} alt="" /> : user.avatar ? <img src={user.avatar} alt="" /> : initial}</span>
       <div>
         <b>{t("pf.photo")}</b>
+        {pending && <p className="odSmall">{t("pf.notSaved")}</p>}
         <div className="apActions">
-          <label className="odBtn small outline">{busy ? t("ob.uploading") : t("pf.upload")}<input type="file" accept="image/jpeg,image/png,image/webp" hidden onChange={(event) => { void upload(event.target.files?.[0]); event.target.value = ""; }} /></label>
-          {user.avatar && <button type="button" className="odBtn small outline" onClick={() => void remove()}>{t("ob.remove")}</button>}
+          {pending ? (
+            <>
+              <button type="button" className="odBtn small" onClick={() => void save()} disabled={busy} aria-busy={busy}>{busy ? t("form.saving") : t("pf.save")}</button>
+              <button type="button" className="odBtn small outline" onClick={() => setPending(null)} disabled={busy}>{t("pf.cancel")}</button>
+            </>
+          ) : (
+            <>
+              <label className="odBtn small outline">{user.avatar ? t("pf.change") : t("pf.upload")}<input type="file" accept="image/jpeg,image/png,image/webp" hidden onChange={(event) => { choose(event.target.files?.[0]); event.target.value = ""; }} /></label>
+              {user.avatar && <button type="button" className="odBtn small outline" onClick={() => void remove()}>{t("ob.remove")}</button>}
+            </>
+          )}
         </div>
-        {error && <p className="formError">{error}</p>}
+        {saved && <p className="successMessage" role="status">{saved}</p>}
+        {error && <p className="formError" role="alert">{error}</p>}
       </div>
     </div>
   );
@@ -458,6 +528,10 @@ export function OwnerInvoices() {
   const rupees = (paise: number) => `₹${(paise / 100).toLocaleString("en-IN", { minimumFractionDigits: paise % 100 ? 2 : 0, maximumFractionDigits: 2 })}`;
   const open = data.filter((item) => item.status === "pending" || item.status === "overdue");
   const [payNote, setPayNote] = useState<PayNote | null>(null);
+  const focus = new URLSearchParams(window.location.search).get("invoice") ?? "";
+  useEffect(() => {
+    if (focus && data.length) document.getElementById(`inv-${focus}`)?.scrollIntoView({ block: "center", behavior: "smooth" });
+  }, [focus, data.length]);
   return (
     <>
     <section className="odCard">
@@ -470,7 +544,7 @@ export function OwnerInvoices() {
             <thead><tr><th>{t("inv.number")}</th><th>{t("owner.business")}</th><th>{t("inv.period")}</th><th>{t("inv.total")}</th><th>{t("inv.due")}</th><th>{t("od.status")}</th><th /></tr></thead>
             <tbody>
               {data.map((item) => (
-                <tr key={item.id}>
+                <tr key={item.id} id={`inv-${item.id}`} className={item.id === focus ? "invFocus" : undefined}>
                   <td><code>{item.number}</code><br /><small className="odRowMeta">{t(`od.plan.${item.plan}` as MessageKey)}</small></td>
                   <td>{item.business}</td>
                   <td>{date(item.period_start)} – {date(item.period_end)}</td>
