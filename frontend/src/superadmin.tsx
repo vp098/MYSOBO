@@ -8,6 +8,7 @@ import { LeafMark } from "./logo";
 import { AdminInvoices, AdminPricing, type AdminPlan } from "./adminBilling";
 import { AdminTickets, type Ticket } from "./support";
 import { AdminCatalog, AdminOverview, AdminUsers } from "./adminOverview";
+import { AdminOnlinePayments } from "./payments";
 import { DashTabbar, useScrollMainToTop } from "./dashboard";
 import { ThemePicker } from "./theme";
 
@@ -196,7 +197,7 @@ export function SuperAdminDashboard({ user, onAuthChange }: { user?: PortalUser;
           {active.path === "offers" && <Offers posts={posts} run={run} />}
           {active.path === "plan-requests" && <PlanRequests requests={planRequests} run={run} />}
           {active.path === "pricing" && <AdminPricing plans={plans} run={run} />}
-          {active.path === "payments" && <><AdminInvoices run={run} /><PaymentLedger payments={payments} /></>}
+          {active.path === "payments" && <><AdminInvoices run={run} /><AdminOnlinePayments /><PaymentLedger payments={payments} /></>}
           {active.path === "reports" && <Reports reports={reports} run={run} />}
           {active.path === "audit" && <><SaHead title="Admin activity / audit history" copy="Every approval, rejection, payment and settings change, newest first." /><section className="odCard"><AuditList rows={audit} /></section></>}
           {active.path === "support" && <AdminTickets />}

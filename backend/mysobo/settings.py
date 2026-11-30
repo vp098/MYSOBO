@@ -507,6 +507,7 @@ REST_FRAMEWORK = {
         "photo_upload": "60/hour",
         "email_auth": "20/min",
         "support": "20/hour",
+        "payment": "30/hour",
     },
 }
 
@@ -532,6 +533,13 @@ ALLOW_PASSWORD_LOGIN = env_bool("ALLOW_PASSWORD_LOGIN", False)
 SUPERADMIN_EMAILS = {
     email.strip().lower() for email in (env("SUPERADMIN_EMAILS", "") or "").split(",") if email.strip()
 }
+
+# Razorpay (online payment of invoices). Server-side only: the Key ID is sent
+# to the browser when checkout opens; the Key Secret and webhook secret never are.
+RAZORPAY_KEY_ID = (env("RAZORPAY_KEY_ID", "") or "").strip()
+RAZORPAY_KEY_SECRET = (env("RAZORPAY_KEY_SECRET", "") or "").strip()
+RAZORPAY_WEBHOOK_SECRET = (env("RAZORPAY_WEBHOOK_SECRET", "") or "").strip()
+RAZORPAY_ENABLED = bool(RAZORPAY_KEY_ID and RAZORPAY_KEY_SECRET)
 
 # Seller details printed on invoices. Without a GSTIN the PDF says "INVOICE", not "TAX INVOICE".
 INVOICE_SELLER_NAME = env("INVOICE_SELLER_NAME", "MySobo") or "MySobo"

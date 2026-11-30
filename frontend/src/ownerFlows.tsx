@@ -6,6 +6,7 @@ import { useT, type MessageKey } from "./i18n";
 import { BusinessForm, categoryDataFromForm } from "./App";
 import { Icon, OfferBadge, PageHead, StateBadge, listingState, useDate, type DashData, type OwnerPost, type PlanKey } from "./owner";
 import { ME_KEY, ROUTES } from "./session";
+import { OwnerPayments, PayInvoiceButton, PayNoteBanner, type PayNote } from "./payments";
 
 /*
  * Phase C owner flows: the onboarding wizard (type, plan, business details,
@@ -456,9 +457,12 @@ export function OwnerInvoices() {
   const { data = [], isLoading } = useQuery({ queryKey: ["owner-invoices"], queryFn: () => apiGet<OwnerInvoice[]>("/owner/invoices/") });
   const rupees = (paise: number) => `₹${(paise / 100).toLocaleString("en-IN", { minimumFractionDigits: paise % 100 ? 2 : 0, maximumFractionDigits: 2 })}`;
   const open = data.filter((item) => item.status === "pending" || item.status === "overdue");
+  const [payNote, setPayNote] = useState<PayNote | null>(null);
   return (
+    <>
     <section className="odCard">
       <div className="odCardHead"><h2>{t("r3.invoices")}</h2></div>
+      <PayNoteBanner note={payNote} />
       {open.length > 0 && <p className="obNote"><Icon name="clock" size={16} />{t("inv.payNote", { n: open.length, total: rupees(open.reduce((sum, item) => sum + item.total_paise, 0)) })}</p>}
       {isLoading ? <p className="mutedText">{t("home.finding")}</p> : data.length ? (
         <div className="odTableWrap">
@@ -473,14 +477,20 @@ export function OwnerInvoices() {
                   <td>{rupees(item.total_paise)}<br /><small className="odRowMeta">{t("inv.split", { base: rupees(item.amount_paise), gst: rupees(item.gst_paise), pct: item.gst_percent })}</small></td>
                   <td>{date(item.due_on)}</td>
                   <td><span className={`odBadge ${INVOICE_BADGE[item.status].cls}`}>{t(INVOICE_BADGE[item.status].key)}</span>{item.paid_on && <><br /><small className="odRowMeta">{date(item.paid_on)}</small></>}</td>
-                  <td><a className="odBtn small outline" href={item.pdf_url}>{t("inv.pdf")}</a></td>
+                  <td className="invActions">
+                    {(item.status === "pending" || item.status === "overdue") && <PayInvoiceButton invoiceId={item.id} total={item.total_paise} onNote={setPayNote} />}
+                    <a className="odBtn small outline" href={item.pdf_url}>{t("inv.pdf")}</a>
+                  </td>
                 </tr>
               ))}
             </tbody>
           </table>
         </div>
       ) : <p className="mutedText">{t("r3.noInvoices")}</p>}
+      {open.length > 0 && <p className="odRowMeta payHint">{t("pay.hint")}</p>}
     </section>
+    <OwnerPayments />
+    </>
   );
 }
 

@@ -4,7 +4,7 @@
    - API and media requests always go to the network and are never cached,
      so private data is never stored here.
    - A new version replaces the old cache on activate. */
-const VERSION = "sobo-v5";
+const VERSION = "sobo-v6";
 const SHELL = ["/offline.html", "/manifest.webmanifest", "/icons/icon-192.png", "/icons/icon-512.png"];
 
 self.addEventListener("install", (event) => {
