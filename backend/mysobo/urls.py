@@ -3,6 +3,9 @@ from django.conf.urls.static import static
 from django.contrib import admin
 from directory.photo_views import OwnerPhotoDetailView, OwnerPhotoOrderView, OwnerPhotoRoleView, OwnerPhotosView
 from django.urls import include, path
+from mysobo.media_views import media_file
+from directory.category_views import AdminOwnerCategoriesView, OwnerCategoryCreateView
+from accounts.notification_views import NotificationsReadView, NotificationsView
 from drf_spectacular.views import SpectacularAPIView, SpectacularSwaggerView
 from rest_framework.authtoken.views import obtain_auth_token
 from accounts.views import AuthConfigView, DemoEmailLoginView, EmailLoginView, EmailRegisterView, GoogleLoginView, OTPRequestView, OTPVerifyView
@@ -118,6 +121,11 @@ urlpatterns = [
     path("api/owner/businesses/<uuid:business_id>/photos/<uuid:photo_id>/role/", OwnerPhotoRoleView.as_view(), name="owner-photo-role"),
     path("api/owner/invoices/", OwnerInvoicesView.as_view(), name="owner-invoices"),
     path("api/me/preferences/", PreferencesView.as_view(), name="me-preferences"),
+    path("api/media/<path:name>", media_file, name="media-file"),
+    path("api/owner/categories/", OwnerCategoryCreateView.as_view(), name="owner-category-create"),
+    path("api/admin/owner-categories/", AdminOwnerCategoriesView.as_view(), name="admin-owner-categories"),
+    path("api/me/notifications/", NotificationsView.as_view(), name="me-notifications"),
+    path("api/me/notifications/read/", NotificationsReadView.as_view(), name="me-notifications-read"),
     path("api/", include("directory.urls")),
 ]
 

@@ -1,3 +1,5 @@
+import { ImageTooLargeError, ImageUnreadableError, prepareForm } from "../imageUpload";
+
 /** Always same-origin: Vite proxies /api locally, Vercel rewrites it in production, so the session cookie is first-party. */
 const API_BASE = "/api";
 
@@ -65,8 +67,26 @@ export function apiDelete<T>(path: string) {
   return apiRequest<T>(path, { method: "DELETE" });
 }
 
-export function apiUpload<T>(path: string, formData: FormData, method: "POST" | "PATCH" = "POST") {
-  return apiRequest<T>(path, { method, body: formData });
+const UPLOAD_TOO_LARGE = "This photo is too large to upload. Choose a smaller photo or take a screenshot of it.";
+
+/** Shrinks images first so the request stays under the hosting limit (413). */
+async function readyForm(formData: FormData) {
+  try {
+    return await prepareForm(formData);
+  } catch (cause) {
+    if (cause instanceof ImageTooLargeError) throw new ApiError(UPLOAD_TOO_LARGE, 413);
+    if (cause instanceof ImageUnreadableError) throw new ApiError("This file could not be read as a photo. Use a JPG, PNG or WebP image.", 400);
+    throw cause;
+  }
+}
+
+export async function apiUpload<T>(path: string, formData: FormData, method: "POST" | "PATCH" = "POST") {
+  try {
+    return await apiRequest<T>(path, { method, body: await readyForm(formData) });
+  } catch (cause) {
+    if (cause instanceof ApiError && cause.status === 413) throw new ApiError(UPLOAD_TOO_LARGE, 413);
+    throw cause;
+  }
 }
 
 export type Subcategory = {
@@ -252,20 +272,21 @@ export function apiUploadWithProgress<T>(
   onProgress: (fraction: number) => void,
   method: "POST" | "PUT" = "POST",
 ): Promise<T> {
-  return csrfToken().then((csrf) => new Promise<T>((resolve, reject) => {
+  return Promise.all([csrfToken(), readyForm(formData)]).then(([csrf, body]) => new Promise<T>((resolve, reject) => {
     const xhr = new XMLHttpRequest();
     xhr.open(method, `${API_BASE}/${path.replace(/^\/+/, "")}`);
     xhr.withCredentials = true;
     xhr.setRequestHeader("X-CSRFToken", csrf);
     xhr.upload.onprogress = (event) => { if (event.lengthComputable) onProgress(event.loaded / event.total); };
     xhr.onload = () => {
-      let body: unknown = null;
-      try { body = JSON.parse(xhr.responseText); } catch { /* not JSON */ }
-      if (xhr.status >= 200 && xhr.status < 300) resolve(body as T);
-      else reject(new ApiError((body as { detail?: string } | null)?.detail ?? `Upload failed: ${xhr.status}`, xhr.status));
+      let parsed: unknown = null;
+      try { parsed = JSON.parse(xhr.responseText); } catch { /* not JSON */ }
+      if (xhr.status >= 200 && xhr.status < 300) resolve(parsed as T);
+      else if (xhr.status === 413) reject(new ApiError(UPLOAD_TOO_LARGE, 413));
+      else reject(new ApiError((parsed as { detail?: string } | null)?.detail ?? `Upload failed: ${xhr.status}`, xhr.status));
     };
     xhr.onerror = () => reject(new Error("Network error. Check your connection and try again."));
-    xhr.send(formData);
+    xhr.send(body);
   }));
 }
 

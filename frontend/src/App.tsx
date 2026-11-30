@@ -32,6 +32,8 @@ import {
 } from "./services/api";
 import { LanguageSwitch, useT, type MessageKey } from "./i18n";
 import { InstallButton, InstallCard } from "./pwa";
+import { CategoryPicker } from "./categoryPicker";
+import { NotificationBell } from "./notifications";
 import { coverFor, coverForCategory } from "./covers";
 import { Onboarding, shouldOnboard } from "./onboarding";
 import { fadeUp, stagger } from "./hub";
@@ -100,6 +102,7 @@ export function Shell({
         </nav>
         <div className="topActions">
           <InstallButton />
+          {user && <NotificationBell />}
           <LanguageSwitch />
           {user ? <AccountMenu user={user} onLogout={() => void logout()} /> : (
             <>
@@ -1111,10 +1114,16 @@ function BusinessClassificationFields({
   );
   return (
     <>
-      <label>{t("form.category")}<select name="category_id" value={selectedCategory?.id ?? ""} onChange={(event) => {
-        setCategoryId(event.target.value);
-        setSubcategoryId("");
-      }}><option value="">{t("form.chooseCategory")}</option>{eligibleCategories.map((item) => <option value={item.id} key={item.id}>{item.name}</option>)}</select></label>
+      <div className="pickField">
+        <span className="pickLabel">{t("form.category")}</span>
+        <CategoryPicker
+          categories={eligibleCategories}
+          categoryId={selectedCategory?.id ?? ""}
+          subcategoryId={selectedSubcategoryId}
+          onChange={(nextCategory, nextSubcategory) => { setCategoryId(nextCategory); setSubcategoryId(nextSubcategory); }}
+        />
+        <input type="hidden" name="category_id" value={selectedCategory?.id ?? ""} />
+      </div>
       <label>{t("form.type")}<select name="kind" value={kind} onChange={(event) => {
         const nextKind = event.target.value as Business["kind"];
         setKind(nextKind);
@@ -1191,7 +1200,7 @@ export function EditBusinessForm({ business, onSubmit, open = false, pending = f
         <label>{t("form.whatsapp")}<input name="whatsapp" defaultValue={business.whatsapp} /></label>
         <label>{t("form.address")}<input name="address" defaultValue={business.address ?? ""} /></label>
         {extra}
-        <button className="button" type="submit" disabled={pending}>{t("form.save")}</button>
+        <button className="button" type="submit" disabled={pending} aria-busy={pending}>{pending ? t("form.saving") : t("form.save")}</button>
       </form>
     </details>
   );

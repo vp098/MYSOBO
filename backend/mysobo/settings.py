@@ -412,7 +412,7 @@ if supabase_project_ref:
         f"{supabase_project_ref}.supabase.co/storage/v1/object/public/{supabase_bucket}"
     )
     default_storage = {
-        "BACKEND": "storages.backends.s3.S3Storage",
+        "BACKEND": "mysobo.storage.PrivateBucketStorage",
         "OPTIONS": {
             "bucket_name": supabase_bucket,
             "endpoint_url": (
@@ -504,7 +504,8 @@ REST_FRAMEWORK = {
         "business_contact_event": "60/min",
         "google_login": "20/min",
         "demo_login": "20/min",
-        "photo_upload": "60/hour",
+        "photo_upload": "200/hour",
+        "category_suggest": "20/hour",
         "email_auth": "20/min",
         "support": "20/hour",
         "payment": "30/hour",

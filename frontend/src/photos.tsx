@@ -13,8 +13,9 @@ import { useT } from "./i18n";
 
 const ACCEPT = ["image/jpeg", "image/png", "image/webp"];
 const ACCEPT_ATTR = ".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp";
-const MAX_BYTES = 8 * 1024 * 1024;
-const BATCH = 10;
+// Photos are shrunk in the browser and sent one per request (Vercel refuses bodies over 4.5 MB).
+const MAX_BYTES = 40 * 1024 * 1024;
+const BATCH = 1;
 
 type Staged = { id: string; file: File; url: string; problem?: string };
 

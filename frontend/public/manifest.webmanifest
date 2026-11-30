@@ -1,8 +1,8 @@
 {
   "id": "/mysobo",
-  "name": "SOBO",
-  "short_name": "SOBO",
-  "description": "Trusted local businesses, services and shops in South Bopal.",
+  "name": "MYSOBO",
+  "short_name": "MYSOBO",
+  "description": "MYSOBO: trusted local businesses, services and shops in South Bopal.",
   "lang": "gu",
   "dir": "ltr",
   "start_url": "/sobo",
@@ -28,6 +28,12 @@
       "purpose": "any"
     },
     {
+      "src": "/icons/icon-256.png",
+      "sizes": "256x256",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
       "src": "/icons/icon-384.png",
       "sizes": "384x384",
       "type": "image/png",
@@ -36,6 +42,12 @@
     {
       "src": "/icons/icon-512.png",
       "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icons/icon-1024.png",
+      "sizes": "1024x1024",
       "type": "image/png",
       "purpose": "any"
     },
@@ -59,7 +71,8 @@
       "icons": [
         {
           "src": "/icons/icon-192.png",
-          "sizes": "192x192"
+          "sizes": "192x192",
+          "type": "image/png"
         }
       ]
     },
@@ -69,7 +82,8 @@
       "icons": [
         {
           "src": "/icons/icon-192.png",
-          "sizes": "192x192"
+          "sizes": "192x192",
+          "type": "image/png"
         }
       ]
     },
@@ -79,7 +93,8 @@
       "icons": [
         {
           "src": "/icons/icon-192.png",
-          "sizes": "192x192"
+          "sizes": "192x192",
+          "type": "image/png"
         }
       ]
     }

@@ -585,6 +585,10 @@ class ListingApprovalRequestTests(TestCase):
         self.url = f"/api/owner/businesses/{self.business.id}/request-approval/"
 
     def test_owner_can_request_approval_once(self):
+        self.business.category = Category.objects.create(name="Approval Cat", slug="approval-cat")
+        self.business.phone = "9876543210"
+        self.business.save()
+        BusinessPhoto.objects.create(business=self.business, path="business-photos/a.jpg", sort=1)
         self.client.force_authenticate(self.owner)
         first = self.client.post(self.url)
         self.assertEqual(first.status_code, 200)
