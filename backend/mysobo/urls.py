@@ -11,6 +11,9 @@ from directory.views import SearchSuggestView
 from directory.manage_views import AdminCatalogItemView, AdminCatalogView, AdminUserUpdateView, OwnerCatalogItemView, OwnerCatalogView
 from directory.insights import AdminOverviewView, AdminUsersView, MyActivityView, MyProfileView, OffersFeedView
 from billing.views import AdminInvoicePayView, AdminInvoicesView, BillingCronView, InvoicePdfView, OwnerInvoicesView
+from billing.payment_views import (
+    AdminOnlinePaymentsView, InvoiceCheckoutView, OwnerPaymentsView, RazorpayFailedView, RazorpayVerifyView, RazorpayWebhookView,
+)
 from directory.portal_views import (
     AdminAuditView,
     AdminBusinessesView,
@@ -88,6 +91,12 @@ urlpatterns = [
     path("api/admin/invoices/", AdminInvoicesView.as_view(), name="admin-invoices"),
     path("api/admin/invoices/<uuid:invoice_id>/pay/", AdminInvoicePayView.as_view(), name="admin-invoice-pay"),
     path("api/cron/billing/", BillingCronView.as_view(), name="cron-billing"),
+    path("api/invoices/<uuid:invoice_id>/checkout/", InvoiceCheckoutView.as_view(), name="invoice-checkout"),
+    path("api/payments/razorpay/verify/", RazorpayVerifyView.as_view(), name="razorpay-verify"),
+    path("api/payments/razorpay/failed/", RazorpayFailedView.as_view(), name="razorpay-failed"),
+    path("api/payments/razorpay/webhook/", RazorpayWebhookView.as_view(), name="razorpay-webhook"),
+    path("api/owner/payments/", OwnerPaymentsView.as_view(), name="owner-payments"),
+    path("api/admin/online-payments/", AdminOnlinePaymentsView.as_view(), name="admin-online-payments"),
     path("api/owner/plans/", OwnerPlansView.as_view(), name="owner-plans"),
     path("api/admin/dashboard/", AdminDashboardView.as_view(), name="admin-dashboard"),
     path("api/admin/claims/", AdminClaimsView.as_view(), name="admin-claims"),

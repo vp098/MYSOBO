@@ -126,3 +126,47 @@ GST_PERCENT = 18
 def with_gst(rupees):
     """Price including 18% GST, rounded to paise: 499 -> 588.82."""
     return round(rupees * (100 + GST_PERCENT) / 100, 2)
+
+
+class RazorpayOrder(models.Model):
+    """One Razorpay checkout attempt for one invoice. The invoice is only marked
+    paid after the server verifies the payment (signature + Razorpay API)."""
+
+    class Status(models.TextChoices):
+        CREATED = "created", "Created"
+        PAID = "paid", "Paid"
+        FAILED = "failed", "Failed"
+        CANCELLED = "cancelled", "Cancelled"
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    invoice = models.ForeignKey(Invoice, on_delete=models.PROTECT, related_name="razorpay_orders")
+    business = models.ForeignKey(Business, on_delete=models.PROTECT, related_name="razorpay_orders")
+    created_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, on_delete=models.SET_NULL, related_name="+")
+    razorpay_order_id = models.CharField(max_length=40, unique=True)
+    razorpay_payment_id = models.CharField(max_length=40, unique=True, null=True, blank=True)
+    amount_paise = models.BigIntegerField()
+    currency = models.CharField(max_length=3, default="INR")
+    purpose = models.CharField(max_length=30, default="invoice")
+    status = models.CharField(max_length=10, choices=Status.choices, default=Status.CREATED)
+    method = models.CharField(max_length=20, blank=True)
+    error_code = models.CharField(max_length=60, blank=True)
+    error_description = models.CharField(max_length=300, blank=True)
+    refund_status = models.CharField(max_length=20, blank=True)
+    refunded_paise = models.BigIntegerField(default=0)
+    paid_at = models.DateTimeField(null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        indexes = [models.Index(fields=["status", "created_at"], name="rzp_order_status_idx")]
+
+
+class RazorpayWebhookEvent(models.Model):
+    """Every signed webhook delivery, kept once by its event id so retries are no-ops."""
+
+    event_id = models.CharField(max_length=60, primary_key=True)
+    event = models.CharField(max_length=60)
+    razorpay_order_id = models.CharField(max_length=40, blank=True)
+    razorpay_payment_id = models.CharField(max_length=40, blank=True)
+    outcome = models.CharField(max_length=60, blank=True)
+    received_at = models.DateTimeField(auto_now_add=True)

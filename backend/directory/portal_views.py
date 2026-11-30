@@ -992,4 +992,11 @@ class HealthView(APIView):
             "media_uploads": bool(getattr(django_settings, "MEDIA_UPLOADS_ENABLED", True)),
             "storage_problem": getattr(django_settings, "STORAGE_PROBLEM", ""),
             "google_sign_in": bool(django_settings.GOOGLE_CLIENT_ID),
+            "payments": _payments_mode(),
         })
+
+
+def _payments_mode():
+    """"test", "live" or "off" for Razorpay; never a key."""
+    from billing import razorpay
+    return razorpay.mode() if razorpay.enabled() else "off"

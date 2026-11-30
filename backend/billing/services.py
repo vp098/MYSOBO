@@ -1,7 +1,9 @@
 """Monthly billing: invoices with 18% GST on top, manual (UPI or cash) payments.
 
 Rules (confirmed by the owner of MySobo):
-- Paid features unlock only after an admin records the payment.
+- Paid features unlock only after a payment is confirmed: an admin records a
+  UPI/cash payment, or the server verifies a Razorpay payment (signature and
+  Razorpay's own payment record: order, amount, currency, captured).
 - An unpaid invoice is never marked paid by the system.
 - run_billing() is safe to run any number of times a day.
 """
@@ -17,7 +19,7 @@ from directory.models import AuditLog, Business
 from .models import GST_PERCENT, AppSetting, Invoice, Payment, PlanPrice, Subscription
 
 PAID_PLANS = ("pro", "premium")
-PAYMENT_METHODS = ("upi", "cash")
+PAYMENT_METHODS = ("upi", "cash")  # recorded by an admin; "razorpay" is verified by the server
 RENEW_DAYS_BEFORE = 7
 
 
@@ -138,7 +140,11 @@ def record_payment(invoice_id, method, reference, admin):
     gateway_ref = f"{method}-{reference}" if reference else f"cash-{uuid.uuid4()}"
     if Payment.objects.filter(gateway_ref=gateway_ref).exists():
         raise BillingError("This payment reference was already recorded.", "conflict")
+    return settle_invoice(invoice, method, gateway_ref, admin)
 
+
+def settle_invoice(invoice, method, gateway_ref, admin):
+    """Mark a locked, unpaid invoice paid and switch the plan on. Callers verify the payment first."""
     business = Business.objects.select_for_update().get(pk=invoice.business_id)
     now = timezone.now()
     expires = _end_of_day(invoice.period_end)

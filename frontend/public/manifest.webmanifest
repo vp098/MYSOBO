@@ -5,7 +5,7 @@
   "description": "Trusted local businesses, services and shops in South Bopal.",
   "lang": "gu",
   "dir": "ltr",
-  "start_url": "/sobo/app?source=app",
+  "start_url": "/sobo",
   "scope": "/",
   "display": "standalone",
   "display_override": [

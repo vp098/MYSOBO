@@ -2756,3 +2756,22 @@ button, .button, .smallButton, .statusPill, .subcategoryChip, .kindTabs button, 
   .lnChips::-webkit-scrollbar { display: none; }
   .lnChip { flex: none; }
 }
+
+/* Razorpay invoice payments */
+.invActions { display: flex; flex-wrap: wrap; gap: 8px; align-items: flex-start; }
+.payCell { display: grid; gap: 4px; max-width: 260px; }
+.payNote { font-size: 12px; line-height: 1.4; }
+.payNote.ok { color: var(--sobo-green, #287A4B); }
+.payNote.bad { color: #B42318; }
+.payNote.info { color: var(--on-surface-variant, #4A544C); }
+.payHint { margin-top: 10px; }
+.payRef { font-size: 11px; word-break: break-all; }
+.payStats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; margin: 8px 0 14px; }
+.payStats > div { border: 1px solid #DCE8DF; border-radius: 10px; padding: 10px 12px; display: grid; gap: 2px; background: #FCFEFB; }
+.payStats b { font-size: 20px; color: #1A231C; }
+.payStats span { font-size: 12px; color: #4A544C; }
+.payStats .warn { border-color: #F2A33A; background: #FFF7EA; }
+@media (max-width: 680px) { .payStats { grid-template-columns: repeat(2, minmax(0, 1fr)); } .invActions { flex-direction: column; } }
+.payBanner { margin: 0 0 12px; padding: 10px 12px; border-radius: 10px; font-size: 14px; border: 1px solid #DCE8DF; background: #EAF8ED; color: #1F613B; }
+.payBanner.bad { background: #FEF3F2; border-color: #FDA29B; color: #B42318; }
+.payBanner.info { background: #FCFEFB; color: #4A544C; }
