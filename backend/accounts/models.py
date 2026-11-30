@@ -40,6 +40,14 @@ class Profile(models.Model):
 
     account_type = models.CharField(max_length=20, choices=AccountType.choices, default=AccountType.RESIDENT, db_default=AccountType.RESIDENT)
     theme = models.CharField(max_length=10, choices=Theme.choices, default=Theme.WARM_WHITE, db_default=Theme.WARM_WHITE)
+
+    class Language(models.TextChoices):
+        GUJARATI = "gu", "Gujarati"
+        ENGLISH = "en", "English"
+        HINDI = "hi", "Hindi"
+
+    # Empty until the person picks a language; the app then shows Gujarati (the default).
+    language = models.CharField(max_length=2, choices=Language.choices, blank=True, default="", db_default="")
     deleted_at = models.DateTimeField(null=True, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
 

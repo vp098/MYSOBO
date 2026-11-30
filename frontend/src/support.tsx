@@ -1,9 +1,9 @@
-import { useEffect, useRef, useState, type FormEvent } from "react";
-import { useLocation, useNavigate } from "react-router-dom";
+import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from "react";
+import { useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { loginPath } from "./auth";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { MessageCircle, Send, X } from "lucide-react";
-import { apiGet, apiPost, type Business, type PortalUser } from "./services/api";
+import { CircleCheck, FileText, MessageCircle, Paperclip, Send, X } from "lucide-react";
+import { apiGet, apiPost, apiUpload, type Business, type PortalUser } from "./services/api";
 import { useT, type MessageKey } from "./i18n";
 
 /*
@@ -16,7 +16,67 @@ export type Ticket = {
   id: string; code: string; subject: string; description: string; category: string; plan: string;
   status: "open" | "in_progress" | "waiting" | "resolved" | "closed"; business: string; business_id: string | null;
   created_at: string; updated_at: string; resolved_at: string | null; user?: string; user_email?: string; events?: TicketEvent[];
+  attachment?: { name: string; url: string; is_image: boolean } | null;
+  attachment_error?: string;
 };
+
+/** Screenshots are shrunk in the browser before upload; PDFs must already be small (hosting limit). */
+const MAX_PDF_BYTES = 3_500_000;
+const ATTACH_ACCEPT = "image/png,image/jpeg,image/webp,application/pdf,.pdf";
+
+/** Sends a new ticket: JSON, or multipart when a screenshot/PDF is attached. */
+async function createTicket(fields: Record<string, unknown>, file: File | null) {
+  if (!file) return apiPost<Ticket>("/support/tickets/", fields);
+  const form = new FormData();
+  for (const [key, value] of Object.entries(fields)) if (value !== undefined && value !== null && value !== "") form.append(key, String(value));
+  form.append("attachment", file, file.name);
+  return apiUpload<Ticket>("/support/tickets/", form);
+}
+
+/** Optional screenshot or PDF for a new ticket. */
+function AttachmentPicker({ file, onChange }: { file: File | null; onChange: (file: File | null) => void }) {
+  const { t } = useT();
+  const [error, setError] = useState("");
+  const input = useRef<HTMLInputElement>(null);
+  function pick(event: ChangeEvent<HTMLInputElement>) {
+    const next = event.target.files?.[0] ?? null;
+    event.target.value = "";
+    setError("");
+    if (!next) return;
+    const isPdf = next.type === "application/pdf" || /\.pdf$/i.test(next.name);
+    const isImage = /^image\/(png|jpeg|webp)$/.test(next.type) || /\.(png|jpe?g|webp)$/i.test(next.name);
+    if (!isPdf && !isImage) { setError(t("sp.attachType")); return; }
+    if (isPdf && next.size > MAX_PDF_BYTES) { setError(t("sp.attachTooBig")); return; }
+    onChange(next);
+  }
+  return (
+    <div className="tkAttach">
+      <span className="tkAttachLabel">{t("sp.attach")}</span>
+      {file ? (
+        <span className="tkFile">
+          {file.type === "application/pdf" ? <FileText size={16} /> : <Paperclip size={16} />}
+          <span className="tkFileName">{file.name}</span>
+          <small>{Math.max(1, Math.round(file.size / 1024))} KB</small>
+          <button type="button" onClick={() => onChange(null)} aria-label={t("sp.remove")}><X size={15} /></button>
+        </span>
+      ) : (
+        <button type="button" className="tkAttachBtn" onClick={() => input.current?.click()}><Paperclip size={16} />{t("sp.attachPick")}</button>
+      )}
+      <input ref={input} type="file" accept={ATTACH_ACCEPT} hidden onChange={pick} />
+      <small className={error ? "formError" : "odSmall"} role={error ? "alert" : undefined}>{error || t("sp.attachHint")}</small>
+    </div>
+  );
+}
+
+function AttachmentLink({ attachment }: { attachment: NonNullable<Ticket["attachment"]> }) {
+  const { t } = useT();
+  return (
+    <a className="tkAttachment" href={attachment.url} target="_blank" rel="noopener noreferrer">
+      {attachment.is_image ? <img src={attachment.url} alt={attachment.name} loading="lazy" /> : <FileText size={18} />}
+      <span>{t("sp.viewAttachment")}: {attachment.name}</span>
+    </a>
+  );
+}
 
 const PLANS = ["free", "pro", "premium", "not_sure", "resident"] as const;
 const CATEGORIES = ["listing", "billing", "account", "technical", "report", "other"] as const;
@@ -71,6 +131,11 @@ export function TicketThread({ ticketId, staff = false, onBack }: { ticketId: st
     else if (body.trim()) void send();
   }
 
+  function sendAndResolve() {
+    if (!body.trim()) { setError("Write the solution for the user first. They receive it in their notification."); return; }
+    void send({ status: "resolved" });
+  }
+
   if (!ticket) return <p className="mutedText">{t("home.finding")}</p>;
   const closed = ticket.status === "closed";
   return (
@@ -85,7 +150,12 @@ export function TicketThread({ ticketId, staff = false, onBack }: { ticketId: st
         <TicketStatus status={ticket.status} />
       </div>
       <div className="spEvents">
-        <div className="spMsg mine"><p>{ticket.description}</p><small>{when(ticket.created_at)}</small></div>
+        <div className={`spMsg ${staff ? "theirs" : "mine"}`}>
+          {staff && <b>{ticket.user}</b>}
+          <p>{ticket.description}</p>
+          {ticket.attachment && <AttachmentLink attachment={ticket.attachment} />}
+          <small>{when(ticket.created_at)}</small>
+        </div>
         {(ticket.events ?? []).map((event) => event.kind === "status" ? (
           <p key={event.id} className="spStatusLine">{t("sp.statusChanged", { status: t(`sp.st.${event.to_status}` as MessageKey) })} · {when(event.created_at)}</p>
         ) : (
@@ -97,20 +167,34 @@ export function TicketThread({ ticketId, staff = false, onBack }: { ticketId: st
         ))}
         <div ref={end} />
       </div>
-      {closed && !staff ? <p className="mutedText">{t("sp.closedNote")}</p> : (
+      {closed && !staff ? <p className="mutedText">{t("sp.closedNote")}</p> : staff ? (
+        <form className="spReply spAdminReply" onSubmit={submit}>
+          <label htmlFor={`reply-${ticketId}`}>Response to the user</label>
+          <textarea id={`reply-${ticketId}`} value={body} onChange={(event) => setBody(event.target.value)} rows={4} maxLength={4000}
+            placeholder="Write the solution or reply. When you resolve, the user gets this answer in an in-app notification." />
+          <div className="spStatusPick" role="radiogroup" aria-label="Set status">
+            {(["open", "in_progress", "resolved"] as const).map((value) => (
+              <button key={value} type="button" role="radio" aria-checked={nextStatus === value} className={`${nextStatus === value ? "on" : ""} ${ticket.status === value ? "current" : ""}`}
+                onClick={() => setNextStatus(nextStatus === value ? "" : value)}>{t(`sp.st.${value}` as MessageKey)}</button>
+            ))}
+            <select value={["open", "in_progress", "resolved"].includes(nextStatus) ? "" : nextStatus} onChange={(event) => setNextStatus(event.target.value)} aria-label="Other status">
+              <option value="">More…</option>
+              <option value="waiting">{t("sp.st.waiting")}</option>
+              <option value="closed">{t("sp.st.closed")}</option>
+            </select>
+          </div>
+          <div className="spReplyRow">
+            <button type="submit" className="odBtn small outline" disabled={busy || (!body.trim() && !nextStatus)}><Send size={15} />{nextStatus ? "Save" : "Send reply"}</button>
+            <button type="button" className="odBtn small" disabled={busy} onClick={sendAndResolve}><CircleCheck size={15} />Send &amp; mark resolved</button>
+          </div>
+        </form>
+      ) : (
         <form className="spReply" onSubmit={submit}>
           <textarea value={body} onChange={(event) => setBody(event.target.value)} rows={2} maxLength={4000}
-            placeholder={ticket.status === "resolved" && !staff ? t("sp.reopenHint") : t("sp.replyPh")} aria-label={t("sp.replyPh")} />
+            placeholder={ticket.status === "resolved" ? t("sp.reopenHint") : t("sp.replyPh")} aria-label={t("sp.replyPh")} />
           <div className="spReplyRow">
-            {staff ? (
-              <select value={nextStatus} onChange={(event) => setNextStatus(event.target.value)} aria-label="Status">
-                <option value="">Keep status</option>
-                {(["open", "in_progress", "waiting", "resolved", "closed"] as const).map((value) => <option key={value} value={value}>{t(`sp.st.${value}` as MessageKey)}</option>)}
-              </select>
-            ) : (
-              <button type="button" className="spLink" disabled={busy} onClick={() => void send({ close: true })}>{t("sp.close")}</button>
-            )}
-            <button type="submit" className="odBtn small" disabled={busy || (!body.trim() && !nextStatus)}><Send size={15} />{staff ? "Send" : t("sp.send")}</button>
+            <button type="button" className="spLink" disabled={busy} onClick={() => void send({ close: true })}>{t("sp.close")}</button>
+            <button type="submit" className="odBtn small" disabled={busy || !body.trim()}><Send size={15} />{t("sp.send")}</button>
           </div>
         </form>
       )}
@@ -123,7 +207,11 @@ export function TicketThread({ ticketId, staff = false, onBack }: { ticketId: st
 export function MyTickets({ initial }: { initial?: string }) {
   const { t } = useT();
   const when = useWhen();
-  const [open, setOpen] = useState(initial ?? "");
+  const [params] = useSearchParams();
+  const linked = params.get("ticket") ?? "";
+  const [open, setOpen] = useState(initial || linked);
+  // Opening a notification link (?ticket=<id>) shows that ticket, even if this list is already on screen.
+  useEffect(() => { if (linked) setOpen(linked); }, [linked]);
   const { data: tickets = [], isLoading } = useQuery({ queryKey: ["my-tickets"], queryFn: () => apiGet<Ticket[]>("/support/tickets/") });
   if (open) return <TicketThread ticketId={open} onBack={() => setOpen("")} />;
   if (isLoading) return <p className="mutedText">{t("home.finding")}</p>;
@@ -153,6 +241,7 @@ function NewRequest({ onCreated }: { onCreated: (ticket: Ticket) => void }) {
   const [category, setCategory] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const [file, setFile] = useState<File | null>(null);
   const { data: owned = [] } = useQuery({ queryKey: ["owner-businesses"], queryFn: () => apiGet<Business[]>("/owner/businesses/") });
 
   async function submit(event: FormEvent<HTMLFormElement>) {
@@ -161,11 +250,11 @@ function NewRequest({ onCreated }: { onCreated: (ticket: Ticket) => void }) {
     setBusy(true);
     setError("");
     try {
-      const ticket = await apiPost<Ticket>("/support/tickets/", {
+      const ticket = await createTicket({
         plan, category,
         subject: form.get("subject"), description: form.get("description"),
         business_id: form.get("business_id") || undefined,
-      });
+      }, file);
       await queryClient.invalidateQueries({ queryKey: ["my-tickets"] });
       onCreated(ticket);
     } catch (cause) {
@@ -198,6 +287,7 @@ function NewRequest({ onCreated }: { onCreated: (ticket: Ticket) => void }) {
             )}
             <label>{t("sp.subject")}<input name="subject" required minLength={4} maxLength={150} /></label>
             <label>{t("sp.description")}<textarea name="description" required minLength={10} maxLength={4000} rows={4} /></label>
+            <AttachmentPicker file={file} onChange={setFile} />
             {error && <p className="formError">{error}</p>}
             <div className="spReplyRow">
               <button type="button" className="spLink" onClick={() => setStep("plan")}>{t("sp.startOver")}</button>
@@ -261,6 +351,7 @@ export function SupportChat({ user }: { user?: PortalUser }) {
                 {tab === "new" && created && (
                   <div className="spChat">
                     <div className="spMsg theirs team"><b>{t("sp.team")}</b><p>{t("sp.created", { code: created.code })}</p></div>
+                    {created.attachment_error && <p className="formError">{t("sp.attachFailed")}</p>}
                     <button type="button" className="odBtn small" onClick={() => { setFocusTicket(created.id); setTab("mine"); setCreated(null); }}>{t("sp.viewTicket")}</button>
                   </div>
                 )}
@@ -278,18 +369,19 @@ export function SupportChat({ user }: { user?: PortalUser }) {
 export function AdminTickets() {
   const { t } = useT();
   const when = useWhen();
-  const [status, setStatus] = useState("active");
-  const [open, setOpen] = useState("");
+  const [params] = useSearchParams();
+  const [status, setStatus] = useState(params.get("ticket") ? "" : "active");
+  const [open, setOpen] = useState(params.get("ticket") ?? "");
   const { data: tickets = [] } = useQuery({ queryKey: ["admin-tickets", status], queryFn: () => apiGet<Ticket[]>(`/admin/tickets/?status=${status}`), refetchInterval: 60_000 });
   return (
     <>
-      <header className="saHead"><div><h1>Support tickets</h1><p className="mutedText">Reply as the MySobo team, change the status and resolve requests. Owners see "MySobo team", not your name.</p></div></header>
+      <header className="saHead"><div><h1>Support tickets</h1><p className="mutedText">Every ticket users raise lands here. Read the problem, set Pending / In progress / Resolved, and write the solution. When you resolve, the user gets an in-app notification with your answer. Users see "MySobo team", not your name.</p></div></header>
       <div className="odSplit wideLeft spAdmin">
         <section className="odCard">
           <div className="odCardHead">
             <h2>Queue</h2>
             <select className="odSelect" value={status} onChange={(event) => { setStatus(event.target.value); setOpen(""); }} aria-label="Filter tickets">
-              <option value="active">Needs attention</option><option value="">All</option>
+              <option value="active">Needs attention</option><option value="">All tickets</option>
               {(["open", "in_progress", "waiting", "resolved", "closed"] as const).map((value) => <option key={value} value={value}>{t(`sp.st.${value}` as MessageKey)}</option>)}
             </select>
           </div>
@@ -323,6 +415,9 @@ export function TicketForm({ onCreated }: { onCreated?: (ticket: Ticket) => void
   const [error, setError] = useState("");
   const [created, setCreated] = useState<Ticket | null>(null);
   const [formKey, setFormKey] = useState(0);
+  const [file, setFile] = useState<File | null>(null);
+  const navigate = useNavigate();
+  const location = useLocation();
   const { data: owned = [] } = useQuery({ queryKey: ["owner-businesses"], queryFn: () => apiGet<Business[]>("/owner/businesses/") });
 
   async function submit(event: FormEvent<HTMLFormElement>) {
@@ -331,14 +426,15 @@ export function TicketForm({ onCreated }: { onCreated?: (ticket: Ticket) => void
     setState("sending");
     setError("");
     try {
-      const ticket = await apiPost<Ticket>("/support/tickets/", {
+      const ticket = await createTicket({
         plan: form.get("plan"), category: form.get("category"),
         subject: form.get("subject"), description: form.get("description"),
         business_id: form.get("business_id") || undefined,
-      });
+      }, file);
       await queryClient.invalidateQueries({ queryKey: ["my-tickets"] });
       setCreated(ticket);
       setState("done");
+      setFile(null);
       setFormKey((key) => key + 1);
       onCreated?.(ticket);
     } catch (cause) {
@@ -351,7 +447,18 @@ export function TicketForm({ onCreated }: { onCreated?: (ticket: Ticket) => void
     <section className="odCard tkCard" aria-labelledby="tk-title">
       <h2 id="tk-title">{t("tk.title")}</h2>
       <p className="odSmall">{t("sp.replyTime")}</p>
-      {state === "done" && created && <p className="successMessage" role="status">{t("sp.created", { code: created.code })}</p>}
+      {state === "done" && created && (
+        <div className="tkDone" role="status">
+          <span className="tkDoneIcon"><CircleCheck size={22} /></span>
+          <div>
+            <b>{t("sp.createdTitle")}</b>
+            <p>{t("sp.created", { code: created.code })}</p>
+            <p className="tkDoneId">{t("sp.ticketId")}: <code>{created.code}</code></p>
+            {created.attachment_error && <p className="formError">{t("sp.attachFailed")}</p>}
+            <button type="button" className="odBtn small outline" onClick={() => navigate(`${location.pathname}?ticket=${created.id}`)}>{t("sp.track")}</button>
+          </div>
+        </div>
+      )}
       <form key={formKey} className="spForm tkForm" onSubmit={submit}>
         <label>{t("sp.askPlan")}
           <select name="plan" required defaultValue="">
@@ -372,6 +479,7 @@ export function TicketForm({ onCreated }: { onCreated?: (ticket: Ticket) => void
         )}
         <label className="tkWide">{t("sp.subject")}<input name="subject" required minLength={4} maxLength={150} placeholder={t("tk.subjectPh")} /></label>
         <label className="tkWide">{t("tk.description")}<textarea name="description" required minLength={10} maxLength={4000} rows={5} placeholder={t("tk.descriptionPh")} /></label>
+        <div className="tkWide"><AttachmentPicker file={file} onChange={setFile} /></div>
         {error && <p className="formError tkWide" role="alert">{error}</p>}
         <div className="tkWide tkActions"><button type="submit" className="odBtn" disabled={state === "sending"}><Send size={15} />{state === "sending" ? t("tk.sending") : t("tk.submit")}</button></div>
       </form>

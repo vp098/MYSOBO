@@ -7,7 +7,8 @@ import { useT } from "./i18n";
 /*
  * Searchable category picker. One shared list for every owner: main
  * categories and their subcategories, filtered as you type. If nothing fits,
- * the owner adds the missing category under a main category; the server
+ * the owner types the missing category. Choosing the main category it belongs
+ * under is optional (the server files it under "Other" when left empty); the server
  * saves it to the shared list (or returns the existing entry when the name
  * already exists in any letter case) and it is selected straight away.
  */
@@ -79,12 +80,11 @@ export function CategoryPicker({ categories, categoryId, subcategoryId, onChange
   }
 
   async function add() {
-    if (!parent) { setError(t("cp.needParent")); return; }
     if (newName.trim().length < 2) { setError(t("cp.needName")); return; }
     setBusy(true);
     setError("");
     try {
-      const added = await apiPost<Added>("/owner/categories/", { category_id: parent, name: newName });
+      const added = await apiPost<Added>("/owner/categories/", parent ? { category_id: parent, name: newName } : { name: newName });
       await queryClient.invalidateQueries({ queryKey: ["categories"] });
       onChange(added.category_id, added.subcategory_id);
       setNote(added.existing ? t("cp.existing", { name: added.name }) : t("cp.added", { name: added.name }));
@@ -165,9 +165,9 @@ export function CategoryPicker({ categories, categoryId, subcategoryId, onChange
             <div className="cpAddForm">
               <p className="cpAddTitle">{t("cp.addTitle")}</p>
               <label>{t("cp.newName")}<input value={newName} maxLength={60} autoFocus onChange={(event) => setNewName(event.target.value)} placeholder={t("cp.newNameHint")} /></label>
-              <label>{t("cp.parent")}
+              <label>{t("cp.parentOptional")}
                 <select value={parent} onChange={(event) => setParent(event.target.value)}>
-                  <option value="">{t("form.chooseCategory")}</option>
+                  <option value="">{t("cp.parentSkip")}</option>
                   {categories.map((category) => <option key={category.id} value={category.id}>{category.name}</option>)}
                 </select>
               </label>

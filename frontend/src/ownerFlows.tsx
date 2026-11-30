@@ -221,9 +221,12 @@ export function OnboardingWizard({ owned }: DashData) {
             <h1>{t("ob.infoTitle")}</h1>
             <p className="wizHint">{t("od.addCopy")}</p>
             <section className="odCard wizForm">
-              <BusinessForm defaultKind={kind || "service"} onSubmit={saveDetails} extra={<BusinessExtraFields />} submitLabel={t("wiz.next")} />
+              <BusinessForm defaultKind={kind || "service"} onSubmit={saveDetails} extra={<BusinessExtraFields />} formId="ob-details" hideSubmit />
             </section>
-            <div className="wizNav"><button type="button" className="odBtn outline" onClick={() => setStep(1)}>{t("wiz.back")}</button><span /></div>
+            <div className="wizNav">
+              <button type="button" className="odBtn outline" onClick={() => setStep(1)}>{t("wiz.back")}</button>
+              <button type="submit" form="ob-details" className="odBtn">{t("wiz.next")} <Icon name="arrow" size={16} /></button>
+            </div>
           </>
         )}
 

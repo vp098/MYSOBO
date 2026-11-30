@@ -13,6 +13,12 @@ How it works:
 5. No match at all? Each word is compared with the words that really exist
    in listing names and categories (difflib), so "electrican" or "resturant"
    still finds electricians and restaurants.
+6. Gujarati and Hindi: words are split on spaces and punctuation (not on
+   vowel signs, which a plain word-character split would break), and everyday local
+   words are mapped to their English terms ("ડૉક્ટર", "दवा", "કરિયાણું") and
+   back, so a Gujarati query finds English listings and the other way round.
+7. Very short words (2-3 letters such as "ac" or "dr") must start a word, so
+   "ac" finds "AC repair" but not every description containing "place".
 """
 import difflib
 import re
@@ -22,7 +28,12 @@ from django.db.models import Case, Exists, IntegerField, OuterRef, Q, Value, Whe
 
 from .models import Business, BusinessProduct, BusinessService, Category, Subcategory
 
-STOP_WORDS = {"the", "and", "for", "near", "me", "in", "at", "of", "a", "an", "shop", "store", "best", "good", "south", "bopal"}
+STOP_WORDS = {
+    "the", "and", "for", "near", "me", "in", "at", "of", "a", "an", "shop", "store", "best", "good", "south", "bopal",
+    "service", "services", "nearby", "around", "my",
+    # Gujarati / Hindi fillers: "near", "in", "of", "and", "shop", "south bopal"
+    "નજીક", "પાસે", "માં", "ની", "નો", "ના", "અને", "દુકાન", "સાઉથ", "બોપલ", "सेवा", "पास", "में", "की", "का", "के", "और", "दुकान",
+}
 SYNONYMS = {
     "doctor": ["clinic", "medical", "physician", "hospital"],
     "dr": ["clinic", "medical", "doctor"],
@@ -47,7 +58,56 @@ SYNONYMS = {
     "chemist": ["pharmacy", "medical"],
     "ac": ["air conditioner", "appliance"],
     "tailor": ["stitching", "alteration", "boutique"],
+    # Homepage categories (see the category orbit on the landing page).
+    "shopping": ["grocery", "supermarket", "mart", "clothing", "fashion", "general"],
+    "dining": ["restaurant", "food", "cafe"],
+    "park": ["garden", "lifestyle", "fitness", "gym", "yoga", "spa"],
+    "lifestyle": ["fitness", "gym", "salon", "spa", "yoga"],
+    "health": ["medical", "clinic", "doctor", "hospital", "pharmacy"],
+    "medical": ["clinic", "doctor", "pharmacy", "hospital"],
+    "home": ["plumber", "electrician", "carpenter", "cleaning", "repair", "painter"],
+    "repair": ["service", "technician", "mechanic"],
+    "carpenter": ["furniture", "wood"],
+    "pharmacy": ["chemist", "medical", "medicine"],
+    "vegetable": ["sabzi", "fruit", "grocery"],
+    "dairy": ["milk", "paneer"],
+    "sweet": ["mithai", "bakery"],
 }
+
+# Everyday Gujarati and Hindi words mapped to the English terms listings use.
+LOCAL_TERMS = {
+    # Gujarati
+    "ડૉક્ટર": ["doctor", "clinic"], "ડોક્ટર": ["doctor", "clinic"], "દવાખાનું": ["clinic", "doctor"], "દવાખાનુ": ["clinic", "doctor"],
+    "હોસ્પિટલ": ["hospital"], "દવા": ["medicine", "pharmacy"], "મેડિકલ": ["medical", "pharmacy"], "ફાર્મસી": ["pharmacy"],
+    "કેમિસ્ટ": ["chemist", "pharmacy"], "દાંત": ["dentist", "dental"], "ડેન્ટિસ્ટ": ["dentist"], "આરોગ્ય": ["health", "medical"],
+    "કરિયાણું": ["grocery", "kirana"], "કરિયાણા": ["grocery", "kirana"], "કરિયાણુ": ["grocery", "kirana"], "કિરાણા": ["grocery", "kirana"],
+    "શાકભાજી": ["vegetable", "fruit"], "ફળ": ["fruit"], "દૂધ": ["milk", "dairy"], "ડેરી": ["dairy"], "બેકરી": ["bakery"],
+    "મીઠાઈ": ["sweet", "mithai"], "શોપિંગ": ["shopping", "grocery"], "કપડાં": ["clothing", "fashion"], "કપડા": ["clothing", "fashion"],
+    "જૂતા": ["footwear", "shoes"], "મોબાઇલ": ["mobile", "phone"], "રેસ્ટોરન્ટ": ["restaurant"], "હોટેલ": ["restaurant", "hotel"],
+    "જમવાનું": ["food", "restaurant"], "ખાવાનું": ["food", "restaurant"], "ખાણી": ["food"], "પીણી": ["drinks", "cafe"],
+    "નાસ્તો": ["snacks", "food"], "ટિફિન": ["tiffin", "food"], "કાફે": ["cafe"], "ચા": ["tea", "cafe"],
+    "પ્લમ્બર": ["plumber"], "ઇલેક્ટ્રિશિયન": ["electrician"], "ઇલેક્ટ્રીશિયન": ["electrician"], "લાઇટ": ["electrician", "electrical"],
+    "સુથાર": ["carpenter"], "કારપેન્ટર": ["carpenter"], "પેઇન્ટર": ["painter"], "રંગકામ": ["painter"], "સફાઈ": ["cleaning"],
+    "એસી": ["ac", "air conditioner"], "રિપેર": ["repair"], "સમારકામ": ["repair"], "ઘર": ["home"],
+    "સલૂન": ["salon"], "સલુન": ["salon"], "પાર્લર": ["parlour", "salon"], "બ્યુટી": ["beauty", "salon"], "વાળ": ["hair", "salon"],
+    "દરજી": ["tailor"], "ટેલર": ["tailor"], "ટ્યુશન": ["tuition", "coaching"], "ક્લાસ": ["classes", "coaching"],
+    "જીમ": ["gym", "fitness"], "યોગ": ["yoga"], "પાર્ક": ["park", "garden"], "બગીચો": ["garden", "park"], "બગીચા": ["garden", "park"],
+    # Hindi
+    "डॉक्टर": ["doctor", "clinic"], "डाक्टर": ["doctor", "clinic"], "दवाखाना": ["clinic"], "अस्पताल": ["hospital"],
+    "दवा": ["medicine", "pharmacy"], "दवाई": ["medicine", "pharmacy"], "मेडिकल": ["medical", "pharmacy"], "दांत": ["dentist"],
+    "किराना": ["grocery", "kirana"], "सब्जी": ["vegetable"], "सब्ज़ी": ["vegetable"], "दूध": ["milk", "dairy"], "मिठाई": ["sweet"],
+    "कपड़े": ["clothing"], "खाना": ["food", "restaurant"], "रेस्टोरेंट": ["restaurant"], "नाश्ता": ["snacks", "food"],
+    "प्लंबर": ["plumber"], "बिजली": ["electrician"], "इलेक्ट्रीशियन": ["electrician"], "बढ़ई": ["carpenter"], "सफाई": ["cleaning"],
+    "सैलून": ["salon"], "पार्लर": ["parlour", "salon"], "दर्जी": ["tailor"], "ट्यूशन": ["tuition"], "जिम": ["gym"], "पार्क": ["park"],
+    "शॉपिंग": ["shopping"], "स्वास्थ्य": ["health"], "घर": ["home"],
+}
+# English term -> local words, so an English query also finds Gujarati/Hindi listing names.
+REVERSE_LOCAL = {}
+for _local, _terms in LOCAL_TERMS.items():
+    for _term in _terms:
+        REVERSE_LOCAL.setdefault(_term, []).append(_local)
+MAX_VARIANTS = 8
+SPLIT = re.compile(r"[\s,.;:!?/\\()\[\]{}&+_\"|*#%=<>~`^-]+")
 MIN_WORD = 2
 
 
@@ -61,26 +121,68 @@ def _stem(word):
     return word
 
 
+def _is_ascii(word):
+    return word.isascii()
+
+
+def tokens(text):
+    """Split on spaces and punctuation only, so Gujarati/Hindi vowel signs stay inside their word."""
+    out = []
+    for raw in SPLIT.split((text or "").lower()):
+        word = raw.strip("'\u2019")
+        if word and any(char.isalnum() for char in word):
+            out.append(word)
+    return out
+
+
 def words_of(query):
-    raw = re.findall(r"[\w']+", (query or "").lower())
     words = []
-    for word in raw:
-        word = _stem(word.strip("'"))
+    for word in tokens(query):
+        if _is_ascii(word):
+            word = _stem(word)
         if len(word) >= MIN_WORD and word not in STOP_WORDS and word not in words:
             words.append(word)
     return words[:6]
 
 
 def _variants(word):
-    return [word, *SYNONYMS.get(word, [])]
+    """The word, its English meaning if it is a local word, synonyms, and local spellings."""
+    out = [word]
+    for english in LOCAL_TERMS.get(word, []):
+        out.append(english)
+    for base in list(out):
+        out += SYNONYMS.get(base, [])
+    for base in list(out):
+        out += REVERSE_LOCAL.get(base, [])
+    seen = []
+    for item in out:
+        if item not in seen:
+            seen.append(item)
+    return seen[:MAX_VARIANTS]
+
+
+def expand(word):
+    """Public helper for suggestions: every term a word should match."""
+    return _variants(word)
+
+
+def _short(term):
+    return _is_ascii(term) and len(term) <= 3
+
+
+def _has(field, term):
+    """Field contains term. Short English terms must start a word ("ac" -> "AC repair", not "place")."""
+    if _short(term):
+        return Q(**{f"{field}__iregex": rf"(^|[^a-z0-9]){re.escape(term)}"})
+    return Q(**{f"{field}__icontains": term})
 
 
 def _field_match(term):
     products = BusinessProduct.objects.filter(business_id=OuterRef("pk"), active=True, available=True).filter(
-        Q(name__icontains=term) | Q(brand__icontains=term) | Q(category__name__icontains=term) | Q(subcategory__name__icontains=term)
+        _has("name", term) | _has("brand", term) | _has("category__name", term) | _has("subcategory__name", term)
     )
     services = BusinessService.objects.filter(business_id=OuterRef("pk"), active=True, available=True).filter(
-        Q(name__icontains=term) | Q(category__name__icontains=term) | Q(subcategory__name__icontains=term)
+        _has("name", term) | _has("category__name", term) | _has("subcategory__name", term)
     )
     return products, services
 
@@ -93,17 +195,17 @@ def _word_q(word):
         weight = 1.0 if index == 0 else 0.6  # the typed word counts more than a synonym
         products, services = _field_match(term)
         match |= (
-            Q(name__icontains=term) | Q(category__name__icontains=term) | Q(subcategory__name__icontains=term)
-            | Q(description__icontains=term) | Q(address__icontains=term) | Q(society__name__icontains=term)
+            _has("name", term) | _has("category__name", term) | _has("subcategory__name", term)
+            | _has("description", term) | _has("address", term) | _has("society__name", term)
             | Exists(products) | Exists(services)
         )
         rank_whens += [
             When(name__istartswith=term, then=Value(int(100 * weight))),
-            When(name__icontains=term, then=Value(int(60 * weight))),
-            When(Q(category__name__icontains=term) | Q(subcategory__name__icontains=term), then=Value(int(50 * weight))),
+            When(_has("name", term), then=Value(int(60 * weight))),
+            When(_has("category__name", term) | _has("subcategory__name", term), then=Value(int(50 * weight))),
             When(Exists(products) | Exists(services), then=Value(int(40 * weight))),
-            When(description__icontains=term, then=Value(int(20 * weight))),
-            When(Q(address__icontains=term) | Q(society__name__icontains=term), then=Value(int(10 * weight))),
+            When(_has("description", term), then=Value(int(20 * weight))),
+            When(_has("address", term) | _has("society__name", term), then=Value(int(10 * weight))),
         ]
     return match, Case(*rank_whens, default=Value(0), output_field=IntegerField())
 
@@ -116,8 +218,14 @@ def vocabulary():
         texts += list(Business.objects.filter(hidden=False, deleted_at__isnull=True).values_list("name", flat=True)[:5000])
         texts += list(BusinessService.objects.filter(active=True).values_list("name", flat=True)[:5000])
         texts += list(BusinessProduct.objects.filter(active=True).values_list("name", flat=True)[:5000])
-        words = sorted({_stem(word) for text in texts for word in re.findall(r"[a-z]+", text.lower()) if len(word) >= 3})
-        words += [word for word in SYNONYMS if word not in words]
+        found = set()
+        for text in texts:
+            for word in tokens(text):
+                word = _stem(word) if _is_ascii(word) else word
+                if len(word) >= 3 and (not _is_ascii(word) or word.isalpha()):
+                    found.add(word)
+        words = sorted(found)
+        words += [word for word in [*SYNONYMS, *LOCAL_TERMS] if word not in found]
         cache.set("search-vocabulary", words, 600)
     return words
 

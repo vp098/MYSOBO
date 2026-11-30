@@ -5,8 +5,10 @@ import { Bell, CheckCheck } from "lucide-react";
 import { apiGet, apiPost } from "./services/api";
 import { useT } from "./i18n";
 
-/* In-app notifications: new invoices, payments, application updates. Stored on
-   the server, so they survive refreshes and new sign-ins. */
+/* In-app notifications: new invoices, payments, application updates and
+   support answers. Stored on the server, so they survive refreshes and new
+   sign-ins. Support notifications show the team's whole answer here, and
+   "Read full response" opens the ticket with its full history. */
 
 type Note = { id: string; kind: string; title: string; body: string; link: string; read: boolean; created_at: string };
 type Inbox = { unread: number; results: Note[] };
@@ -78,8 +80,13 @@ export function NotificationBell() {
                 <li key={note.id} className={note.read ? "" : "unread"}>
                   <button type="button" className="ntItem" onClick={() => openNote(note)}>
                     {!note.read && <span className="ntDot" aria-label={t("nt.new")} />}
-                    <span className="ntText"><b>{note.title}</b>{note.body && <span>{note.body}</span>}<small>{ago(note.created_at, lang === "gu" ? "gu-IN" : lang === "hi" ? "hi-IN" : "en-IN")}</small></span>
+                    <span className="ntText"><b>{note.title}</b>{note.body && <span className={note.kind.startsWith("ticket_") ? "ntFull" : ""}>{note.body}</span>}<small>{ago(note.created_at, lang === "gu" ? "gu-IN" : lang === "hi" ? "hi-IN" : "en-IN")}</small></span>
                   </button>
+                  {note.kind.startsWith("ticket_") && note.link && (
+                    <div className="ntActions">
+                      <button type="button" className="odBtn small" onClick={() => openNote(note)}>{t(note.kind === "ticket_resolved" ? "nt.readResponse" : "nt.openTicket")}</button>
+                    </div>
+                  )}
                   {note.kind === "invoice_created" && note.link && (
                     <div className="ntActions">
                       <button type="button" className="odBtn small outline" onClick={() => openNote(note)}>{t("nt.viewInvoice")}</button>

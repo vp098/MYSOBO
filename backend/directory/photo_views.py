@@ -62,14 +62,15 @@ def clean_image(upload):
         raise PhotoError(f"{name}: this file is not a readable image.")
 
     image = ImageOps.exif_transpose(image)
-    image.thumbnail((MAX_EDGE, MAX_EDGE))
+    image.thumbnail((MAX_EDGE, MAX_EDGE), Image.Resampling.LANCZOS)
     out = io.BytesIO()
     if fmt == "JPEG":
-        image.convert("RGB").save(out, "JPEG", quality=85, optimize=True, progressive=True)
+        # Quality 90 with full-resolution colour (no 4:2:0 subsampling) keeps text, logos and edges crisp.
+        image.convert("RGB").save(out, "JPEG", quality=90, optimize=True, progressive=True, subsampling=0)
     elif fmt == "PNG":
         image.save(out, "PNG", optimize=True)
     else:
-        image.save(out, "WEBP", quality=85)
+        image.save(out, "WEBP", quality=90, method=6)
     return ContentFile(out.getvalue(), name=f"{uuid.uuid4().hex}{FORMAT_EXTENSION[fmt]}")
 
 

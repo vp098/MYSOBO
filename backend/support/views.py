@@ -1,7 +1,15 @@
+import mimetypes
+import os
+import uuid
+
+from django.core.files.base import ContentFile
+from django.core.files.storage import default_storage
 from django.db import IntegrityError, transaction
+from django.http import Http404, HttpResponse
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
 from rest_framework import permissions, status
+from rest_framework.parsers import FormParser, JSONParser, MultiPartParser
 from rest_framework.response import Response
 from rest_framework.throttling import ScopedRateThrottle
 from rest_framework.views import APIView
@@ -9,11 +17,41 @@ from rest_framework.views import APIView
 from directory.models import AuditLog, Business
 from directory.permissions import IsSuperAdmin, is_super_admin
 
+from mysobo.uploads import uploads_unavailable
+
 from .models import Ticket, TicketEvent
+from .notify import notify_admins_new_ticket, notify_ticket_update
 
 OPEN_STATES = (Ticket.Status.OPEN, Ticket.Status.IN_PROGRESS, Ticket.Status.WAITING)
 MAX_OPEN_TICKETS = 10
+MAX_ATTACHMENT_BYTES = 5 * 1024 * 1024
+IMAGE_EXTENSIONS = {".jpg", ".jpeg", ".png", ".webp"}
 
+
+class AttachmentError(ValueError):
+    pass
+
+
+def clean_attachment(upload):
+    """Screenshots are re-encoded (drops EXIF/GPS, rejects fake images); PDFs are checked by their header."""
+    name = os.path.basename(upload.name or "attachment")[:150]
+    extension = os.path.splitext(name)[1].lower()
+    if upload.size > MAX_ATTACHMENT_BYTES:
+        raise AttachmentError("The attachment is larger than 5 MB.")
+    if extension in IMAGE_EXTENSIONS:
+        from directory.photo_views import PhotoError, clean_image
+
+        try:
+            cleaned = clean_image(upload)
+        except PhotoError:
+            raise AttachmentError("The screenshot could not be read. Use a JPG, PNG or WebP image.")
+        return cleaned, name
+    if extension == ".pdf":
+        data = upload.read()
+        if not data.startswith(b"%PDF-"):
+            raise AttachmentError("This file is not a valid PDF.")
+        return ContentFile(data, name=f"{uuid.uuid4().hex}.pdf"), name
+    raise AttachmentError("Attach a screenshot (JPG, PNG, WebP) or a PDF.")
 
 def _name(user):
     if user is None:
@@ -35,6 +73,11 @@ def ticket_row(ticket, with_events=False, for_staff=False):
         "created_at": ticket.created_at,
         "updated_at": ticket.updated_at,
         "resolved_at": ticket.resolved_at,
+        "attachment": (
+            {"name": ticket.attachment_name or "attachment", "url": f"/api/support/tickets/{ticket.id}/attachment/",
+             "is_image": os.path.splitext(ticket.attachment.name)[1].lower() in IMAGE_EXTENSIONS}
+            if ticket.attachment else None
+        ),
     }
     if for_staff:
         row["user"] = _name(ticket.user)
@@ -60,17 +103,21 @@ def _clean(value, limit):
 
 def _set_status(ticket, new_status, actor, staff):
     if new_status == ticket.status:
-        return
-    TicketEvent.objects.create(ticket=ticket, author=actor, staff=staff, kind=TicketEvent.Kind.STATUS,
-                               from_status=ticket.status, to_status=new_status)
+        return None
+    event = TicketEvent.objects.create(ticket=ticket, author=actor, staff=staff, kind=TicketEvent.Kind.STATUS,
+                                       from_status=ticket.status, to_status=new_status)
     ticket.status = new_status
     ticket.resolved_at = timezone.now() if new_status in (Ticket.Status.RESOLVED, Ticket.Status.CLOSED) else None
+    return event
 
 
 class TicketsView(APIView):
-    """Your support tickets. POST {plan, category, subject, description, business_id?} opens one."""
+    """Your support tickets. POST {plan, category, subject, description, business_id?, attachment?} opens one.
+
+    JSON or multipart (multipart when a screenshot/PDF is attached)."""
 
     permission_classes = (permissions.IsAuthenticated,)
+    parser_classes = (JSONParser, MultiPartParser, FormParser)
     throttle_classes = (ScopedRateThrottle,)
     throttle_scope = "support"
 
@@ -99,6 +146,16 @@ class TicketsView(APIView):
             business = Business.objects.filter(id=request.data["business_id"], members__user=request.user).first()
             if business is None:
                 return Response({"detail": "Choose one of your own listings.", "field": "business_id"}, status=status.HTTP_400_BAD_REQUEST)
+        upload = request.FILES.get("attachment")
+        attachment = attachment_name = None
+        if upload is not None:
+            blocked = uploads_unavailable()
+            if blocked:
+                return blocked
+            try:
+                attachment, attachment_name = clean_attachment(upload)
+            except AttachmentError as error:
+                return Response({"detail": str(error), "field": "attachment"}, status=status.HTTP_400_BAD_REQUEST)
         if Ticket.objects.filter(user=request.user, status__in=OPEN_STATES).count() >= MAX_OPEN_TICKETS:
             return Response({"detail": "You have many open tickets. Please reply on one of them instead.", "code": "too_many"},
                             status=status.HTTP_429_TOO_MANY_REQUESTS)
@@ -116,7 +173,48 @@ class TicketsView(APIView):
                 continue
         if ticket is None:
             return Response({"detail": "Please try again."}, status=status.HTTP_409_CONFLICT)
+        if attachment is not None:
+            try:
+                ticket.attachment.save(attachment.name, attachment, save=False)
+                ticket.attachment_name = attachment_name
+                ticket.save(update_fields=("attachment", "attachment_name", "updated_at"))
+            except Exception:  # storage unreachable: keep the ticket, tell the person the file did not upload
+                Ticket.objects.filter(pk=ticket.pk).update(attachment="", attachment_name="")
+                ticket.attachment = ""
+                ticket.attachment_name = ""
+                row = ticket_row(ticket, with_events=True)
+                row["attachment_error"] = "Your request was sent, but the attachment could not be uploaded."
+                notify_admins_new_ticket(ticket)
+                return Response(row, status=status.HTTP_201_CREATED)
+        notify_admins_new_ticket(ticket)
         return Response(ticket_row(ticket, with_events=True), status=status.HTTP_201_CREATED)
+
+
+class TicketAttachmentView(APIView):
+    """The ticket's screenshot or PDF, for the person who opened it and super admins only."""
+
+    permission_classes = (permissions.IsAuthenticated,)
+
+    def get(self, request, ticket_id):
+        ticket = get_object_or_404(Ticket, id=ticket_id)
+        if ticket.user_id != request.user.id and not is_super_admin(request.user):
+            raise Http404
+        if not ticket.attachment:
+            raise Http404
+        try:
+            with default_storage.open(ticket.attachment.name, "rb") as handle:
+                data = handle.read()
+        except Exception:
+            raise Http404
+        content_type = mimetypes.guess_type(ticket.attachment.name)[0] or "application/octet-stream"
+        response = HttpResponse(data, content_type=content_type)
+        disposition = "inline" if content_type.startswith("image/") or content_type == "application/pdf" else "attachment"
+        safe_name = (ticket.attachment_name or os.path.basename(ticket.attachment.name)).replace('"', "")
+        response["Content-Disposition"] = f'{disposition}; filename="{safe_name}"'
+        response["Cache-Control"] = "private, max-age=300"
+        response["X-Content-Type-Options"] = "nosniff"
+        response["Content-Security-Policy"] = "default-src 'none'; img-src 'self'; style-src 'unsafe-inline'"
+        return response
 
 
 class TicketDetailView(APIView):
@@ -187,13 +285,21 @@ class AdminTicketActionView(APIView):
             return Response({"detail": "Choose a valid status."}, status=status.HTTP_400_BAD_REQUEST)
         if not body and not new_status:
             return Response({"detail": "Write a reply or choose a status."}, status=status.HTTP_400_BAD_REQUEST)
+        reply_event = status_event = None
         if body:
-            TicketEvent.objects.create(ticket=ticket, author=request.user, staff=True, body=body)
+            reply_event = TicketEvent.objects.create(ticket=ticket, author=request.user, staff=True, body=body)
             if not new_status and ticket.status == Ticket.Status.OPEN:
                 new_status = Ticket.Status.WAITING
         if new_status:
-            _set_status(ticket, new_status, request.user, staff=True)
+            status_event = _set_status(ticket, new_status, request.user, staff=True)
         ticket.save()
+        # Tell the person: resolved (with the full answer), a new reply, or work started.
+        if status_event is not None and ticket.status == Ticket.Status.RESOLVED:
+            transaction.on_commit(lambda: notify_ticket_update(ticket, status_event.id, resolved=True, reply=body))
+        elif reply_event is not None:
+            transaction.on_commit(lambda: notify_ticket_update(ticket, reply_event.id, reply=body))
+        elif status_event is not None and ticket.status == Ticket.Status.IN_PROGRESS:
+            transaction.on_commit(lambda: notify_ticket_update(ticket, status_event.id, in_progress=True))
         AuditLog.objects.create(actor=request.user, action="ticket_updated", target_type="Ticket", target_id=str(ticket.id),
                                 after={"ticket": ticket.code, "status": ticket.status, "replied": bool(body)})
         return Response(ticket_row(ticket, with_events=True, for_staff=True))

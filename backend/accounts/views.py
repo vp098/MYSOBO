@@ -31,6 +31,22 @@ OTP_DAILY_LIMIT = 5
 OTP_IP_HOURLY_LIMIT = 30
 OTP_ATTEMPT_LIMIT = 5
 
+NO_ACCOUNT_DETAIL = "No SOBO account was found. Please sign up first."
+
+
+def wants_signup(request):
+    """Accounts are only ever created when the client asks to sign up.
+
+    Every sign-in endpoint treats a missing or unknown ``intent`` as "login",
+    so a person who never registered cannot get in through a login form, even
+    if the frontend is bypassed.
+    """
+    return str(request.data.get("intent", "login")).strip().lower() == "signup"
+
+
+def no_account_response():
+    return Response({"detail": NO_ACCOUNT_DETAIL, "code": "no_account"}, status=status.HTTP_404_NOT_FOUND)
+
 
 class MobileSerializer(serializers.Serializer):
     mobile = serializers.CharField(max_length=32)
@@ -164,9 +180,12 @@ class OTPVerifyView(APIView):
                 status=status.HTTP_400_BAD_REQUEST,
             )
 
+        user = User.objects.select_for_update().filter(mobile=mobile).first()
+        if not user and not wants_signup(request):
+            # The code stays valid, so the person can switch to "Sign up" without a new SMS.
+            return no_account_response()
         challenge.consumed_at = now
         challenge.save(update_fields=("consumed_at",))
-        user = User.objects.select_for_update().filter(mobile=mobile).first()
         if not user:
             user = User.objects.create_user(
                 username=f"resident-{mobile}-{uuid.uuid4().hex[:8]}",
@@ -267,6 +286,8 @@ class GoogleLoginView(APIView):
                     {"detail": "This email is linked to another Google account. Contact support.", "code": "conflict"},
                     status=status.HTTP_409_CONFLICT,
                 )
+            if user is None and not wants_signup(request):
+                return no_account_response()
             if user is None:
                 user = User.objects.create_user(
                     username=f"google-{subject}"[:150],
@@ -347,6 +368,8 @@ class DemoEmailLoginView(APIView):
                 {"detail": "Admin accounts must sign in with their password."},
                 status=status.HTTP_403_FORBIDDEN,
             )
+        if user is None and not wants_signup(request):
+            return no_account_response()
         if user is None:
             parts = [part for part in email.split("@")[0].replace("_", ".").replace("-", ".").split(".") if part.isalpha()]
             user = User.objects.create_user(
@@ -456,5 +479,6 @@ class EmailLoginView(APIView):
         if user is None:
             if not candidates:
                 check_password(password, _DUMMY_HASH)  # keep timing similar
-            return Response({"detail": "Email or password is incorrect."}, status=status.HTTP_400_BAD_REQUEST)
+                return no_account_response()
+            return Response({"detail": "Email or password is incorrect.", "code": "wrong_password"}, status=status.HTTP_400_BAD_REQUEST)
         return _token_for(request, user)

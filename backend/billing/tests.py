@@ -9,7 +9,7 @@ from accounts.models import AdminRole, User
 from directory.models import Business
 
 from .models import Invoice, Payment, PlanPrice, Subscription, SubscriptionRequest
-from .pdf import rupees
+from .pdf import amount_in_words, rupees
 from .services import add_month, create_invoice, run_billing
 
 MEDIA = tempfile.mkdtemp(prefix="mysobo-invoices-")
@@ -136,3 +136,19 @@ class BillingTests(TestCase):
     def test_rupee_formatting(self):
         self.assertEqual(rupees(58882), "Rs. 588.82")
         self.assertEqual(rupees(12345678), "Rs. 1,23,456.78")
+
+    def test_amount_in_words(self):
+        self.assertEqual(amount_in_words(58882), "Rupees Five Hundred Eighty Eight and Eighty Two Paise Only")
+        self.assertEqual(amount_in_words(10000000), "Rupees One Lakh Only")
+        self.assertEqual(amount_in_words(0), "Rupees Zero Only")
+
+    def test_invoice_pdf_carries_sobo_logo_and_totals(self):
+        self.approve_pro()
+        invoice = Invoice.objects.get(business=self.business)
+        body = self.client.get(f"/api/invoices/{invoice.id}/pdf/").content
+        # The leaf logo is drawn as vector paths in Leaf Green and the wordmark uses the brand serif.
+        self.assertIn(b"0.169 0.478 0.294 rg", body)
+        self.assertIn(b"/BaseFont /Times-BoldItalic", body)
+        self.assertIn(b"(Sobo) Tj", body)
+        self.assertIn(rupees(invoice.total_paise).encode(), body)
+        self.assertIn(b"AMOUNT IN WORDS", body)

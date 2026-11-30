@@ -2,7 +2,7 @@ import { Link } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { ArrowRight, BadgeCheck, MapPin, Plus, Star } from "lucide-react";
 import { Shell } from "./App";
-import { LeafField } from "./leaves";
+import { CategoryOrbit } from "./categoryOrbit";
 import { SmartSearch } from "./smartSearch";
 import { coverFor } from "./covers";
 import { useT } from "./i18n";
@@ -12,8 +12,8 @@ import { loginPath } from "./auth";
 
 /*
  * Landing page at /sobo. First screen: headline, search and the two main
- * types (Service Based / Product Based) on the left, the leaf animation on the
- * right. Below: three recently joined business profiles and six trusted
+ * types (Service Based / Product Based) on the left, the SOBO category orbit
+ * (categoryOrbit.tsx) on the right. Below: three recently joined business profiles and six trusted
  * listings. Everything comes from the database; empty slots invite owners to
  * list their business instead of showing made-up records.
  */
@@ -123,7 +123,7 @@ export function Landing({ user, onAuthChange }: { user?: PortalUser; onAuthChang
             <CategoryRow kind="product" />
           </div>
         </div>
-        <div className="lnArt"><LeafField /></div>
+        <div className="lnArt"><CategoryOrbit /></div>
       </section>
 
       <section className="lnSection" aria-labelledby="ln-browse">

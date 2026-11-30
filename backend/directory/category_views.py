@@ -1,7 +1,9 @@
 """Owner-added categories.
 
 Owners pick from one shared list. When their kind of business is missing they
-add it as a subcategory under the closest main category; it is saved to the
+add it as a subcategory, under the closest main category if they choose one
+or under the internal "Other" category if they do not (choosing a main
+category is optional so adding a business never gets stuck); it is saved to the
 shared list straight away so every owner can pick it. Names are compared
 case- and space-insensitively, so "Mehndi Artist" and "mehndi  artist" are one
 entry. Super Admins see everything owners added and can rename, hide or
@@ -45,6 +47,23 @@ def is_uuid(value):
         return False
 
 
+UNCATEGORIZED_SLUG = "other"
+
+
+def uncategorized_category():
+    """The main category for owner-added names when no main category was chosen.
+
+    Admins can later move or rename these from Admin > Categories."""
+    category, _ = Category.objects.get_or_create(
+        slug=UNCATEGORIZED_SLUG,
+        defaults={"name": "Other", "priority": 999, "description": "Businesses whose owners did not choose a main category yet."},
+    )
+    if not category.active:
+        category.active = True
+        category.save(update_fields=["active"])
+    return category
+
+
 def category_row(sub, existing):
     return {
         "existing": existing,
@@ -63,8 +82,9 @@ def unavailable(name):
 
 
 class OwnerCategoryCreateView(APIView):
-    """POST {"category_id", "name"}: add a missing category to the shared list,
-    or get the existing one back if it is already there."""
+    """POST {"name", "category_id"?}: add a missing category to the shared list,
+    or get the existing one back if it is already there. Without a category_id
+    the new entry goes under the internal "Other" category."""
 
     permission_classes = (permissions.IsAuthenticated,)
     throttle_classes = (ScopedRateThrottle,)
@@ -75,9 +95,13 @@ class OwnerCategoryCreateView(APIView):
         if problem:
             return Response({"detail": problem, "code": "invalid"}, status=status.HTTP_400_BAD_REQUEST)
         raw_parent = request.data.get("category_id")
-        parent = Category.objects.filter(id=raw_parent, active=True).first() if is_uuid(raw_parent) else None
-        if parent is None:
-            return Response({"detail": "Choose the main category it belongs to.", "code": "invalid"}, status=status.HTTP_400_BAD_REQUEST)
+        if raw_parent in (None, ""):
+            parent = uncategorized_category()
+        else:
+            parent = Category.objects.filter(id=raw_parent, active=True).first() if is_uuid(raw_parent) else None
+            if parent is None:
+                return Response({"detail": "That main category is not available. Choose another one or leave it empty.", "code": "invalid"},
+                                status=status.HTTP_400_BAD_REQUEST)
 
         same_main = Category.objects.filter(name__iexact=name).first()
         if same_main:

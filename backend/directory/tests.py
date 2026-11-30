@@ -1400,3 +1400,48 @@ class DatabaseDownTests(TestCase):
         self.assertEqual(response.status_code, 503)
         self.assertIn(b"database_unavailable", response.content)
         self.assertNotIn(b"max clients", response.content)
+
+
+class SearchLanguageTests(TestCase):
+    """Gujarati / Hindi queries, short words and homepage category searches."""
+
+    def setUp(self):
+        from django.core.cache import cache
+        cache.clear()
+        health = Category.objects.create(name="Medical and health", slug="medical-health-l", supports_services=True)
+        home = Category.objects.create(name="Home services", slug="home-services-l", supports_services=True)
+        grocery = Category.objects.create(name="Grocery", slug="grocery-l", supports_products=True)
+        make = lambda **kw: Business.objects.create(source="owner", kind=kw.pop("kind", "service"), **kw)
+        make(name="Dr Mehta Clinic", slug="dr-mehta", category=health, description="Family doctor.")
+        make(name="Cool Air AC Repair", slug="cool-air", category=home, description="AC service at your place.")
+        make(name="Shanti Kirana", slug="shanti-kirana", category=grocery, kind="product", description="Daily needs, a nice place to shop.")
+        make(name="ગણેશ ડેરી", slug="ganesh-dairy", category=grocery, kind="product")
+        self.client = APIClient()
+
+    def names(self, query):
+        data = self.client.get("/api/businesses/", {"q": query}).json()
+        rows = data["results"] if isinstance(data, dict) else data
+        return [row["name"] for row in rows]
+
+    def test_gujarati_and_hindi_queries_find_english_listings(self):
+        self.assertIn("Dr Mehta Clinic", self.names("ડૉક્ટર"))
+        self.assertIn("Dr Mehta Clinic", self.names("डॉक्टर"))
+        self.assertIn("Shanti Kirana", self.names("કરિયાણું"))
+        self.assertIn("Cool Air AC Repair", self.names("એસી"))
+
+    def test_gujarati_listing_names_are_found(self):
+        self.assertEqual(self.names("ગણેશ"), ["ગણેશ ડેરી"])
+        self.assertIn("ગણેશ ડેરી", self.names("dairy"))  # English word finds the Gujarati name
+
+    def test_short_words_must_start_a_word(self):
+        # "ac" finds the AC business, not every description that contains "place".
+        self.assertEqual(self.names("ac"), ["Cool Air AC Repair"])
+
+    def test_homepage_category_searches_return_results(self):
+        self.assertIn("Dr Mehta Clinic", self.names("health"))
+        self.assertIn("Cool Air AC Repair", self.names("home services"))
+        self.assertIn("Shanti Kirana", self.names("shopping"))
+
+    def test_gujarati_suggestions_include_categories(self):
+        data = self.client.get("/api/search/suggest/", {"q": "ડૉક્ટર"}).json()
+        self.assertIn("Dr Mehta Clinic", [row["name"] for row in data["businesses"]])

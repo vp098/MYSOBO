@@ -12,7 +12,8 @@
 const MAX_EDGE = 2000;
 /** Stay far below Vercel's 4.5 MB body limit, multipart overhead included. */
 export const MAX_UPLOAD_BYTES = 3_800_000;
-const KEEP_AS_IS_BYTES = 1_500_000;
+/** Photos that already fit are sent untouched (no extra re-compression = no extra blur). */
+const KEEP_AS_IS_BYTES = 2_500_000;
 /** What a person may pick; anything larger is very unlikely to be a photo. */
 export const MAX_PICK_BYTES = 40 * 1024 * 1024;
 
@@ -94,7 +95,7 @@ export async function prepareImage(file: File): Promise<File> {
     flatCtx.fillStyle = "#ffffff";
     flatCtx.fillRect(0, 0, flat.width, flat.height);
     flatCtx.drawImage(canvas, 0, 0);
-    for (const quality of [0.86, 0.78, 0.68, 0.58]) {
+    for (const quality of [0.92, 0.86, 0.78, 0.68, 0.58]) {
       const jpeg = await toBlob(flat, "image/jpeg", quality);
       if (jpeg && jpeg.size <= MAX_UPLOAD_BYTES) {
         // Never upload a bigger file than the original when the original already fits.
