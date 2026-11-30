@@ -46,7 +46,7 @@ function loadGoogleScript() {
   return scriptPromise;
 }
 
-export type GoogleState = "loading" | "ready" | "not_configured" | "load_failed";
+export type GoogleState = "loading" | "ready" | "not_configured" | "unreachable" | "load_failed";
 
 /**
  * Renders Google's own button. Success, a rejected token, a blocked account and
@@ -81,6 +81,9 @@ export function GoogleSignIn({ accountType, signup = false, onSuccess, onState, 
 
   useEffect(() => {
     if (config.isLoading) return;
+    // The API could not be reached (backend stopped, network or server error). Without a
+    // build-time client id this is NOT "Google is being set up", so say what really happened.
+    if (config.isError && !BUILD_CLIENT_ID) { setState("unreachable"); return; }
     if (!clientId) { setState("not_configured"); return; }
     let cancelled = false;
     loadGoogleScript().then(() => {
@@ -126,12 +129,18 @@ export function GoogleSignIn({ accountType, signup = false, onSuccess, onState, 
       setState("ready");
     }).catch(() => { if (!cancelled) setState("load_failed"); });
     return () => { cancelled = true; };
-  }, [clientId, config.isLoading, lang, signup, t]);
+  }, [clientId, config.isLoading, config.isError, lang, signup, t]);
 
   return (
     <div className="googleSignIn">
       {state === "loading" && <div className="gsiSkeleton" aria-busy="true">{t("au.loadingGoogle")}</div>}
       {state === "not_configured" && <p className="auNotice" role="status">{t("au.notConfigured")}</p>}
+      {state === "unreachable" && (
+        <div className="auNotice" role="alert">
+          <p style={{ margin: "0 0 8px" }}>{t("au.unreachable")}</p>
+          <button type="button" className="odBtn small" onClick={() => { setState("loading"); void config.refetch(); }}>{t("ob.retry")}</button>
+        </div>
+      )}
       {state === "load_failed" && <p className="formError" role="alert">{t("err.googleLoad")}</p>}
       <div ref={holder} className="googleButtonHolder" aria-busy={pending} hidden={state !== "ready"} />
       {pending && <p className="mutedText" role="status">{t("login.signingIn")}</p>}

@@ -1055,6 +1055,7 @@ const messages = {
   "au.errPasswordLogin": ["Enter your password.", "તમારો પાસવર્ડ લખો.", "अपना पासवर्ड लिखें।"],
   "au.exists": ["You already have an account with this email.", "આ ઇમેઇલ સાથે તમારું એકાઉન્ટ પહેલેથી છે.", "इस ईमेल से आपका खाता पहले से है।"],
   "au.asideTitle": ["Everything South Bopal needs, in one trusted place", "સાઉથ બોપલની દરેક જરૂરિયાત, એક વિશ્વસનીય જગ્યાએ", "साउथ बोपल की हर ज़रूरत, एक भरोसेमंद जगह पर"],
+  "au.unreachable": ["We could not reach the SOBO server to start Google sign-in. Check your internet connection and try again.", "Google સાઇન ઇન શરૂ કરવા SOBO સર્વર સુધી પહોંચી શક્યા નહીં. ઇન્ટરનેટ કનેક્શન તપાસી ફરી પ્રયત્ન કરો.", "Google साइन इन शुरू करने के लिए SOBO सर्वर तक नहीं पहुँच सके। इंटरनेट कनेक्शन जाँचकर फिर कोशिश करें।"],
   "au.chooseMode": ["Sign up or log in", "સાઇન અપ કે લૉગ ઇન", "साइन अप या लॉग इन"],
   "au.noAccountTitle": ["No account found", "કોઈ એકાઉન્ટ મળ્યું નથી", "कोई खाता नहीं मिला"],
   "au.noAccountBody": ["You have not signed up with SOBO yet. Please create your free account first, then you can log in any time.", "તમે હજી SOBO પર સાઇન અપ કર્યું નથી. પહેલાં તમારું મફત એકાઉન્ટ બનાવો, પછી ગમે ત્યારે લૉગ ઇન કરી શકશો.", "आपने अभी SOBO पर साइन अप नहीं किया है। पहले अपना मुफ़्त खाता बनाएँ, फिर कभी भी लॉग इन कर सकते हैं।"],
