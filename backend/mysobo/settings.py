@@ -545,7 +545,15 @@ RAZORPAY_ENABLED = bool(RAZORPAY_KEY_ID and RAZORPAY_KEY_SECRET)
 INVOICE_SELLER_NAME = env("INVOICE_SELLER_NAME", "MySobo") or "MySobo"
 INVOICE_SELLER_ADDRESS = env("INVOICE_SELLER_ADDRESS", "South Bopal, Ahmedabad, Gujarat") or ""
 INVOICE_SELLER_GSTIN = (env("INVOICE_SELLER_GSTIN", "") or "").strip().upper()
-for _origin in [FRONTEND_URL] + (["http://localhost:4173", "http://127.0.0.1:4173"] if DEBUG else []):
+# The app is served from the Vercel address and, once DNS points there, from
+# FRONTEND_URL (custom domain, with and without www). Trust all of them so
+# switching domains never breaks logout or saves with "CSRF Failed".
+_frontend_origins = [FRONTEND_URL, "https://mysobo.vercel.app"]
+_frontend_host = urlparse(FRONTEND_URL).hostname or ""
+if _frontend_host and not _frontend_host.endswith(".vercel.app") and not _frontend_host.startswith(("localhost", "127.")):
+    _bare = _frontend_host.removeprefix("www.")
+    _frontend_origins += [f"https://{_bare}", f"https://www.{_bare}"]
+for _origin in _frontend_origins + (["http://localhost:4173", "http://127.0.0.1:4173"] if DEBUG else []):
     if _origin and _origin not in CSRF_TRUSTED_ORIGINS:
         CSRF_TRUSTED_ORIGINS.append(_origin)
 
