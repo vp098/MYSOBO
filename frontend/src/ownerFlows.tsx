@@ -1,9 +1,10 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { ApiError, apiDelete, apiGet, apiPatch, apiPost, apiUploadWithProgress, type Business, type PortalUser } from "./services/api";
+import { ApiError, apiDelete, apiGet, apiPatch, apiPost, apiPut, apiUploadWithProgress, type Business, type PortalUser } from "./services/api";
 import { useT, type MessageKey } from "./i18n";
-import { BusinessForm, categoryDataFromForm } from "./App";
+import { BusinessForm, categoryDataFromForm, type BusinessFormDefaults, type OwnSuggestions } from "./App";
+import { clearDraftPhotos, loadDraftPhotos, saveDraftPhotos } from "./draftPhotos";
 import { Icon, OfferBadge, PageHead, StateBadge, listingState, useDate, type DashData, type OwnerPost, type PlanKey } from "./owner";
 import { ME_KEY, ROUTES } from "./session";
 import { OwnerPayments, PayInvoiceButton, PayNoteBanner, type PayNote } from "./payments";
@@ -23,7 +24,7 @@ function money(value: number) {
 }
 
 /** Visit options, business email and GST number: shared by the wizard. */
-export function BusinessExtraFields({ business }: { business?: Business }) {
+export function BusinessExtraFields({ business, emails = [] }: { business?: Partial<Business>; emails?: string[] }) {
   const { t } = useT();
   const [gst, setGst] = useState(business?.gst_number ?? "");
   const gstBad = gst.length > 0 && !GSTIN.test(gst.toUpperCase());
@@ -34,7 +35,8 @@ export function BusinessExtraFields({ business }: { business?: Business }) {
         <label className="checkLabel"><input type="checkbox" name="home_visit" defaultChecked={business?.home_visit} />{t("ob.homeVisit")}</label>
         <label className="checkLabel"><input type="checkbox" name="onsite_visit" defaultChecked={business?.onsite_visit} />{t("ob.onsiteVisit")}</label>
       </fieldset>
-      <label>{t("ob.email")}<input name="email" type="email" autoComplete="email" defaultValue={business?.email ?? ""} /></label>
+      <label>{t("ob.email")}<input name="email" type="email" autoComplete="off" list={emails.length ? "own-emails" : undefined} defaultValue={business?.email ?? ""} /></label>
+      {emails.length > 0 && <datalist id="own-emails">{emails.map((value) => <option key={value} value={value} />)}</datalist>}
       <label>
         {t("ob.gst")}
         <input name="gst_number" value={gst} maxLength={15} autoCapitalize="characters" onChange={(event) => setGst(event.target.value.toUpperCase())} aria-invalid={gstBad} />
@@ -59,6 +61,65 @@ export function OnboardingWizard({ owned }: DashData) {
   const [busy, setBusy] = useState("");
   const [done, setDone] = useState<{ reference: string; name: string; plan: PlanKey; photos: number; businessId: string } | null>(null);
   const saved = useRef<{ businessId: string; uploaded: number; planRequested: boolean } | null>(null);
+  // Saved draft: restored after a refresh. Account-scoped on the server; photos stay on this device.
+  const me = queryClient.getQueryData<{ id?: string }>(["me"]);
+  const photoKey = `wizard-${me?.id ?? "me"}`;
+  const [formValues, setFormValues] = useState<BusinessFormDefaults & Record<string, unknown>>({});
+  const [formKey, setFormKey] = useState(0);
+  const [resume, setResume] = useState<{ step: number; data: Record<string, unknown>; updated_at: string } | null>(null);
+  const [draftReady, setDraftReady] = useState(false);
+  const saveTimer = useRef<number | undefined>(undefined);
+  const { data: suggestions } = useQuery({ queryKey: ["owner-suggestions"], queryFn: () => apiGet<OwnSuggestions>("/owner/suggestions/"), staleTime: 5 * 60_000 });
+  useEffect(() => {
+    let alive = true;
+    apiGet<{ draft: { step: number; data: Record<string, unknown>; updated_at: string } | null }>("/owner/draft/")
+      .then(({ draft: found }) => { if (alive && found && (found.step > 0 || Object.keys(found.data.form ?? {}).length)) setResume(found); })
+      .catch(() => undefined)
+      .finally(() => { if (alive) setDraftReady(true); });
+    return () => { alive = false; };
+  }, []);
+
+  function persist(next: { step?: number; kind?: string; plan?: string; draft?: Draft | null; form?: Record<string, unknown> }) {
+    if (!draftReady || resume || done) return;
+    window.clearTimeout(saveTimer.current);
+    saveTimer.current = window.setTimeout(() => {
+      const data = { kind: next.kind ?? kind, plan: next.plan ?? plan, draft: next.draft === undefined ? draft : next.draft, form: next.form ?? formValues };
+      void apiPut("/owner/draft/", { step: Math.min(next.step ?? step, 4), data }).catch(() => undefined);
+    }, 700);
+  }
+  useEffect(() => { persist({}); }, [step, kind, plan, draft]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (draftReady && !resume && !done) void saveDraftPhotos(photoKey, files); }, [files]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  function captureForm(form: HTMLFormElement) {
+    const data = new FormData(form);
+    const values: Record<string, unknown> = {};
+    data.forEach((value, key) => { if (typeof value === "string") values[key] = value; });
+    values.home_visit = data.get("home_visit") === "on";
+    values.onsite_visit = data.get("onsite_visit") === "on";
+    values.category_data = categoryDataFromForm(data);
+    setFormValues(values);
+    persist({ form: values });
+  }
+
+  async function continueDraft() {
+    if (!resume) return;
+    const data = resume.data as { kind?: Business["kind"]; plan?: PlanKey; draft?: Draft | null; form?: Record<string, unknown> };
+    if (data.kind) setKind(data.kind);
+    if (data.plan) setPlan(data.plan);
+    if (data.draft) setDraft(data.draft);
+    setFormValues((data.form as BusinessFormDefaults) ?? {});
+    setFormKey((key) => key + 1);
+    const photos = await loadDraftPhotos(photoKey);
+    if (photos.length) setFiles(photos);
+    // Without the details the review step cannot show anything: resume at the details step.
+    setStep(resume.step >= 3 && !data.draft ? 2 : resume.step);
+    setResume(null);
+  }
+
+  async function discardDraft() {
+    setResume(null);
+    await Promise.all([apiDelete("/owner/draft/").catch(() => undefined), clearDraftPhotos(photoKey)]);
+  }
   const { data: pricing } = useQuery({ queryKey: ["public-plans"], queryFn: () => apiGet<PublicPlans>("/plans/") });
   // A new listing starts on Free until a paid plan's payment is recorded.
   const FREE_PHOTO_LIMIT = pricing?.plans.find((row) => row.plan === "free")?.max_photos ?? 3;
@@ -134,6 +195,8 @@ export function OnboardingWizard({ owned }: DashData) {
       const result = await apiPost<{ reference: string; status: string }>(`/owner/businesses/${progress.businessId}/request-approval/`);
       await queryClient.invalidateQueries();
       setDone({ reference: result.reference, name: String(draft.name), plan, photos: files.length, businessId: progress.businessId });
+      window.clearTimeout(saveTimer.current);
+      await Promise.all([apiDelete("/owner/draft/").catch(() => undefined), clearDraftPhotos(photoKey)]);
       document.querySelector(".app.dash .odMain")?.scrollTo({ top: 0 });
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : t("err.request"));
@@ -176,6 +239,15 @@ export function OnboardingWizard({ owned }: DashData) {
           <span className="wizBar"><span style={{ width: `${((step + 1) / total) * 100}%` }} /></span>
         </div>
         {error && <p className="formError" role="alert">{error}</p>}
+        {resume && (
+          <div className="obResume" role="status">
+            <div><b>{t("ob.resumeTitle")}</b><p>{t("ob.resumeText", { date: new Date(resume.updated_at).toLocaleString() })}</p></div>
+            <div className="obResumeActions">
+              <button type="button" className="odBtn small outline" onClick={() => void discardDraft()}>{t("ob.resumeDiscard")}</button>
+              <button type="button" className="odBtn small" onClick={() => void continueDraft()}>{t("ob.resumeContinue")}</button>
+            </div>
+          </div>
+        )}
 
         {step === 0 && (
           <>
@@ -221,7 +293,12 @@ export function OnboardingWizard({ owned }: DashData) {
             <h1>{t("ob.infoTitle")}</h1>
             <p className="wizHint">{t("od.addCopy")}</p>
             <section className="odCard wizForm">
-              <BusinessForm defaultKind={kind || "service"} onSubmit={saveDetails} extra={<BusinessExtraFields />} formId="ob-details" hideSubmit />
+              <BusinessForm key={formKey} defaultKind={kind || "service"} onSubmit={saveDetails} formId="ob-details" hideSubmit
+                defaults={formValues} suggestions={suggestions} onFormInput={captureForm}
+                extra={<BusinessExtraFields key={formKey} emails={suggestions?.emails ?? []} business={{
+                  email: String(formValues.email ?? ""), gst_number: String(formValues.gst_number ?? ""),
+                  home_visit: Boolean(formValues.home_visit), onsite_visit: Boolean(formValues.onsite_visit),
+                }} />} />
             </section>
             <div className="wizNav">
               <button type="button" className="odBtn outline" onClick={() => setStep(1)}>{t("wiz.back")}</button>
@@ -237,8 +314,9 @@ export function OnboardingWizard({ owned }: DashData) {
             <div className="obPhotos">
               {previews.map((url, index) => (
                 <figure key={url}>
-                  <img src={url} alt="" />
-                  <button type="button" className="odBtn small outline" onClick={() => setFiles((list) => list.filter((_, i) => i !== index))}>{t("ob.remove")}</button>
+                  <img src={url} alt={t("ob.photoN", { n: index + 1 })} />
+                  {index === 0 && <span className="obCoverTag">{t("ob.coverTag")}</span>}
+                  <button type="button" className="obRemove" aria-label={t("ob.removeN", { n: index + 1 })} onClick={() => setFiles((list) => list.filter((_, i) => i !== index))}>×</button>
                 </figure>
               ))}
               {files.length < FREE_PHOTO_LIMIT && (
@@ -279,17 +357,6 @@ export function OnboardingWizard({ owned }: DashData) {
           </>
         )}
       </div>
-      <aside className="wizAside" aria-hidden="true">
-        <span className="heroShape a" /><span className="heroShape b" />
-        <div className="wizAsideCard">
-          <p className="odRowTitle">{t("wiz.asideTitle")}</p>
-          <ol className="odSteps vertical">
-            <li><b>1</b>{t("od.after1")}</li>
-            <li><b>2</b>{t("od.after2")}</li>
-            <li><b>3</b>{t("od.after3")}</li>
-          </ol>
-        </div>
-      </aside>
     </div>
   );
 }
@@ -537,24 +604,24 @@ export function OwnerInvoices() {
   }, [focus, data.length]);
   return (
     <>
-    <section className="odCard">
+    <section className="odCard billCard">
       <div className="odCardHead"><h2>{t("r3.invoices")}</h2></div>
       <PayNoteBanner note={payNote} />
       {open.length > 0 && <p className="obNote"><Icon name="clock" size={16} />{t("inv.payNote", { n: open.length, total: rupees(open.reduce((sum, item) => sum + item.total_paise, 0)) })}</p>}
       {isLoading ? <p className="mutedText">{t("home.finding")}</p> : data.length ? (
         <div className="odTableWrap">
-          <table className="odTable">
-            <thead><tr><th>{t("inv.number")}</th><th>{t("owner.business")}</th><th>{t("inv.period")}</th><th>{t("inv.total")}</th><th>{t("inv.due")}</th><th>{t("od.status")}</th><th /></tr></thead>
+          <table className="odTable rTable billTable invTable">
+            <thead><tr><th>{t("inv.number")}</th><th>{t("owner.business")}</th><th>{t("inv.period")}</th><th className="num">{t("inv.total")}</th><th>{t("inv.due")}</th><th>{t("od.status")}</th><th aria-label={t("pay.reference")} /></tr></thead>
             <tbody>
               {data.map((item) => (
                 <tr key={item.id} id={`inv-${item.id}`} className={item.id === focus ? "invFocus" : undefined}>
-                  <td><code>{item.number}</code><br /><small className="odRowMeta">{t(`od.plan.${item.plan}` as MessageKey)}</small></td>
-                  <td>{item.business}</td>
-                  <td>{date(item.period_start)} – {date(item.period_end)}</td>
-                  <td>{rupees(item.total_paise)}<br /><small className="odRowMeta">{t("inv.split", { base: rupees(item.amount_paise), gst: rupees(item.gst_paise), pct: item.gst_percent })}</small></td>
-                  <td>{date(item.due_on)}</td>
-                  <td><span className={`odBadge ${INVOICE_BADGE[item.status].cls}`}>{t(INVOICE_BADGE[item.status].key)}</span>{item.paid_on && <><br /><small className="odRowMeta">{date(item.paid_on)}</small></>}</td>
-                  <td className="invActions">
+                  <td data-label={t("inv.number")}><code>{item.number}</code><br /><small className="odRowMeta">{t(`od.plan.${item.plan}` as MessageKey)}</small></td>
+                  <td data-label={t("owner.business")}>{item.business}</td>
+                  <td data-label={t("inv.period")}>{date(item.period_start)} – {date(item.period_end)}</td>
+                  <td data-label={t("inv.total")} className="num">{rupees(item.total_paise)}<br /><small className="odRowMeta">{t("inv.split", { base: rupees(item.amount_paise), gst: rupees(item.gst_paise), pct: item.gst_percent })}</small></td>
+                  <td data-label={t("inv.due")}>{date(item.due_on)}</td>
+                  <td data-label={t("od.status")}><span className={`odBadge ${INVOICE_BADGE[item.status].cls}`}>{t(INVOICE_BADGE[item.status].key)}</span>{item.paid_on && <><br /><small className="odRowMeta">{date(item.paid_on)}</small></>}</td>
+                  <td className="invActions rActions">
                     {(item.status === "pending" || item.status === "overdue") && <PayInvoiceButton invoiceId={item.id} total={item.total_paise} onNote={setPayNote} />}
                     <a className="odBtn small outline" href={item.pdf_url}>{t("inv.pdf")}</a>
                   </td>

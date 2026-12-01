@@ -149,6 +149,6 @@ class BillingTests(TestCase):
         # The leaf logo is drawn as vector paths in Leaf Green and the wordmark uses the brand serif.
         self.assertIn(b"0.169 0.478 0.294 rg", body)
         self.assertIn(b"/BaseFont /Times-BoldItalic", body)
-        self.assertIn(b"(Sobo) Tj", body)
+        self.assertIn(b"(MYSOBO) Tj", body)
         self.assertIn(rupees(invoice.total_paise).encode(), body)
         self.assertIn(b"AMOUNT IN WORDS", body)

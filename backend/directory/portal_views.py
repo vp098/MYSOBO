@@ -858,29 +858,70 @@ class AdminPostsView(APIView):
         return Response({"id": str(post.id), "status": post.status})
 
 
+REPORT_STATUSES = ("open", "in_progress", "resolved")
+REPORT_PRIORITIES = ("low", "normal", "high", "urgent")
+
+
+def report_row(report):
+    return {
+        "id": str(report.id),
+        "business": report.business.name,
+        "business_slug": report.business.slug,
+        "reason": report.reason,
+        "reporter": display_name(report.reporter),
+        "status": report.status,
+        "priority": report.priority,
+        "assigned_to": str(report.assigned_to_id) if report.assigned_to_id else "",
+        "assigned_name": display_name(report.assigned_to) if report.assigned_to_id else "",
+        "resolution_note": report.resolution_note,
+        "resolved_by": display_name(report.resolved_by) if report.resolved_by_id else "",
+        "resolved_at": report.resolved_at,
+        "created_at": report.created_at,
+    }
+
+
 class AdminReportsView(APIView):
     permission_classes = (IsSuperAdmin,)
 
     def get(self, request):
-        reports = Report.objects.select_related("business", "reporter").order_by("status", "-created_at")[:200]
-        return Response([{
-            "id": str(report.id),
-            "business": report.business.name,
-            "business_slug": report.business.slug,
-            "reason": report.reason,
-            "reporter": display_name(report.reporter),
-            "status": report.status,
-            "created_at": report.created_at,
-        } for report in reports])
+        reports = Report.objects.select_related("business", "reporter", "assigned_to", "resolved_by").order_by("status", "-created_at")[:200]
+        return Response([report_row(report) for report in reports])
 
     def post(self, request):
+        """Body: {report_id, status?: open|in_progress|resolved, note?, priority?, assigned_to?}.
+        With only report_id it resolves the report (the original behaviour)."""
+        from support.views import staff_member
+
         report = get_object_or_404(Report, id=request.data.get("report_id"))
-        report.status = "resolved"
-        report.resolved_by = request.user
-        report.save(update_fields=("status", "resolved_by"))
-        AuditLog.objects.create(actor=request.user, action="report_resolved", target_type="Report",
-                                target_id=str(report.id), after={"business": report.business.name})
-        return Response({"id": str(report.id), "status": report.status})
+        new_status = request.data.get("status", "resolved" if set(request.data) <= {"report_id"} else None)
+        if new_status is not None and new_status not in REPORT_STATUSES:
+            return Response({"detail": "Choose a valid status."}, status=status.HTTP_400_BAD_REQUEST)
+        priority = request.data.get("priority")
+        if priority is not None and priority not in REPORT_PRIORITIES:
+            return Response({"detail": "Choose a valid priority."}, status=status.HTTP_400_BAD_REQUEST)
+        before = {"status": report.status, "priority": report.priority, "assigned_to": str(report.assigned_to_id or "")}
+        if "assigned_to" in request.data:
+            assignee = staff_member(request.data.get("assigned_to"))
+            if assignee is False:
+                return Response({"detail": "Assign the report to a Super Admin."}, status=status.HTTP_400_BAD_REQUEST)
+            report.assigned_to = assignee
+        if priority:
+            report.priority = priority
+        note = " ".join(str(request.data.get("note") or "").split())[:2000]
+        if note:
+            report.resolution_note = note
+        if new_status:
+            report.status = new_status
+            if new_status == "resolved":
+                report.resolved_by, report.resolved_at = request.user, timezone.now()
+            else:
+                report.resolved_by, report.resolved_at = None, None
+        report.save()
+        AuditLog.objects.create(actor=request.user, action="report_updated" if new_status != "resolved" else "report_resolved",
+                                target_type="Report", target_id=str(report.id), before=before,
+                                after={"business": report.business.name, "status": report.status, "priority": report.priority,
+                                       "assigned_to": str(report.assigned_to_id or ""), "note": bool(note)})
+        return Response(report_row(report))
 
 
 class AdminAuditView(APIView):

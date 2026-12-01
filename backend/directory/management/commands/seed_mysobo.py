@@ -169,7 +169,7 @@ class Command(BaseCommand):
             ],
             "Civic essentials": [
                 ("Hospitals and emergency numbers", True, False),
-                ("Police", True, False), ("Ward office", True, False),
+                ("Ward office", True, False),
                 ("Water complaints", True, False),
                 ("Electricity complaints", True, False),
                 ("Society offices", True, False),

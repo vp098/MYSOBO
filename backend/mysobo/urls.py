@@ -4,6 +4,7 @@ from django.contrib import admin
 from directory.photo_views import OwnerPhotoDetailView, OwnerPhotoOrderView, OwnerPhotoRoleView, OwnerPhotosView
 from django.urls import include, path
 from mysobo.media_views import media_file
+from directory.workflow_views import AdminInboxView, OwnerDraftView, OwnerSuggestionsView
 from directory.category_views import AdminOwnerCategoriesView, OwnerCategoryCreateView
 from accounts.notification_views import NotificationsReadView, NotificationsView
 from drf_spectacular.views import SpectacularAPIView, SpectacularSwaggerView
@@ -123,6 +124,9 @@ urlpatterns = [
     path("api/owner/invoices/", OwnerInvoicesView.as_view(), name="owner-invoices"),
     path("api/me/preferences/", PreferencesView.as_view(), name="me-preferences"),
     path("api/media/<path:name>", media_file, name="media-file"),
+    path("api/admin/inbox/", AdminInboxView.as_view(), name="admin-inbox"),
+    path("api/owner/draft/", OwnerDraftView.as_view(), name="owner-draft"),
+    path("api/owner/suggestions/", OwnerSuggestionsView.as_view(), name="owner-suggestions"),
     path("api/owner/categories/", OwnerCategoryCreateView.as_view(), name="owner-category-create"),
     path("api/admin/owner-categories/", AdminOwnerCategoriesView.as_view(), name="admin-owner-categories"),
     path("api/me/notifications/", NotificationsView.as_view(), name="me-notifications"),

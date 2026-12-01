@@ -1,14 +1,15 @@
 import { Link, useParams } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState, type FormEvent, type ReactNode } from "react";
-import { apiGet, apiPost, apiPut, apiUpload, type Business, type PortalUser } from "./services/api";
+import { apiGet, apiPost, apiPut, type Business, type PortalUser } from "./services/api";
 import { BusinessForm, CategoryManager, Shell, categoryDataFromForm } from "./App";
 import { coverFor } from "./covers";
 import { LeafMark } from "./logo";
 import { AdminInvoices, AdminPricing, type AdminPlan } from "./adminBilling";
-import { AdminTickets, type Ticket } from "./support";
+import { type Ticket } from "./support";
 import { AdminCatalog, AdminOverview, AdminUsers } from "./adminOverview";
 import { AdminOnlinePayments } from "./payments";
+import { AdminInbox } from "./adminInbox";
 import { OwnerAddedCategories } from "./categoryPicker";
 import { DashTabbar, useScrollMainToTop } from "./dashboard";
 import { ThemePicker } from "./theme";
@@ -127,12 +128,13 @@ export function SuperAdminDashboard({ user, onAuthChange }: { user?: PortalUser;
     { path: "plan-requests", label: "Plan & subscription requests", icon: "card", badge: planRequests.length },
     { path: "pricing", label: "Pricing management", icon: "rupee" },
     { path: "payments", label: "Payments & invoices", icon: "receipt" },
-    { path: "reports", label: "Reports & complaints", icon: "flag", badge: openReports.length },
-    { path: "support", label: "Support tickets", icon: "chat", badge: activeTickets.filter((item) => item.status === "open").length },
+    { path: "support", label: "Support & complaints", icon: "chat", badge: openReports.length + activeTickets.filter((item) => item.status === "open").length },
     { path: "audit", label: "Admin activity / audit", icon: "clock" },
     { path: "settings", label: "Settings", icon: "gear" },
   ];
-  const active = SECTIONS.find((item) => item.path === section) ?? SECTIONS[0];
+  // Reports & complaints and Support tickets are one module now; old links still land there.
+  const current = section === "reports" ? "support" : section;
+  const active = SECTIONS.find((item) => item.path === current) ?? SECTIONS[0];
   const to = (path: string) => path ? `/sobo/admin/${path}` : "/sobo/admin";
   const TAB_PATHS = ["", "verification", "businesses", "payments"];
   const short: Record<string, string> = { "": "Overview", verification: "Verify", businesses: "Businesses", payments: "Payments" };
@@ -153,7 +155,7 @@ export function SuperAdminDashboard({ user, onAuthChange }: { user?: PortalUser;
     <Shell user={user} onAuthChange={onAuthChange} bottomNav={bottom} dashboard>
       <div className="odLayout saLayout">
         <aside className="odSide saSide" aria-label="Admin navigation">
-          <div className="saBrand"><LeafMark size={30} /><div><b>MySobo</b><span><Icon name="shield" size={13} />Operations control</span></div></div>
+          <div className="saBrand"><LeafMark size={30} /><div><b>MySobo</b><span><Icon name="shield" size={13} />Admin Control</span></div></div>
           <nav>
             {SECTIONS.map((item) => (
               <Link key={item.path} to={to(item.path)} className={item === active ? "active" : ""} aria-current={item === active ? "page" : undefined} onClick={() => { setNotice(""); setError(""); }}>
@@ -199,9 +201,8 @@ export function SuperAdminDashboard({ user, onAuthChange }: { user?: PortalUser;
           {active.path === "plan-requests" && <PlanRequests requests={planRequests} run={run} />}
           {active.path === "pricing" && <AdminPricing plans={plans} run={run} />}
           {active.path === "payments" && <><AdminInvoices run={run} /><AdminOnlinePayments /><PaymentLedger payments={payments} /></>}
-          {active.path === "reports" && <Reports reports={reports} run={run} />}
           {active.path === "audit" && <><SaHead title="Admin activity / audit history" copy="Every approval, rejection, payment and settings change, newest first." /><section className="odCard"><AuditList rows={audit} /></section></>}
-          {active.path === "support" && <AdminTickets />}
+          {active.path === "support" && <AdminInbox />}
           {active.path === "users" && <AdminUsers me={user.id} />}
           {active.path === "settings" && <><SettingsForm settings={settings} run={run} /><section className="odCard saTheme"><ThemePicker user={user} /></section></>}
         </div>
@@ -219,17 +220,20 @@ function SaHead({ title, copy, children }: { title: string; copy?: string; child
 function AuditList({ rows }: { rows: AuditRow[] }) {
   if (!rows.length) return <p className="mutedText">No admin activity yet.</p>;
   return (
-    <ul className="odActivity">
+    <div className="auGrid" role="table" aria-label="Admin activity">
+      <div className="auGridHead" role="row"><span role="columnheader">When</span><span role="columnheader">Admin</span><span role="columnheader">Action</span><span role="columnheader">Details</span></div>
       {rows.map((row) => {
-        const subject = String(row.after?.business ?? row.after?.title ?? row.after?.name ?? "");
+        const subject = String(row.after?.business ?? row.after?.title ?? row.after?.name ?? row.after?.number ?? row.after?.ticket ?? "");
         return (
-          <li key={row.id}>
-            <span className="odTileIcon green"><Icon name="clock" size={16} /></span>
-            <div><p><b>{row.actor}</b> {ACTION_TEXT[row.action] ?? row.action.replace(/_/g, " ")}{subject ? ` · ${subject}` : ""}</p><p className="odRowMeta">{when(row.created_at)}</p></div>
-          </li>
+          <div className="auGridRow" role="row" key={row.id}>
+            <span role="cell" className="auWhen">{when(row.created_at)}</span>
+            <span role="cell" className="auWho">{row.actor}</span>
+            <span role="cell" className="auWhat"><span className="auAction">{ACTION_TEXT[row.action] ?? row.action.replace(/_/g, " ")}</span></span>
+            <span role="cell" className="auSubject">{subject || "—"}</span>
+          </div>
         );
       })}
-    </ul>
+    </div>
   );
 }
 
@@ -337,13 +341,6 @@ function AllBusinesses({ businesses, run }: { businesses: AdminBusiness[]; run: 
     setFormKey((key) => key + 1);
   }
 
-  async function importCsv(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const form = event.currentTarget;
-    await run(() => apiUpload("/admin/businesses/import/", new FormData(form)), "CSV imported. Imported listings stay hidden until verified.");
-    form.reset();
-  }
-
   return (
     <>
       <SaHead title="All businesses" copy={`${businesses.length} listings in the directory.`} />
@@ -374,14 +371,7 @@ function AllBusinesses({ businesses, run }: { businesses: AdminBusiness[]; run: 
           </table>
         </div>
       </section>
-      <div className="odSplit">
-        <section className="odCard"><h2>Add from the field</h2><BusinessForm key={formKey} onSubmit={createEntry} /></section>
-        <section className="odCard">
-          <h2>Import from CSV</h2>
-          <p className="mutedText">Columns: name, kind, category_slug, plus optional phone, whatsapp, address, description. Up to 500 rows, 5 MB.</p>
-          <form className="stackForm" onSubmit={importCsv}><input name="file" type="file" accept=".csv,text/csv" required /><button className="odBtn" type="submit">Import CSV</button></form>
-        </section>
-      </div>
+      <section className="odCard saFieldAdd"><h2>Add from the field</h2><BusinessForm key={formKey} onSubmit={createEntry} /></section>
     </>
   );
 }
@@ -456,29 +446,6 @@ function PaymentLedger({ payments }: { payments: Payment[] }) {
         </div>
       ) : <p className="mutedText">No payments recorded yet.</p>}
     </section>
-  );
-}
-
-function Reports({ reports, run }: { reports: ReportRow[]; run: Run }) {
-  return (
-    <>
-      <SaHead title="Reports & complaints" copy="Residents flag wrong numbers, closed shops and other problems." />
-      <section className="odCard">
-        {reports.length ? (
-          <ul className="saQueue">
-            {reports.map((report) => (
-              <li key={report.id}>
-                <div className="saQueueMain"><p className="odRowTitle">{report.business} <span className={`odBadge ${report.status === "open" ? "wait" : "ok"}`}>{report.status === "open" ? "Open" : "Resolved"}</span></p><p className="odRowMeta">“{report.reason}” · {report.reporter || "Resident"} · {when(report.created_at)}</p></div>
-                <div className="saActions">
-                  <a className="saBtn ghost" href={`/business/${report.business_slug}`}><Icon name="ext" size={15} />Open listing</a>
-                  {report.status === "open" && <button type="button" className="saBtn ok" onClick={() => run(() => apiPost("/admin/reports/", { report_id: report.id }), "Report resolved.")}><Icon name="check" size={15} />Mark resolved</button>}
-                </div>
-              </li>
-            ))}
-          </ul>
-        ) : <p className="mutedText">No reports. 🎉</p>}
-      </section>
-    </>
   );
 }
 

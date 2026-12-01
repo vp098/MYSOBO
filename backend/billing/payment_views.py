@@ -65,7 +65,7 @@ class InvoiceCheckoutView(PaymentThrottleMixin, APIView):
             "amount": order.amount_paise,
             "currency": order.currency,
             "invoice": invoice.number,
-            "description": f"{invoice.get_plan_display()} plan · {invoice.number}",
+            "description": f"MYSOBO {invoice.get_plan_display()} plan · {invoice.number}",
             "prefill": {"name": request.user.get_full_name() or "", "email": request.user.email or ""},
         })
 

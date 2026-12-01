@@ -9,6 +9,17 @@ import { registerServiceWorker } from "./pwa";
 import { hideSplash, hideSplashAfterFirstPaint } from "./splash";
 import "./styles.css";
 
+// After a deploy, a page opened earlier can ask for a code chunk that no longer exists.
+// Reload once to pick up the new build instead of showing a broken screen.
+window.addEventListener("vite:preloadError", (event) => {
+  const last = Number(sessionStorage.getItem("mysobo-chunk-reload") || 0);
+  if (Date.now() - last > 30_000) {
+    event.preventDefault();
+    sessionStorage.setItem("mysobo-chunk-reload", String(Date.now()));
+    window.location.reload();
+  }
+});
+
 const queryClient = new QueryClient();
 registerServiceWorker();
 

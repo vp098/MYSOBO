@@ -4,7 +4,7 @@
    - API and media requests always go to the network and are never cached,
      so private data is never stored here.
    - A new version replaces the old cache on activate. */
-const VERSION = "mysobo-v8";
+const VERSION = "mysobo-v9";
 const SHELL = ["/offline.html", "/manifest.webmanifest", "/icons/icon-192.png", "/icons/icon-512.png", "/splash/mysobo-logo.png", "/splash/mysobo-logo.webp"];
 
 self.addEventListener("install", (event) => {

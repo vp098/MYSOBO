@@ -230,76 +230,6 @@ export function MyTickets({ initial }: { initial?: string }) {
   );
 }
 
-type Step = "plan" | "category" | "details" | "done";
-
-/** Conversation that opens a ticket. It always starts by asking about the plan. */
-function NewRequest({ onCreated }: { onCreated: (ticket: Ticket) => void }) {
-  const { t } = useT();
-  const queryClient = useQueryClient();
-  const [step, setStep] = useState<Step>("plan");
-  const [plan, setPlan] = useState("");
-  const [category, setCategory] = useState("");
-  const [error, setError] = useState("");
-  const [busy, setBusy] = useState(false);
-  const [file, setFile] = useState<File | null>(null);
-  const { data: owned = [] } = useQuery({ queryKey: ["owner-businesses"], queryFn: () => apiGet<Business[]>("/owner/businesses/") });
-
-  async function submit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const form = new FormData(event.currentTarget);
-    setBusy(true);
-    setError("");
-    try {
-      const ticket = await createTicket({
-        plan, category,
-        subject: form.get("subject"), description: form.get("description"),
-        business_id: form.get("business_id") || undefined,
-      }, file);
-      await queryClient.invalidateQueries({ queryKey: ["my-tickets"] });
-      onCreated(ticket);
-    } catch (cause) {
-      setError(cause instanceof Error ? cause.message : t("err.request"));
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  return (
-    <div className="spChat">
-      <div className="spMsg theirs team"><b>{t("sp.team")}</b><p>{t("sp.hello")}</p></div>
-      <div className="spMsg theirs team"><p>{t("sp.askPlan")}</p></div>
-      {step === "plan" ? (
-        <div className="spChips">{PLANS.map((value) => <button key={value} type="button" onClick={() => { setPlan(value); setStep("category"); }}>{t(`sp.plan.${value}` as MessageKey)}</button>)}</div>
-      ) : <div className="spMsg mine"><p>{t(`sp.plan.${plan}` as MessageKey)}</p></div>}
-      {step !== "plan" && <div className="spMsg theirs team"><p>{t("sp.askCategory")}</p></div>}
-      {step === "category" && (
-        <div className="spChips">{CATEGORIES.map((value) => <button key={value} type="button" onClick={() => { setCategory(value); setStep("details"); }}>{t(`sp.cat.${value}` as MessageKey)}</button>)}</div>
-      )}
-      {step === "details" && (
-        <>
-          <div className="spMsg mine"><p>{t(`sp.cat.${category}` as MessageKey)}</p></div>
-          <div className="spMsg theirs team"><p>{t("sp.askDetails")}</p></div>
-          <form className="spForm" onSubmit={submit}>
-            {owned.length > 0 && (
-              <label>{t("owner.business")}
-                <select name="business_id" defaultValue={owned.length === 1 ? owned[0].id : ""}><option value="">{t("sp.noListing")}</option>{owned.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</select>
-              </label>
-            )}
-            <label>{t("sp.subject")}<input name="subject" required minLength={4} maxLength={150} /></label>
-            <label>{t("sp.description")}<textarea name="description" required minLength={10} maxLength={4000} rows={4} /></label>
-            <AttachmentPicker file={file} onChange={setFile} />
-            {error && <p className="formError">{error}</p>}
-            <div className="spReplyRow">
-              <button type="button" className="spLink" onClick={() => setStep("plan")}>{t("sp.startOver")}</button>
-              <button type="submit" className="odBtn small" disabled={busy}><Send size={15} />{t("sp.submit")}</button>
-            </div>
-          </form>
-        </>
-      )}
-    </div>
-  );
-}
-
 /** Floating help button and chat panel, on every page for residents and owners. */
 export function SupportChat({ user }: { user?: PortalUser }) {
   const { t } = useT();
@@ -347,7 +277,7 @@ export function SupportChat({ user }: { user?: PortalUser }) {
                 <button type="button" role="tab" aria-selected={tab === "mine"} className={tab === "mine" ? "on" : ""} onClick={() => { setTab("mine"); setFocusTicket(""); }}>{t("sp.mineTab")}</button>
               </div>
               <div className="spBody">
-                {tab === "new" && !created && <NewRequest onCreated={setCreated} />}
+                {tab === "new" && !created && <TicketForm compact onCreated={setCreated} />}
                 {tab === "new" && created && (
                   <div className="spChat">
                     <div className="spMsg theirs team"><b>{t("sp.team")}</b><p>{t("sp.created", { code: created.code })}</p></div>
@@ -408,7 +338,10 @@ export function AdminTickets() {
 
 
 /** Help page form: plan, topic, subject and description in one place. Creates a real ticket. */
-export function TicketForm({ onCreated }: { onCreated?: (ticket: Ticket) => void }) {
+/** The one ticket form. The Help page, the resident "New request" section and the
+    floating Help chat all use it, so every entry point creates tickets the same way.
+    `compact` fits the chat panel (the panel shows its own confirmation). */
+export function TicketForm({ onCreated, compact = false }: { onCreated?: (ticket: Ticket) => void; compact?: boolean }) {
   const { t } = useT();
   const queryClient = useQueryClient();
   const [state, setState] = useState<"idle" | "sending" | "done">("idle");
@@ -444,10 +377,10 @@ export function TicketForm({ onCreated }: { onCreated?: (ticket: Ticket) => void
   }
 
   return (
-    <section className="odCard tkCard" aria-labelledby="tk-title">
+    <section className={`odCard tkCard ${compact ? "compact" : ""}`} aria-labelledby="tk-title">
       <h2 id="tk-title">{t("tk.title")}</h2>
       <p className="odSmall">{t("sp.replyTime")}</p>
-      {state === "done" && created && (
+      {state === "done" && created && !compact && (
         <div className="tkDone" role="status">
           <span className="tkDoneIcon"><CircleCheck size={22} /></span>
           <div>
@@ -478,7 +411,7 @@ export function TicketForm({ onCreated }: { onCreated?: (ticket: Ticket) => void
           </label>
         )}
         <label className="tkWide">{t("sp.subject")}<input name="subject" required minLength={4} maxLength={150} placeholder={t("tk.subjectPh")} /></label>
-        <label className="tkWide">{t("tk.description")}<textarea name="description" required minLength={10} maxLength={4000} rows={5} placeholder={t("tk.descriptionPh")} /></label>
+        <label className="tkWide">{t("tk.description")}<textarea name="description" required minLength={10} maxLength={4000} rows={7} placeholder={t("tk.descriptionPh")} /></label>
         <div className="tkWide"><AttachmentPicker file={file} onChange={setFile} /></div>
         {error && <p className="formError tkWide" role="alert">{error}</p>}
         <div className="tkWide tkActions"><button type="submit" className="odBtn" disabled={state === "sending"}><Send size={15} />{state === "sending" ? t("tk.sending") : t("tk.submit")}</button></div>

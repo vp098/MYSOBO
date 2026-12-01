@@ -89,7 +89,7 @@ export function PayInvoiceButton({ invoiceId, total, onNote }: { invoiceId: stri
       order_id: order.order_id,
       amount: order.amount,
       currency: order.currency,
-      name: "SOBO",
+      name: "MYSOBO",
       description: order.description,
       image: `${window.location.origin}/icons/icon-192.png`,
       prefill: order.prefill,
@@ -148,24 +148,24 @@ export function OwnerPayments() {
   const { data = [], isLoading } = useQuery({ queryKey: ["owner-payments"], queryFn: () => apiGet<PaymentRow[]>("/owner/payments/") });
   if (!isLoading && !data.length) return null;
   return (
-    <section className="odCard">
+    <section className="odCard billCard">
       <div className="odCardHead"><h2>{t("pay.history")}</h2></div>
       {isLoading ? <p className="mutedText">{t("home.finding")}</p> : (
         <div className="odTableWrap">
-          <table className="odTable">
-            <thead><tr><th>{t("pay.date")}</th><th>{t("inv.number")}</th><th>{t("inv.total")}</th><th>{t("od.status")}</th><th>{t("pay.reference")}</th></tr></thead>
+          <table className="odTable rTable billTable payTable">
+            <thead><tr><th>{t("pay.date")}</th><th>{t("inv.number")}</th><th className="num">{t("inv.total")}</th><th>{t("od.status")}</th><th>{t("pay.reference")}</th></tr></thead>
             <tbody>
               {data.map((row) => (
                 <tr key={row.id}>
-                  <td>{stamp(row.paid_at ?? row.created_at)}</td>
-                  <td><code>{row.invoice}</code><br /><small className="odRowMeta">{row.business}</small></td>
-                  <td>{rupees(row.amount_paise)}{row.method && <><br /><small className="odRowMeta">{row.method.toUpperCase()}</small></>}</td>
-                  <td>
+                  <td data-label={t("pay.date")}>{stamp(row.paid_at ?? row.created_at)}</td>
+                  <td data-label={t("inv.number")}><code>{row.invoice}</code><br /><small className="odRowMeta">{row.business}</small></td>
+                  <td data-label={t("inv.total")} className="num">{rupees(row.amount_paise)}{row.method && <><br /><small className="odRowMeta">{row.method.toUpperCase()}</small></>}</td>
+                  <td data-label={t("od.status")}>
                     <span className={`odBadge ${PAY_BADGE[row.status].cls}`}>{t(PAY_BADGE[row.status].key)}</span>
                     {row.refund_status && <><br /><small className="odRowMeta">{t("pay.refund", { status: row.refund_status })}</small></>}
                     {row.status === "failed" && row.error && <><br /><small className="odRowMeta">{row.error}</small></>}
                   </td>
-                  <td><code className="payRef">{row.razorpay_payment_id || row.razorpay_order_id}</code></td>
+                  <td data-label={t("pay.reference")}><code className="payRef">{row.razorpay_payment_id || row.razorpay_order_id}</code></td>
                 </tr>
               ))}
             </tbody>

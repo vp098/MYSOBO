@@ -1144,7 +1144,7 @@ function BusinessClassificationFields({
           setSubcategoryId("");
         }
       }}><option value="service">{t("kind.service")}</option><option value="product">{t("kind.product")}</option><option value="both">{t("kind.both")}</option></select></label>
-      <label>{t("form.subcategory")}<select name="subcategory_id" value={selectedSubcategoryId} onChange={(event) => setSubcategoryId(event.target.value)}><option value="">{t("form.chooseSub")}</option>{eligibleSubcategories.map((item) => <option value={item.id} key={item.id}>{item.parent_id ? "↳ " : ""}{item.name}</option>)}</select></label>
+      <label>{t("form.department")}<select name="subcategory_id" value={selectedSubcategoryId} onChange={(event) => setSubcategoryId(event.target.value)}><option value="">{t("form.chooseSub")}</option>{eligibleSubcategories.map((item) => <option value={item.id} key={item.id}>{item.parent_id ? "↳ " : ""}{item.name}</option>)}</select></label>
       {categoryFields.map((field) => {
         const defaultValue = defaultCategoryData?.[field.key];
         return (
@@ -1206,8 +1206,18 @@ export function EditBusinessForm({ business, onSubmit, open = false, pending = f
   );
 }
 
-export function BusinessForm({ onSubmit, defaultKind = "service", pending = false, extra, submitLabel, formId, hideSubmit = false }: {
+export type BusinessFormDefaults = Partial<Record<"name" | "description" | "phone" | "whatsapp" | "address" | "category_id" | "subcategory_id", string>>
+  & { category_data?: Business["category_data"] };
+export type OwnSuggestions = { addresses: string[]; phones: string[]; whatsapps: string[]; emails: string[]; gst_numbers: string[] };
+
+export function BusinessForm({ onSubmit, defaultKind = "service", pending = false, extra, submitLabel, formId, hideSubmit = false, defaults = {}, suggestions, onFormInput }: {
   onSubmit: (event: FormEvent<HTMLFormElement>) => void;
+  /** Values to start from (a saved draft). */
+  defaults?: BusinessFormDefaults;
+  /** The signed-in owner's own earlier details; never another account's. */
+  suggestions?: OwnSuggestions;
+  /** Called on every edit, e.g. to save a draft. */
+  onFormInput?: (form: HTMLFormElement) => void;
   defaultKind?: Business["kind"];
   pending?: boolean;
   extra?: ReactNode;
@@ -1221,13 +1231,26 @@ export function BusinessForm({ onSubmit, defaultKind = "service", pending = fals
   const { t } = useT();
   const choices = data ?? [];
   return (
-    <form id={formId} className="stackForm" onSubmit={onSubmit} aria-busy={pending}>
-      <label>{t("form.name")}<input name="name" required maxLength={200} /></label>
-      <BusinessClassificationFields categories={choices} defaultKind={defaultKind} />
-      <label>{t("form.description")}<textarea name="description" rows={3} /></label>
-      <label>{t("form.phone")}<input name="phone" inputMode="tel" /></label>
-      <label>{t("form.whatsapp")}<input name="whatsapp" inputMode="tel" /></label>
-      <label>{t("form.address")}<input name="address" /></label>
+    // autoComplete="off": the browser must not offer details typed earlier on this device
+    // (possibly by someone else's account). Own earlier details come from `suggestions`.
+    <form id={formId} className="stackForm" onSubmit={onSubmit} aria-busy={pending} autoComplete="off"
+      onInput={(event) => onFormInput?.(event.currentTarget)} onChange={(event) => onFormInput?.(event.currentTarget)}>
+      <label>{t("form.name")}<input name="name" required maxLength={200} autoComplete="off" defaultValue={defaults.name ?? ""} /></label>
+      <BusinessClassificationFields categories={choices} defaultKind={defaultKind} defaultCategoryId={defaults.category_id ?? ""}
+        defaultSubcategoryId={defaults.subcategory_id ?? ""} defaultCategoryData={defaults.category_data ?? {}} />
+      <label>{t("form.description")}<textarea name="description" rows={4} autoComplete="off" defaultValue={defaults.description ?? ""} /></label>
+      <label>{t("form.phone")}<input name="phone" inputMode="tel" autoComplete="off" list={suggestions?.phones.length ? "own-phones" : undefined} defaultValue={defaults.phone ?? ""} /></label>
+      <label>{t("form.whatsapp")}<input name="whatsapp" inputMode="tel" autoComplete="off" list={suggestions?.whatsapps.length ? "own-whatsapps" : undefined} defaultValue={defaults.whatsapp ?? ""} /></label>
+      <label>{t("form.address")}<input name="address" autoComplete="off" list={suggestions?.addresses.length ? "own-addresses" : undefined} defaultValue={defaults.address ?? ""} />
+        {Boolean(suggestions?.addresses.length) && <small className="odSmall">{t("ob.ownSuggest")}</small>}
+      </label>
+      {suggestions && (
+        <>
+          <datalist id="own-phones">{suggestions.phones.map((value) => <option key={value} value={value} />)}</datalist>
+          <datalist id="own-whatsapps">{suggestions.whatsapps.map((value) => <option key={value} value={value} />)}</datalist>
+          <datalist id="own-addresses">{suggestions.addresses.map((value) => <option key={value} value={value} />)}</datalist>
+        </>
+      )}
       {extra}
       {!hideSubmit && <button className="button" type="submit" disabled={pending}>{submitLabel ?? t("form.create")}</button>}
     </form>
