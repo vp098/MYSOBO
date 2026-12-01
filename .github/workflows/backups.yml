@@ -73,6 +73,8 @@ jobs:
       - name: Dump the database
         env:
           DB_URL: ${{ secrets.BACKUP_DATABASE_URL }}
+          # IPv4 session pooler for the project's region (GitHub runners have no IPv6).
+          SUPABASE_POOLER_HOST: aws-1-ap-northeast-2.pooler.supabase.com
         run: |
           python3 .github/scripts/pg_env.py "$DB_URL" > /tmp/pg.env
           set -a; . /tmp/pg.env; set +a
