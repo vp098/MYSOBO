@@ -175,18 +175,29 @@ IOS_SCREENS = [  # (css width, css height, pixel ratio)
 ]
 
 
+def splash_background(w, h):
+    """Same radial gradient as #splash in index.html, so the hand-over is invisible."""
+    import math
+    stops = ((255, 255, 255), (0xFC, 0xFE, 0xFB), (0xEA, 0xF8, 0xED))
+    lerp = lambda a, b, t: tuple(round(a[i] + (b[i] - a[i]) * t) for i in range(3))
+    sw, sh = max(2, w // 8), max(2, h // 8)
+    small = Image.new("RGB", (sw, sh))
+    px = small.load()
+    for y in range(sh):
+        for x in range(sw):
+            d = min(1, math.hypot((x + .5 - .5 * sw) / (1.2 * sw), (y + .5 - .4 * sh) / (.8 * sh)))
+            px[x, y] = lerp(stops[0], stops[1], d / .55) if d <= .55 else lerp(stops[1], stops[2], (d - .55) / .45)
+    return small.resize((w, h), Image.BILINEAR)
+
+
 def ios_startup_images():
-    logo = Image.open(OUT / "mysobo-logo.png")
+    # Background only, no logo: the crisp logo is drawn by the HTML splash a moment later.
+    # A logo baked in here showed as a small, soft leaf that then "jumped" to the real one.
     links = []
     for cw, ch, dpr in IOS_SCREENS:
         w, h = cw * dpr, ch * dpr
-        canvas = Image.new("RGB", (w, h), (252, 254, 251))
-        target_w = round(min(cw, ch) * 0.30 * dpr)
-        target_w = max(104 * dpr, min(176 * dpr, target_w))
-        mark = logo.resize((target_w, round(target_w * logo.height / logo.width)), Image.LANCZOS)
-        canvas.paste(mark, ((w - mark.width) // 2, (h - mark.height) // 2 - round(20 * dpr)), mark)
         name = f"ios-{w}x{h}.png"
-        canvas.save(OUT / name, optimize=True)
+        splash_background(w, h).save(OUT / name, optimize=True)
         links.append(f'    <link rel="apple-touch-startup-image" href="/splash/{name}" media="(device-width: {cw}px) and (device-height: {ch}px) and (-webkit-device-pixel-ratio: {dpr}) and (orientation: portrait)" />')
     (HERE / "ios-startup-links.html").write_text("\n".join(links) + "\n", encoding="utf-8")  # paste into index.html
     print(len(links), "iOS launch images")

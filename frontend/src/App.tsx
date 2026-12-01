@@ -1520,13 +1520,6 @@ function MovedTo({ from, to }: { from: string; to: string }) {
   return <Navigate to={`${to}${location.pathname.slice(from.length)}${location.search}${location.hash}`} replace />;
 }
 
-/** PWA start URL: open the person's own dashboard, or discovery for guests. */
-function AppEntry() {
-  const { data: me, isLoading } = useMe();
-  if (isLoading) return <div className="pageLoading" aria-busy="true" />;
-  return <Navigate to={me?.home ?? ROUTES.discover} replace />;
-}
-
 export default function App() {
   const { data: me, isLoading } = useMe();
   const queryClient = useQueryClient();
@@ -1542,7 +1535,8 @@ export default function App() {
       <Route path="/sobo" element={<SiteHome user={user} onAuthChange={authChanged} />} />
       {/* The previous homepage, kept for comparison and easy rollback. */}
       <Route path="/sobo/classic" element={<Landing user={user} onAuthChange={authChanged} />} />
-      <Route path="/sobo/app" element={<AppEntry />} />
+      {/* Start address of apps installed before 30 Nov 2026: open the website home. */}
+      <Route path="/sobo/app" element={<Navigate to={ROUTES.landing} replace />} />
       <Route path="/signup" element={<AuthPage mode="signup" />} />
       <Route path="/login" element={<AuthPage mode="login" />} />
       <Route path="/mysobo" element={<Residents user={user} onAuthChange={authChanged} />} />

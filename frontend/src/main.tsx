@@ -9,6 +9,11 @@ import { registerServiceWorker } from "./pwa";
 import { hideSplash, hideSplashAfterFirstPaint } from "./splash";
 import "./styles.css";
 
+// Apps installed before 30 Nov 2026 still launch at /mysobo?source=app. The app always opens on /sobo.
+if (window.location.pathname === "/mysobo" && new URLSearchParams(window.location.search).get("source") === "app") {
+  window.history.replaceState(null, "", "/sobo");
+}
+
 // After a deploy, a page opened earlier can ask for a code chunk that no longer exists.
 // Reload once to pick up the new build instead of showing a broken screen.
 window.addEventListener("vite:preloadError", (event) => {
