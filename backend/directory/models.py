@@ -336,6 +336,20 @@ class Report(models.Model):
     status = models.CharField(max_length=20, default="open")
     resolved_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
     created_at = models.DateTimeField(auto_now_add=True)
+    priority = models.CharField(max_length=8, default="normal", db_default="normal")
+    assigned_to = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="assigned_reports")
+    resolution_note = models.TextField(blank=True, default="", db_default="")
+    resolved_at = models.DateTimeField(null=True, blank=True)
+
+
+class BusinessDraft(models.Model):
+    """An owner's unfinished "Add business" wizard, so a refresh does not lose it.
+    One per account; only its owner can read it. Photos are not stored here."""
+
+    user = models.OneToOneField(settings.AUTH_USER_MODEL, primary_key=True, on_delete=models.CASCADE, related_name="business_draft")
+    step = models.PositiveSmallIntegerField(default=0)
+    data = models.JSONField(default=dict)
+    updated_at = models.DateTimeField(auto_now=True)
 
 
 class Event(models.Model):

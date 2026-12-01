@@ -52,15 +52,31 @@ def render(size, leaf_height, background=True, radius=0):
     return image.resize((size, size), Image.LANCZOS)
 
 
+LOGO = pathlib.Path(__file__).resolve().parent.parent / "public" / "splash" / "mysobo-logo.png"
+
+
+def from_logo(size, leaf_height, background=None):
+    """The traced HD logo (make_splash_logo.py), centred. No background = transparent,
+    so launch screens show the leaf itself rather than a square tile."""
+    logo = Image.open(LOGO).convert("RGBA")
+    h = round(size * leaf_height)
+    w = round(h * logo.width / logo.height)
+    canvas = Image.new("RGBA", (size, size), background or (0, 0, 0, 0))
+    mark = logo.resize((w, h), Image.LANCZOS)
+    canvas.alpha_composite(mark, ((size - w) // 2, (size - h) // 2))
+    return canvas
+
+
 def main():
     for size in (192, 256, 384, 512, 1024):
-        render(size, 0.74).save(OUT / f"icon-{size}.png", optimize=True)
+        from_logo(size, 0.86).save(OUT / f"icon-{size}.png", optimize=True)
     for size in (192, 512):
-        # Maskable: keep the leaf inside the 80% safe circle launchers crop to.
-        render(size, 0.62).save(OUT / f"icon-maskable-{size}.png", optimize=True)
-    render(180, 0.70).convert("RGB").save(OUT / "apple-touch-icon.png", optimize=True)
-    render(32, 0.92, background=False).save(OUT / "favicon-32.png", optimize=True)
-    render(16, 0.96, background=False).save(OUT / "favicon-16.png", optimize=True)
+        # Maskable: launchers crop to a circle/squircle, so keep a background and the 80% safe zone.
+        from_logo(size, 0.60, (252, 254, 251, 255)).save(OUT / f"icon-maskable-{size}.png", optimize=True)
+    # iOS shows transparency as black, so the home-screen icon keeps a light background.
+    from_logo(180, 0.74, (252, 254, 251, 255)).convert("RGB").save(OUT / "apple-touch-icon.png", optimize=True)
+    from_logo(32, 0.94).save(OUT / "favicon-32.png", optimize=True)
+    from_logo(16, 0.96).save(OUT / "favicon-16.png", optimize=True)
     print("icons written to", OUT)
 
 

@@ -79,9 +79,12 @@ def ticket_row(ticket, with_events=False, for_staff=False):
             if ticket.attachment else None
         ),
     }
+    row["priority"] = ticket.priority
     if for_staff:
         row["user"] = _name(ticket.user)
         row["user_email"] = ticket.user.email
+        row["assigned_to"] = str(ticket.assigned_to_id) if ticket.assigned_to_id else ""
+        row["assigned_name"] = _name(ticket.assigned_to) if ticket.assigned_to_id else ""
     if with_events:
         row["events"] = [{
             "id": str(event.id),
@@ -93,8 +96,21 @@ def ticket_row(ticket, with_events=False, for_staff=False):
             "from_status": event.from_status,
             "to_status": event.to_status,
             "created_at": event.created_at,
-        } for event in ticket.events.select_related("author")]
+        } for event in ticket.events.select_related("author")
+            if for_staff or not (event.kind == TicketEvent.Kind.STATUS and event.body.startswith("Team note: "))]
     return row
+
+
+def staff_member(raw):
+    """None to unassign, the Super Admin user, or False if the id is not one."""
+    from accounts.models import AdminRole, User
+
+    if raw in (None, "", "none"):
+        return None
+    try:
+        return User.objects.get(pk=raw, is_active=True, admin_roles__role=AdminRole.Role.SUPER_ADMIN)
+    except (User.DoesNotExist, ValueError, Exception):
+        return False
 
 
 def _clean(value, limit):
@@ -283,8 +299,26 @@ class AdminTicketActionView(APIView):
         new_status = request.data.get("status")
         if new_status is not None and new_status not in Ticket.Status.values:
             return Response({"detail": "Choose a valid status."}, status=status.HTTP_400_BAD_REQUEST)
-        if not body and not new_status:
+        changed = []
+        priority = request.data.get("priority")
+        if priority is not None:
+            if priority not in Ticket.Priority.values:
+                return Response({"detail": "Choose a valid priority."}, status=status.HTTP_400_BAD_REQUEST)
+            if priority != ticket.priority:
+                ticket.priority = priority
+                changed.append(f"priority {priority}")
+        if "assigned_to" in request.data:
+            assignee = staff_member(request.data.get("assigned_to"))
+            if assignee is False:
+                return Response({"detail": "Assign the ticket to a Super Admin."}, status=status.HTTP_400_BAD_REQUEST)
+            if (assignee.pk if assignee else None) != ticket.assigned_to_id:
+                ticket.assigned_to = assignee
+                changed.append(f"assigned to {_name(assignee)}" if assignee else "unassigned")
+        if not body and not new_status and not changed:
             return Response({"detail": "Write a reply or choose a status."}, status=status.HTTP_400_BAD_REQUEST)
+        if changed:
+            TicketEvent.objects.create(ticket=ticket, author=request.user, staff=True, kind=TicketEvent.Kind.STATUS,
+                                       body="Team note: " + ", ".join(changed), from_status=ticket.status, to_status=ticket.status)
         reply_event = status_event = None
         if body:
             reply_event = TicketEvent.objects.create(ticket=ticket, author=request.user, staff=True, body=body)

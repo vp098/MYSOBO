@@ -17,6 +17,9 @@ import { ROUTES } from "./session";
 export function BrowseKind({ kind, user, onAuthChange }: { kind: "service" | "product"; user?: PortalUser; onAuthChange: () => void }) {
   const { t } = useT();
   const [query, setQuery] = useState("");
+  // Categories come from the database, a page at a time: no fixed list or limit in the app.
+  const PAGE = 12;
+  const [shownCount, setShownCount] = useState(PAGE);
   const { data, isLoading, isError, refetch } = useQuery({
     queryKey: ["categories", kind],
     queryFn: () => apiGet<Category[]>(`/categories/?kind=${kind}`),
@@ -34,6 +37,7 @@ export function BrowseKind({ kind, user, onAuthChange }: { kind: "service" | "pr
       || item.subcategories.some((sub) => sub.name.toLowerCase().includes(needle)))
     : all;
   const sorted = [...shown].sort((a, b) => (b.listing_count ?? 0) - (a.listing_count ?? 0) || a.priority - b.priority || a.name.localeCompare(b.name));
+  const visible = needle ? sorted : sorted.slice(0, shownCount);
   const base = kind === "service" ? "/services" : "/products";
   const total = all.reduce((sum, item) => sum + (item.listing_count ?? 0), 0);
   const count = (list?: Category[], k?: "service" | "product") => (list ?? []).filter((item) => (k === "service" ? item.supports_services : item.supports_products)).length;
@@ -81,7 +85,7 @@ export function BrowseKind({ kind, user, onAuthChange }: { kind: "service" | "pr
               : isError ? <div className="cxEmpty"><p>{t("cat.loadError")}</p><button type="button" className="odBtn outline" onClick={() => void refetch()}>{t("retry")}</button></div>
                 : sorted.length ? (
                   <div className="bxGrid">
-                    {sorted.map((item) => (
+                    {visible.map((item) => (
                       <Link key={item.id} to={`${base}/${item.slug}`} className="bxCard">
                         <span className="bxImg"><img src={item.image || item.icon_image || coverForCategory(item.slug, item.name)} alt="" loading="lazy" /></span>
                         <span className="bxText">
@@ -95,6 +99,12 @@ export function BrowseKind({ kind, user, onAuthChange }: { kind: "service" | "pr
                         <ArrowRight size={18} className="bxGo" />
                       </Link>
                     ))}
+                    {visible.length < sorted.length && (
+                      <div className="bxMore">
+                        <button type="button" className="odBtn outline" onClick={() => setShownCount((n) => n + PAGE)}>{t("bx.exploreMore")}</button>
+                        <small>{t("bx.showing", { n: visible.length, total: sorted.length })}</small>
+                      </div>
+                    )}
                   </div>
                 ) : (
                   <div className="cxEmpty"><IconBadge icon={Search} /><h2>{t("bx.noneTitle")}</h2><p>{needle ? t("search.none", { q: query }) : t("bx.noneText")}</p>
@@ -106,3 +116,4 @@ export function BrowseKind({ kind, user, onAuthChange }: { kind: "service" | "pr
     </Shell>
   );
 }
+

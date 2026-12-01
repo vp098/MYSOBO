@@ -183,8 +183,14 @@ export function AdminCatalog({ run }: { run: (action: () => Promise<unknown>, su
   });
   return (
     <>
-      <header className="saHead"><div><h1>Products & services</h1><p className="mutedText">Every service and product owners have added. Switch off anything inappropriate or duplicated; owners see it as hidden.</p></div></header>
-      <section className="odCard">
+      <header className="saHead compact"><div><h1>Products & services</h1><p className="mutedText">Everything owners list. Switch off anything inappropriate or duplicated; the owner sees it as hidden.</p></div></header>
+      <div className="acStats">
+        <div><b>{rows.length}</b><span>{query || type || status ? "Matching items" : "All items"}</span></div>
+        <div><b>{rows.filter((row) => row.type === "service").length}</b><span>Services</span></div>
+        <div><b>{rows.filter((row) => row.type === "product").length}</b><span>Products</span></div>
+        <div className={rows.some((row) => !row.active) ? "warn" : ""}><b>{rows.filter((row) => !row.active).length}</b><span>Switched off</span></div>
+      </div>
+      <section className="odCard acCard">
         <form className="auSearchRow acRow" onSubmit={(event) => { event.preventDefault(); setQuery(q.trim()); }}>
           <input value={q} onChange={(event) => setQ(event.target.value)} placeholder="Search name, business or category" aria-label="Search products and services" />
           <select className="odSelect" value={type} onChange={(event) => setType(event.target.value)} aria-label="Type"><option value="">Services and products</option><option value="service">Services</option><option value="product">Products</option></select>
@@ -193,17 +199,18 @@ export function AdminCatalog({ run }: { run: (action: () => Promise<unknown>, su
         </form>
         <p className="odRowMeta">{isFetching ? "Loading…" : `${rows.length} items`}</p>
         <div className="odTableWrap">
-          <table className="odTable">
-            <thead><tr><th>Item</th><th>Business</th><th>Category</th><th>Price</th><th>Status</th><th /></tr></thead>
+          <table className="odTable rTable acTable">
+            <colgroup><col className="cItem" /><col className="cBiz" /><col className="cCat" /><col className="cPrice" /><col className="cStatus" /><col className="cAct" /></colgroup>
+            <thead><tr><th>Item</th><th>Business</th><th>Category</th><th className="num">Price</th><th>Status</th><th aria-label="Actions" /></tr></thead>
             <tbody>
               {rows.map((row) => (
                 <tr key={`${row.type}-${row.id}`}>
-                  <td><b>{row.name}</b><small>{row.type === "service" ? "Service" : "Product"}</small></td>
-                  <td><a className="odLink" href={`/business/${row.business_slug}`}>{row.business}</a></td>
-                  <td>{row.category}</td>
-                  <td>{(row.type === "service" ? row.price_min : row.price) ? `₹${Number(row.type === "service" ? row.price_min : row.price).toLocaleString("en-IN")}` : "—"}</td>
-                  <td><span className={`odBadge ${row.active ? "ok" : "muted"}`}>{row.active ? "Shown" : "Switched off"}</span></td>
-                  <td>
+                  <td data-label="Item"><span className="acName"><b>{row.name}</b><span className={`acType ${row.type}`}>{row.type === "service" ? "Service" : "Product"}</span></span></td>
+                  <td data-label="Business"><a className="odLink" href={`/business/${row.business_slug}`}>{row.business}</a></td>
+                  <td data-label="Category">{row.category || "—"}</td>
+                  <td data-label="Price" className="num">{(row.type === "service" ? row.price_min : row.price) ? `₹${Number(row.type === "service" ? row.price_min : row.price).toLocaleString("en-IN")}` : "—"}</td>
+                  <td data-label="Status"><span className={`odBadge ${row.active ? "ok" : "muted"}`}>{row.active ? "Shown" : "Switched off"}</span></td>
+                  <td className="rActions">
                     <button type="button" className={`saBtn small ${row.active ? "dangerOutline" : "ok"}`}
                       onClick={() => run(() => apiPatch(`/admin/catalog/${row.type}/${row.id}/`, { active: !row.active }), `${row.name} ${row.active ? "switched off" : "shown again"}.`)}>
                       {row.active ? "Switch off" : "Show again"}

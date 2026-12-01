@@ -1,4 +1,4 @@
-"""A small, dependency-free PDF writer for MySobo (SOBO) invoices.
+"""A small, dependency-free PDF writer for MYSOBO invoices.
 
 Every invoice carries the official SOBO leaf logo (the same vector shape as
 ``LeafMark`` in ``frontend/src/logo.tsx``), drawn as PDF paths so it stays
@@ -178,12 +178,10 @@ class _Page:
         self.circle(x + 50 * s, top - 116 * s, 6.5 * s, dot)
 
     def wordmark(self, x, baseline, size, rgb=INK):
-        """'MySobo.' lockup as in the app: italic 'My', upright 'Sobo', marigold dot."""
+        """'MYSOBO.' brand name with the marigold dot."""
         self.color(rgb)
-        self.ops.append(f"BT /F4 {size} Tf {x:.2f} {baseline:.2f} Td (My) Tj ET")
-        x += 1.333 * size  # Times-BoldItalic "My"
-        self.ops.append(f"BT /F3 {size} Tf {x:.2f} {baseline:.2f} Td (Sobo) Tj ET")
-        x += 2.112 * size  # Times-Bold "Sobo"
+        self.ops.append(f"BT /F3 {size} Tf {x:.2f} {baseline:.2f} Td (MYSOBO) Tj ET")
+        x += 4.445 * size  # Times-Bold "MYSOBO"
         self.color(MARIGOLD)
         self.ops.append(f"BT /F3 {size} Tf {x:.2f} {baseline:.2f} Td (.) Tj ET")
 
@@ -200,7 +198,7 @@ def _build(content, title="Invoice"):
         b"<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>",
         b"<< /Type /Font /Subtype /Type1 /BaseFont /Times-Bold /Encoding /WinAnsiEncoding >>",
         b"<< /Type /Font /Subtype /Type1 /BaseFont /Times-BoldItalic /Encoding /WinAnsiEncoding >>",
-        f"<< /Title ({_text(title)}) /Author (MySobo) /Creator (MySobo billing) >>".encode("latin-1"),
+        f"<< /Title ({_text(title)}) /Author (MYSOBO) /Creator (MYSOBO billing) >>".encode("latin-1"),
     ]
     out = bytearray(b"%PDF-1.4\n%\xe2\xe3\xcf\xd3\n")
     offsets = []
@@ -250,7 +248,7 @@ def _payment(invoice):
 def invoice_pdf(invoice):
     from django.conf import settings
 
-    seller = getattr(settings, "INVOICE_SELLER_NAME", "MySobo") or "MySobo"
+    seller = getattr(settings, "INVOICE_SELLER_NAME", "MYSOBO") or "MYSOBO"
     seller_address = getattr(settings, "INVOICE_SELLER_ADDRESS", "") or ""
     seller_gstin = getattr(settings, "INVOICE_SELLER_GSTIN", "") or ""
     seller_email = getattr(settings, "INVOICE_SELLER_EMAIL", "") or ""
@@ -267,7 +265,7 @@ def invoice_pdf(invoice):
     page.round_rect(left, top - 54, 54, 54, 14, fill=MINT)
     logo_h = 40
     page.leaf(left + 27 - logo_h * (100 / 124) / 2, top - 7, logo_h)
-    page.wordmark(left + 68, top - 28, 26, rgb=BRAND_DEEP)
+    page.wordmark(left + 68, top - 28, 21, rgb=BRAND_DEEP)
     page.text(left + 69, top - 45, "South Bopal, in one place", size=8.5, rgb=MUTED)
 
     page.text(right, top - 20, "TAX INVOICE" if seller_gstin else "INVOICE", size=20, bold=True, rgb=BRAND_DEEP, right=True)
@@ -328,7 +326,7 @@ def invoice_pdf(invoice):
         page.text(x, y, label, size=8, bold=True, rgb=WHITE, right=align_right)
     y -= 34
     amount = rupees(invoice.amount_paise)
-    items = [(f"MySobo {invoice.get_plan_display()} plan", "Business listing subscription for one month", "998365", "1", amount, amount)]
+    items = [(f"MYSOBO {invoice.get_plan_display()} plan", "Business listing subscription for one month", "998365", "1", amount, amount)]
     for index, (name, sub, sac, qty, rate, total) in enumerate(items, start=1):
         page.text(c_no, y, str(index), size=10, rgb=MUTED)
         page.text(c_desc, y, name, size=10.5, bold=True)
@@ -389,7 +387,7 @@ def invoice_pdf(invoice):
         info.append(("Status", "This invoice was cancelled. No payment is due."))
     else:
         info.append(("Amount due", f"{rupees(invoice.total_paise)} by {invoice.due_on.strftime('%d %b %Y')}"))
-        info.append(("How to pay", "Pay online from your SOBO owner dashboard (UPI, card or netbanking), or by UPI or cash to the MySobo team."))
+        info.append(("How to pay", "Pay online from your MYSOBO owner dashboard (UPI, card or netbanking), or by UPI or cash to the MYSOBO team."))
     box_h = 30 + sum(12 * len(_wrap(v, 9, width - 130)[:2]) + 5 for _, v in info)
     page.round_rect(left, y - box_h, width, box_h + 8, 10, fill=WHITE, stroke=MINT_LINE, width=0.8)
     page.text(left + 16, y - 10, "PAYMENT INFORMATION", size=7.5, bold=True, rgb=BRAND)
@@ -404,7 +402,7 @@ def invoice_pdf(invoice):
     # ---- Footer.
     page.line(left, 74, right, 74, MINT_LINE, 0.8)
     page.leaf(left, 62, 18)
-    page.text(left + 20, 49, "Thank you for growing with MySobo.", size=9, bold=True, rgb=BRAND_DEEP)
+    page.text(left + 20, 49, "Thank you for growing with MYSOBO.", size=9, bold=True, rgb=BRAND_DEEP)
     page.text(right, 49, "Computer-generated invoice. No signature required.", size=7.5, rgb=MUTED, right=True)
     footer = "  |  ".join(v for v in (seller, seller_address, seller_email or "mysobo.vercel.app") if v)
     page.text(PAGE_W / 2, 26, footer, size=7.5, rgb=MUTED, center=True)

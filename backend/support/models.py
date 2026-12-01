@@ -24,6 +24,12 @@ class Ticket(models.Model):
         REPORT = "report", "Report a business"
         OTHER = "other", "Something else"
 
+    class Priority(models.TextChoices):
+        LOW = "low", "Low"
+        NORMAL = "normal", "Normal"
+        HIGH = "high", "High"
+        URGENT = "urgent", "Urgent"
+
     class Status(models.TextChoices):
         OPEN = "open", "Pending"
         IN_PROGRESS = "in_progress", "In progress"
@@ -40,6 +46,10 @@ class Ticket(models.Model):
     subject = models.CharField(max_length=150)
     description = models.TextField(max_length=4000)
     status = models.CharField(max_length=12, choices=Status.choices, default=Status.OPEN)
+    priority = models.CharField(max_length=8, choices=Priority.choices, default=Priority.NORMAL, db_default=Priority.NORMAL)
+    assigned_to = models.ForeignKey(
+        settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="assigned_tickets"
+    )
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
     resolved_at = models.DateTimeField(null=True, blank=True)

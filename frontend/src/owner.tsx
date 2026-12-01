@@ -14,6 +14,7 @@ import { LANGUAGES, useT, type MessageKey } from "./i18n";
 import { EditBusinessForm, Shell, categoryDataFromForm } from "./App";
 import { coverFor } from "./covers";
 import { LeafMark } from "./logo";
+import { ME_KEY } from "./session";
 
 /*
  * Business owner dashboard at /sobo/business-owner/*.
@@ -920,26 +921,31 @@ function MyBusinesses({ owned, isLoading, perform, askApproval }: DashData) {
       )}
 
       {isLoading ? <p className="mutedText">{t("owner.loading")}</p> : list.length ? (
-        <section className="odGrid">
+        <section className="mbGrid">
           {list.map((business) => {
             const current = listingState(business);
             return (
-              <article key={business.id} className="odBizCard">
-                <div className="odBizCover">
-                  <img src={coverFor(business)} alt="" />
-                  <PlanBadge plan={planOf(business)} />
-                  <span className="odBizState"><StateBadge state={current} /></span>
+              <article key={business.id} className="mbCard">
+                <div className="mbTop">
+                  <span className="mbThumb"><img src={business.logo || coverFor(business)} alt="" loading="lazy" /></span>
+                  <div className="mbHead">
+                    <div className="mbBadges"><StateBadge state={current} /><PlanBadge plan={planOf(business)} /></div>
+                    <h2>{business.name}</h2>
+                    <p className="mbCat">{[business.category?.name ?? t("owner.uncategorized"), business.subcategory?.name].filter(Boolean).join(" › ")}</p>
+                  </div>
                 </div>
-                <div className="odBizBody">
-                  <p className="odRowMeta"><b>{t(`kind.${business.kind}` as MessageKey)}</b> · {business.category?.name ?? t("owner.uncategorized")}</p>
-                  <h2>{business.name}</h2>
-                  <p className="odClamp">{business.description || t("listing.defaultDesc")}</p>
-                  {business.review_count ? <p className="odRowMeta">★ {(business.average_rating ?? 0).toFixed(1)} · {t("od.reviews", { n: business.review_count })}</p> : null}
-                  {current === "draft" && business.review_note && (
-                    <p className="odNote"><Icon name="note" size={16} /><span><b>{t("od.teamNote")}</b> {business.review_note}</span></p>
-                  )}
-                </div>
-                <div className="odBizActions">
+                <dl className="mbFacts">
+                  <div><dt>{t("form.address")}</dt><dd>{business.address || <span className="mutedText">{t("mb.noAddress")}</span>}{business.hide_address && <small className="mbHidden"> · {t("mb.addressHidden")}</small>}</dd></div>
+                  <div><dt>{t("mb.type")}</dt><dd>{t(`kind.${business.kind}` as MessageKey)}</dd></div>
+                  <div><dt>{t("mb.serves")}</dt><dd>{[business.home_visit && t("mb.homeVisit"), business.onsite_visit && t("mb.onsite")].filter(Boolean).join(" · ") || <span className="mutedText">{t("mb.notSet")}</span>}</dd></div>
+                  <div><dt>{t("od.status")}</dt><dd>{t(`od.state.${current}` as MessageKey)}</dd></div>
+                </dl>
+                <p className="mbDesc">{business.description || t("listing.defaultDesc")}</p>
+                {business.review_count ? <p className="odRowMeta mbRating">★ {(business.average_rating ?? 0).toFixed(1)} · {t("od.reviews", { n: business.review_count })}</p> : null}
+                {current === "draft" && business.review_note && (
+                  <p className="odNote"><Icon name="note" size={16} /><span><b>{t("od.teamNote")}</b> {business.review_note}</span></p>
+                )}
+                <div className="mbActions">
                   <button type="button" className="odBtn outline small" onClick={() => { setEditing(business.id); window.scrollTo({ top: 0, behavior: "smooth" }); }}>{t("od.editListing")}</button>
                   {current === "draft"
                     ? <button type="button" className="odBtn small" onClick={() => askApproval(business)}><Icon name="send" size={16} />{t("od.sendApproval")}</button>
@@ -1069,14 +1075,20 @@ function Plans({ owned, plans, perform }: DashData) {
       </section>
       <p className="obNote"><Icon name="card" size={16} />{t("inv.howToPay")}</p>
       <PricingTable prices={prices} />
-      <section className="odCard">
+      <section className="odCard billCard">
         <div className="odCardHead"><h2>{t("od.requestHistory")}</h2><span className="odRowMeta">{t("od.requestsCount", { n: plans?.requests.length ?? 0 })}</span></div>
         {plans?.requests.length ? (
           <div className="odTableWrap">
-            <table className="odTable">
+            <table className="odTable rTable billTable reqTable">
+              <colgroup><col className="cBiz" /><col className="cPlan" /><col className="cDate" /><col className="cStatus" /></colgroup>
               <thead><tr><th>{t("owner.business")}</th><th>{t("od.requestedPlan")}</th><th>{t("od.submitted")}</th><th>{t("od.status")}</th></tr></thead>
               <tbody>{plans.requests.map((item, index) => (
-                <tr key={item.id ?? index}><td>{nameOf(item.business_id)}</td><td>{t(`od.plan.${item.requested_plan}` as MessageKey)}</td><td>{date(item.created_at)}</td><td><RequestBadge status={item.status} /></td></tr>
+                <tr key={item.id ?? index}>
+                  <td data-label={t("owner.business")}>{nameOf(item.business_id)}</td>
+                  <td data-label={t("od.requestedPlan")}>{t(`od.plan.${item.requested_plan}` as MessageKey)}</td>
+                  <td data-label={t("od.submitted")}>{date(item.created_at)}</td>
+                  <td data-label={t("od.status")}><RequestBadge status={item.status} /></td>
+                </tr>
               ))}</tbody>
             </table>
           </div>
@@ -1154,6 +1166,49 @@ export function PricingTable({ prices: given }: { prices?: Record<string, number
 
 /* ---------- Profile ---------- */
 
+/** Account owner's name: shown everywhere the account appears (top bar, dashboard, tickets). */
+function NameEditor({ user }: { user: PortalUser }) {
+  const { t } = useT();
+  const queryClient = useQueryClient();
+  const [name, setName] = useState(user.name ?? "");
+  const [state, setState] = useState<"idle" | "saving" | "saved">("idle");
+  const [error, setError] = useState("");
+  const clean = name.replace(/\s+/g, " ").trim();
+  const changed = clean !== (user.name ?? "").trim();
+  const invalid = clean.length < 2 || clean.length > 150 || /[<>{}@\d]/.test(clean);
+
+  async function save(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (invalid) { setError(t("pf.nameInvalid")); return; }
+    setState("saving");
+    setError("");
+    try {
+      await apiPatch("/me/profile/", { name: clean });
+      await queryClient.invalidateQueries({ queryKey: ME_KEY });
+      setState("saved");
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : t("err.request"));
+      setState("idle");
+    }
+  }
+
+  return (
+    <form className="pfName" onSubmit={save} noValidate>
+      <label htmlFor="pf-name">{t("pf.nameLabel")}</label>
+      <div className="pfNameRow">
+        <input id="pf-name" value={name} maxLength={150} autoComplete="name" aria-invalid={Boolean(error)}
+          onChange={(event) => { setName(event.target.value); setState("idle"); setError(""); }} />
+        <button type="submit" className="odBtn small" disabled={!changed || state === "saving"} aria-busy={state === "saving"}>
+          {state === "saving" ? t("form.saving") : t("form.save")}
+        </button>
+      </div>
+      <small className="odSmall">{t("pf.nameHint")}</small>
+      {state === "saved" && !changed && <p className="successMessage" role="status">{t("pf.nameSaved")}</p>}
+      {error && <p className="formError" role="alert">{error}</p>}
+    </form>
+  );
+}
+
 function Profile({ user }: { user: PortalUser }) {
   const { t, lang, setLang } = useT();
   const queryClient = useQueryClient();
@@ -1165,8 +1220,8 @@ function Profile({ user }: { user: PortalUser }) {
         <section className="odCard">
           <h2>{t("od.account")}</h2>
           <AvatarPicker user={user} />
+          <NameEditor user={user} />
           <dl className="odFacts">
-            {user.name && <div><dt>{t("od.name")}</dt><dd>{user.name}</dd></div>}
             {user.email && <div><dt>{t("od.email")}</dt><dd>{user.email}</dd></div>}
             {user.mobile && <div><dt>{t("login.mobile")}</dt><dd>{user.mobile}</dd></div>}
           </dl>
