@@ -27,7 +27,9 @@ export function useAuthConfig() {
     queryKey: ["auth-config"],
     queryFn: () => apiGet<AuthConfig>("/auth/config/"),
     staleTime: 10 * 60_000,
-    retry: 1,
+    // The API can take a few seconds to wake up: retry before telling anyone it failed.
+    retry: 3,
+    retryDelay: (attempt) => Math.min(1000 * 2 ** attempt, 6000),
   });
 }
 
@@ -39,14 +41,17 @@ function loadGoogleScript() {
     script.src = "https://accounts.google.com/gsi/client";
     script.async = true;
     script.defer = true;
-    script.onload = () => resolve();
-    script.onerror = () => { scriptPromise = null; reject(new Error("load")); };
+    // A content blocker can leave the request hanging: give up after 15 seconds.
+    const timer = window.setTimeout(() => { scriptPromise = null; script.remove(); reject(new Error("timeout")); }, 15_000);
+    script.onload = () => { window.clearTimeout(timer); resolve(); };
+    script.onerror = () => { window.clearTimeout(timer); scriptPromise = null; script.remove(); reject(new Error("load")); };
     document.head.appendChild(script);
   });
   return scriptPromise;
 }
 
-export type GoogleState = "loading" | "ready" | "not_configured" | "load_failed";
+/** not_configured: the server says Google is off. unreachable: the server could not be asked. load_failed: Google's script did not load. */
+export type GoogleState = "loading" | "ready" | "not_configured" | "unreachable" | "load_failed";
 
 /**
  * Renders Google's own button. Success, a rejected token, a blocked account and
@@ -66,6 +71,7 @@ export function GoogleSignIn({ accountType, signup = false, onSuccess, onState, 
   const [error, setError] = useState("");
   const [pending, setPending] = useState(false);
   const [state, setState] = useState<GoogleState>("loading");
+  const [attempt, setAttempt] = useState(0);
   const config = useAuthConfig();
   const clientId = config.data?.google_client_id || BUILD_CLIENT_ID;
   const typeRef = useRef(accountType);
@@ -80,8 +86,11 @@ export function GoogleSignIn({ accountType, signup = false, onSuccess, onState, 
   useEffect(() => { onState?.(state); }, [state, onState]);
 
   useEffect(() => {
-    if (config.isLoading) return;
-    if (!clientId) { setState("not_configured"); return; }
+    if (config.isLoading || config.isFetching && !config.data) { setState("loading"); return; }
+    // Only call it "not set up" when the server actually said so. A failed request is a
+    // connection problem (or the API is down), and says so with a way to retry.
+    if (!clientId) { setState(config.isError ? "unreachable" : "not_configured"); return; }
+    setState("loading");
     let cancelled = false;
     loadGoogleScript().then(() => {
       if (cancelled || !holder.current || !window.google) return;
@@ -103,7 +112,7 @@ export function GoogleSignIn({ accountType, signup = false, onSuccess, onState, 
               else setError(t("au.noAccountBody"));
             }
             else if (cause instanceof ApiError && cause.status === 403) setError(t("au.blocked"));
-            else if (cause instanceof ApiError && cause.status === 503) setError(t("au.notConfigured"));
+            else if (cause instanceof ApiError && cause.status === 503 && cause.code === "not_configured") setError(t("au.notConfigured"));
             else if (cause instanceof ApiError && cause.status === 409) setError(cause.message);
             else if (cause instanceof ApiError && cause.status === 400) setError(t("au.googleRejected"));
             else setError(t("au.network"));
@@ -126,13 +135,24 @@ export function GoogleSignIn({ accountType, signup = false, onSuccess, onState, 
       setState("ready");
     }).catch(() => { if (!cancelled) setState("load_failed"); });
     return () => { cancelled = true; };
-  }, [clientId, config.isLoading, lang, signup, t]);
+  }, [clientId, config.isLoading, config.isFetching, config.isError, config.data, attempt, lang, signup, t]);
+
+  const retry = () => {
+    setError("");
+    if (!clientId) void config.refetch();
+    else setAttempt((n) => n + 1);
+  };
 
   return (
     <div className="googleSignIn">
       {state === "loading" && <div className="gsiSkeleton" aria-busy="true">{t("au.loadingGoogle")}</div>}
       {state === "not_configured" && <p className="auNotice" role="status">{t("au.notConfigured")}</p>}
-      {state === "load_failed" && <p className="formError" role="alert">{t("err.googleLoad")}</p>}
+      {(state === "unreachable" || state === "load_failed") && (
+        <div className="gsiProblem" role="alert">
+          <p className="formError">{t(state === "unreachable" ? "au.unreachable" : "err.googleLoad")}</p>
+          <button type="button" className="odBtn small outline" onClick={retry}>{t("au.retry")}</button>
+        </div>
+      )}
       <div ref={holder} className="googleButtonHolder" aria-busy={pending} hidden={state !== "ready"} />
       {pending && <p className="mutedText" role="status">{t("login.signingIn")}</p>}
       {error && <p className="formError" role="alert">{error}</p>}

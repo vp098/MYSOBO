@@ -9,6 +9,22 @@
     <link rel="icon" type="image/png" sizes="32x32" href="/icons/favicon-32.png" />
     <link rel="icon" type="image/png" sizes="16x16" href="/icons/favicon-16.png" />
     <link rel="apple-touch-icon" sizes="180x180" href="/icons/apple-touch-icon.png" />
+    <!-- iOS launch screens (scripts/make_splash_logo.py) -->
+    <link rel="apple-touch-startup-image" href="/splash/ios-750x1334.png" media="(device-width: 375px) and (device-height: 667px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait)" />
+    <link rel="apple-touch-startup-image" href="/splash/ios-828x1792.png" media="(device-width: 414px) and (device-height: 896px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait)" />
+    <link rel="apple-touch-startup-image" href="/splash/ios-1125x2436.png" media="(device-width: 375px) and (device-height: 812px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" />
+    <link rel="apple-touch-startup-image" href="/splash/ios-1242x2688.png" media="(device-width: 414px) and (device-height: 896px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" />
+    <link rel="apple-touch-startup-image" href="/splash/ios-1170x2532.png" media="(device-width: 390px) and (device-height: 844px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" />
+    <link rel="apple-touch-startup-image" href="/splash/ios-1179x2556.png" media="(device-width: 393px) and (device-height: 852px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" />
+    <link rel="apple-touch-startup-image" href="/splash/ios-1284x2778.png" media="(device-width: 428px) and (device-height: 926px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" />
+    <link rel="apple-touch-startup-image" href="/splash/ios-1290x2796.png" media="(device-width: 430px) and (device-height: 932px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" />
+    <link rel="apple-touch-startup-image" href="/splash/ios-1206x2622.png" media="(device-width: 402px) and (device-height: 874px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" />
+    <link rel="apple-touch-startup-image" href="/splash/ios-1320x2868.png" media="(device-width: 440px) and (device-height: 956px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" />
+    <link rel="apple-touch-startup-image" href="/splash/ios-1536x2048.png" media="(device-width: 768px) and (device-height: 1024px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait)" />
+    <link rel="apple-touch-startup-image" href="/splash/ios-1620x2160.png" media="(device-width: 810px) and (device-height: 1080px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait)" />
+    <link rel="apple-touch-startup-image" href="/splash/ios-1640x2360.png" media="(device-width: 820px) and (device-height: 1180px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait)" />
+    <link rel="apple-touch-startup-image" href="/splash/ios-1668x2388.png" media="(device-width: 834px) and (device-height: 1194px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait)" />
+    <link rel="apple-touch-startup-image" href="/splash/ios-2048x2732.png" media="(device-width: 1024px) and (device-height: 1366px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait)" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-title" content="MYSOBO" />
@@ -19,9 +35,31 @@
     <!-- Brand fonts (free): Playfair Display (MySobo wordmark), Rasa, Hind Vadodara, Baloo Bhai 2 for Gujarati; Martel, Hind, Baloo 2 for Hindi; DM Mono for labels. -->
     <link rel="preload" as="style" onload="this.onload=null;this.rel='stylesheet'" href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;600;700&family=Playfair+Display:ital,wght@0,700;1,700&family=Baloo+Bhai+2:wght@500;600;700&family=DM+Mono:wght@400;500&family=Hind:wght@400;500;600;700&family=Hind+Vadodara:wght@400;500;600;700&family=Martel:wght@400;600;700&family=Rasa:wght@400;500;600;700&display=swap" />
     <noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Rasa:wght@600;700&family=Hind+Vadodara:wght@400;600&display=swap" /></noscript>
+    <link rel="preload" as="image" href="/splash/mysobo-logo.webp" type="image/webp" fetchpriority="high" />
+    <!-- Launch splash: inline so it paints before the app bundle loads; src/splash.ts removes it. -->
+    <style>
+      #splash { position: fixed; inset: 0; z-index: 2147483000; display: grid; place-items: center; align-content: center; gap: 18px; padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); background: radial-gradient(120% 80% at 50% 40%, #FFFFFF 0%, #FCFEFB 55%, #EAF8ED 100%); transition: opacity .32s ease, visibility 0s linear .32s; }
+      #splash.done { opacity: 0; visibility: hidden; }
+      #splash picture, #splash img { display: block; width: clamp(120px, 34vmin, 184px); height: auto; aspect-ratio: 936 / 1177; }
+      #splash img { animation: splashIn .55s cubic-bezier(.2, .8, .2, 1) both; filter: drop-shadow(0 14px 28px rgba(15, 58, 34, .18)); }
+      #splash .splashName { font: 800 clamp(18px, 5vmin, 24px)/1 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; letter-spacing: .32em; text-indent: .32em; color: #1F613B; animation: splashIn .55s .12s cubic-bezier(.2, .8, .2, 1) both; }
+      #splash .splashBar { width: 56px; height: 3px; overflow: hidden; border-radius: 3px; background: #D7EEDC; }
+      #splash .splashBar::after { content: ""; display: block; width: 40%; height: 100%; border-radius: inherit; background: #F2A33A; animation: splashBar 1s ease-in-out infinite; }
+      @keyframes splashIn { from { opacity: 0; transform: translateY(8px) scale(.94); } to { opacity: 1; transform: none; } }
+      @keyframes splashBar { from { transform: translateX(-100%); } to { transform: translateX(250%); } }
+      @media (prefers-reduced-motion: reduce) { #splash img, #splash .splashName, #splash .splashBar::after { animation: none; } #splash { transition: none; } }
+    </style>
     <title>SOBO · Trusted local businesses in South Bopal</title>
   </head>
   <body>
+    <div id="splash" role="status" aria-label="MYSOBO is loading">
+      <picture>
+        <source srcset="/splash/mysobo-logo.webp" type="image/webp" />
+        <img src="/splash/mysobo-logo.png" width="936" height="1177" alt="" decoding="sync" />
+      </picture>
+      <span class="splashName" aria-hidden="true">MYSOBO</span>
+      <span class="splashBar" aria-hidden="true"></span>
+    </div>
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>

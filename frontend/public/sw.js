@@ -4,8 +4,8 @@
    - API and media requests always go to the network and are never cached,
      so private data is never stored here.
    - A new version replaces the old cache on activate. */
-const VERSION = "mysobo-v7";
-const SHELL = ["/offline.html", "/manifest.webmanifest", "/icons/icon-192.png", "/icons/icon-512.png"];
+const VERSION = "mysobo-v8";
+const SHELL = ["/offline.html", "/manifest.webmanifest", "/icons/icon-192.png", "/icons/icon-512.png", "/splash/mysobo-logo.png", "/splash/mysobo-logo.webp"];
 
 self.addEventListener("install", (event) => {
   event.waitUntil(caches.open(VERSION).then((cache) => cache.addAll(SHELL)).then(() => self.skipWaiting()));
@@ -43,7 +43,7 @@ self.addEventListener("fetch", (event) => {
   }
 
   // Hashed build assets and icons: cache first.
-  if (url.pathname.startsWith("/assets/") || url.pathname.startsWith("/icons/")) {
+  if (url.pathname.startsWith("/assets/") || url.pathname.startsWith("/icons/") || url.pathname.startsWith("/splash/")) {
     event.respondWith(
       caches.match(request).then((cached) => cached || fetch(request).then((response) => {
         if (response.ok) {
