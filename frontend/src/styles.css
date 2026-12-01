@@ -3012,3 +3012,18 @@ table.srOnly { display: block; max-width: 1px; max-height: 1px; }
   .obWiz .wizForm .stackForm textarea { min-height: 72px; }
   .obWiz .obPlans { gap: 10px; }
 }
+
+.gsiProblem { display: grid; gap: 8px; justify-items: start; }
+.gsiProblem .formError { margin: 0; }
+/* Category orbit on small phones: labels under the top stop reached into the
+   centre circle and were clipped by it. Smaller centre, labels drawn above it. */
+.sorbRing { z-index: 2; }
+.sorbCore { z-index: 1; }
+@media (max-width: 520px) {
+  .sorb { --sorb-label: 10px; --sorb-label-w: 92px; --sorb-icon: 38px; }
+  .sorbStopInner { gap: 3px; }
+  .sorbCore { width: 15%; }
+  .sorbCorePulse { inset: -4px; }
+  .sorbLabel { line-height: 1.2; }
+}
+@media (min-width: 521px) and (max-width: 1100px) { .sorbCore { width: 23%; } }
