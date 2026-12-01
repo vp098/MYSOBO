@@ -11,6 +11,7 @@ const SuperAdminDashboard = lazy(() => import("./superadmin").then((m) => ({ def
 const ResidentDashboard = lazy(() => import("./resident").then((m) => ({ default: m.ResidentDashboard })));
 const ListingPage = lazy(() => import("./listing").then((m) => ({ default: m.ListingPage })));
 const BrowseKind = lazy(() => import("./browse").then((m) => ({ default: m.BrowseKind })));
+const SiteHome = lazy(() => import("./site/SiteHome").then((m) => ({ default: m.SiteHome })));
 import {
   apiGet,
   apiPatch,
@@ -1538,7 +1539,9 @@ export default function App() {
     <Suspense fallback={<div className="pageLoading" aria-busy="true" />}>
     <Routes>
       <Route path="/" element={<Navigate to={ROUTES.landing} replace />} />
-      <Route path="/sobo" element={<Landing user={user} onAuthChange={authChanged} />} />
+      <Route path="/sobo" element={<SiteHome user={user} onAuthChange={authChanged} />} />
+      {/* The previous homepage, kept for comparison and easy rollback. */}
+      <Route path="/sobo/classic" element={<Landing user={user} onAuthChange={authChanged} />} />
       <Route path="/sobo/app" element={<AppEntry />} />
       <Route path="/signup" element={<AuthPage mode="signup" />} />
       <Route path="/login" element={<AuthPage mode="login" />} />
