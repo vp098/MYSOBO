@@ -109,7 +109,14 @@ export function PayInvoiceButton({ invoiceId, total, onNote }: { invoiceId: stri
       const error = response.error ?? {};
       failed.current = true;
       setNote({ tone: "bad", key: "pay.failed", vars: { detail: error.description || error.reason || "" } });
-      void apiPost("/payments/razorpay/failed/", { razorpay_order_id: order.order_id, code: error.code ?? "", description: error.description ?? "" }).catch(() => undefined);
+      // "Order is already paid" arrives here too, when an earlier attempt went through:
+      // the server checks with Razorpay and settles it, then the screen shows the truth.
+      void apiPost<{ status: string }>("/payments/razorpay/failed/", { razorpay_order_id: order.order_id, code: error.code ?? "", description: error.description ?? "" })
+        .then((row) => {
+          if (row.status === "paid") { settled.current = true; setNote({ tone: "ok", key: "pay.verified" }); }
+          return refresh();
+        })
+        .catch(() => undefined);
     });
     setPhase("open");
     checkout.open();
