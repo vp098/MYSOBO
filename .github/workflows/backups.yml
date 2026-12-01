@@ -1,0 +1,187 @@
+# Encrypted backups of the MYSOBO database (daily) and photo storage (weekly).
+#
+# Backups are stored as workflow artifacts that expire on their own
+# (database: 30 days, photos: 35 days). They are encrypted with
+# BACKUP_PASSPHRASE before upload, so they are unreadable without it, even
+# though artifacts of a public repository can be downloaded by signed-in users.
+# Every database backup is test-restored into a throwaway Postgres 17 first.
+# Nothing personal is printed to the (public) logs: only counts and sizes.
+#
+# Secrets (Settings → Secrets and variables → Actions):
+#   BACKUP_PASSPHRASE              your own long password; keep it in a password manager
+#   BACKUP_DATABASE_URL            same value as DATABASE_URL on Vercel (mysobo-u467)
+#   SUPABASE_URL, SUPABASE_STORAGE_BUCKET, SUPABASE_STORAGE_REGION,
+#   SUPABASE_S3_ACCESS_KEY_ID, SUPABASE_S3_SECRET_ACCESS_KEY   same values as on Vercel
+# Restore steps: docs/BACKUPS.md
+
+name: Backups
+
+on:
+  schedule:
+    - cron: "30 20 * * *"   # database: every day 02:00 India time
+    - cron: "0 21 * * 0"    # photos: every Sunday 02:30 India time (database too)
+  workflow_dispatch:
+    inputs:
+      photos:
+        description: "Also back up photo storage now"
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: backups
+  cancel-in-progress: false
+
+jobs:
+  database:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    services:
+      restore:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: restore-test-only
+          POSTGRES_DB: restore
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: .github/scripts
+
+      - name: Check secrets
+        env:
+          DB_URL: ${{ secrets.BACKUP_DATABASE_URL }}
+          PASSPHRASE: ${{ secrets.BACKUP_PASSPHRASE }}
+        run: |
+          test -n "$DB_URL" || { echo "::error::Add the BACKUP_DATABASE_URL secret (see docs/BACKUPS.md)"; exit 1; }
+          test "${#PASSPHRASE}" -ge 16 || { echo "::error::Add a BACKUP_PASSPHRASE secret of at least 16 characters"; exit 1; }
+
+      - name: Install PostgreSQL 17 client
+        run: |
+          sudo install -d /usr/share/postgresql-common/pgdg
+          sudo curl -fsSL -o /usr/share/postgresql-common/pgdg/apt.postgresql.org.asc https://www.postgresql.org/media/keys/ACCC4CF8.asc
+          echo "deb [signed-by=/usr/share/postgresql-common/pgdg/apt.postgresql.org.asc] https://apt.postgresql.org/pub/repos/apt $(lsb_release -cs)-pgdg main" \
+            | sudo tee /etc/apt/sources.list.d/pgdg.list > /dev/null
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq postgresql-client-17 > /dev/null
+          echo "/usr/lib/postgresql/17/bin" >> "$GITHUB_PATH"
+
+      - name: Dump the database
+        env:
+          DB_URL: ${{ secrets.BACKUP_DATABASE_URL }}
+        run: |
+          python3 .github/scripts/pg_env.py "$DB_URL" > /tmp/pg.env
+          set -a; . /tmp/pg.env; set +a
+          # Never show connection details in the public log.
+          echo "::add-mask::$PGPASSWORD"; echo "::add-mask::$PGHOST"; echo "::add-mask::$PGUSER"
+          echo "STAMP=$(date -u +%Y-%m-%d_%H%M)" >> "$GITHUB_ENV"
+          pg_dump --format=custom --compress=9 --no-owner --no-privileges \
+            --schema=public --extension=pg_trgm --extension=unaccent \
+            --file=mysobo-db.dump
+          rm -f /tmp/pg.env
+          echo "Dump size: $(du -h mysobo-db.dump | cut -f1)"
+
+      - name: Test restore into a throwaway database
+        env:
+          PGHOST: localhost
+          PGPORT: "5432"
+          PGUSER: postgres
+          PGPASSWORD: restore-test-only
+          PGDATABASE: restore
+          PGSSLMODE: disable
+        run: |
+          # The dump recreates the public schema itself.
+          psql -q -c "DROP SCHEMA public CASCADE"
+          pg_restore --no-owner --no-privileges --exit-on-error -d restore mysobo-db.dump
+          tables=$(psql -tAc "select count(*) from information_schema.tables where table_schema='public'")
+          businesses=$(psql -tAc "select count(*) from directory_business")
+          invoices=$(psql -tAc "select count(*) from billing_invoice")
+          migrations=$(psql -tAc "select count(*) from django_migrations")
+          echo "Restored: $tables tables, $businesses businesses, $invoices invoices, $migrations migrations"
+          test "$tables" -ge 40 || { echo "::error::Restore check failed: only $tables tables"; exit 1; }
+          test "$migrations" -ge 30 || { echo "::error::Restore check failed: migrations table looks empty"; exit 1; }
+          {
+            echo "### Database backup $STAMP"
+            echo "- Size: $(du -h mysobo-db.dump | cut -f1)"
+            echo "- Test restore: OK ($tables tables, $businesses businesses, $invoices invoices)"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Encrypt
+        env:
+          PASSPHRASE: ${{ secrets.BACKUP_PASSPHRASE }}
+        run: |
+          gpg --batch --yes --pinentry-mode loopback --passphrase-fd 0 \
+            --symmetric --cipher-algo AES256 --output "mysobo-db-$STAMP.dump.gpg" mysobo-db.dump <<< "$PASSPHRASE"
+          shred -u mysobo-db.dump
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mysobo-db-${{ env.STAMP }}
+          path: mysobo-db-*.dump.gpg
+          retention-days: 30
+          compression-level: 0
+          if-no-files-found: error
+
+  photos:
+    if: github.event.schedule == '0 21 * * 0' || (github.event_name == 'workflow_dispatch' && inputs.photos)
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Check secrets
+        env:
+          PASSPHRASE: ${{ secrets.BACKUP_PASSPHRASE }}
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          BUCKET: ${{ secrets.SUPABASE_STORAGE_BUCKET }}
+          REGION: ${{ secrets.SUPABASE_STORAGE_REGION }}
+          KEY_ID: ${{ secrets.SUPABASE_S3_ACCESS_KEY_ID }}
+          KEY_SECRET: ${{ secrets.SUPABASE_S3_SECRET_ACCESS_KEY }}
+        run: |
+          missing=""
+          for name in SUPABASE_URL BUCKET REGION KEY_ID KEY_SECRET; do [ -n "${!name}" ] || missing="$missing $name"; done
+          [ -z "$missing" ] || { echo "::error::Add the Supabase storage secrets (missing:$missing). See docs/BACKUPS.md"; exit 1; }
+          test "${#PASSPHRASE}" -ge 16 || { echo "::error::Add a BACKUP_PASSPHRASE secret of at least 16 characters"; exit 1; }
+
+      - name: Download every stored file
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          BUCKET: ${{ secrets.SUPABASE_STORAGE_BUCKET }}
+          AWS_DEFAULT_REGION: ${{ secrets.SUPABASE_STORAGE_REGION }}
+          AWS_ACCESS_KEY_ID: ${{ secrets.SUPABASE_S3_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.SUPABASE_S3_SECRET_ACCESS_KEY }}
+        run: |
+          ref=$(printf '%s' "$SUPABASE_URL" | sed -E 's#^https?://##; s#\..*$##')
+          echo "::add-mask::$ref"
+          aws configure set default.s3.addressing_style path
+          aws s3 sync "s3://$BUCKET" storage --endpoint-url "https://$ref.storage.supabase.co/storage/v1/s3" --only-show-errors
+          files=$(find storage -type f | wc -l)
+          echo "STAMP=$(date -u +%Y-%m-%d_%H%M)" >> "$GITHUB_ENV"
+          echo "FILES=$files" >> "$GITHUB_ENV"
+          echo "Downloaded $files files ($(du -sh storage | cut -f1))"
+          test "$files" -gt 0 || { echo "::error::No files downloaded from storage"; exit 1; }
+
+      - name: Pack and encrypt
+        env:
+          PASSPHRASE: ${{ secrets.BACKUP_PASSPHRASE }}
+        run: |
+          tar -czf storage.tar.gz storage
+          tar -tzf storage.tar.gz > /dev/null   # archive is readable
+          gpg --batch --yes --pinentry-mode loopback --passphrase-fd 0 \
+            --symmetric --cipher-algo AES256 --output "mysobo-storage-$STAMP.tar.gz.gpg" storage.tar.gz <<< "$PASSPHRASE"
+          rm -rf storage storage.tar.gz
+          {
+            echo "### Photo storage backup $STAMP"
+            echo "- Files: $FILES"
+            echo "- Encrypted size: $(du -h mysobo-storage-*.gpg | cut -f1)"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mysobo-storage-${{ env.STAMP }}
+          path: mysobo-storage-*.tar.gz.gpg
+          retention-days: 35
+          compression-level: 0
+          if-no-files-found: error
