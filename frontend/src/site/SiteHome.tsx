@@ -10,6 +10,7 @@ import { LANGUAGES, useT, type Lang } from "../i18n";
 import { loginPath } from "../auth";
 import { ROUTES } from "../session";
 import { useInstall } from "../pwa";
+import { RotatingPlaceholder, useCycle } from "../rotatingWord";
 import type { PortalUser } from "../services/api";
 import { COPY, MOCK_LISTINGS, NEWS, type CategoryKey } from "./copy";
 import "./site.css";
@@ -148,24 +149,38 @@ function Announce() {
   );
 }
 
-function RotatingWord({ words }: { words: string[] }) {
-  const [index, setIndex] = useState(0);
+/**
+ * The hero's changing word: a coloured marker sweeps in behind each new word, the box
+ * eases to the word's width, and a thin line shows time until the next one.
+ */
+function RotatingWord({ words, index }: { words: string[]; index: number }) {
+  const measure = useRef<HTMLSpanElement>(null);
+  const [widths, setWidths] = useState<number[]>([]);
+  const [prev, setPrev] = useState<number | null>(null);
+  const last = useRef(index);
   useEffect(() => {
-    setIndex(0);
-    if (reduced()) return;
-    const id = window.setInterval(() => setIndex((n) => (n + 1) % words.length), 2400);
-    return () => window.clearInterval(id);
+    if (last.current !== index) { setPrev(last.current); last.current = index; }
+  }, [index]);
+  useEffect(() => {
+    const read = () => setWidths([...(measure.current?.children ?? [])].map((el) => (el as HTMLElement).offsetWidth));
+    read();
+    void document.fonts?.ready.then(read);
+    window.addEventListener("resize", read);
+    return () => window.removeEventListener("resize", read);
   }, [words]);
+  const width = widths[index];
   return (
-    <span className="msRotate">
-      {words.map((word, i) => <span key={word} className={i === index ? "on" : i === (index + words.length - 1) % words.length ? "out" : ""} aria-hidden={i !== index}>{word}</span>)}
-      <span className="msRotateSizer" aria-hidden="true">{words.reduce((a, b) => (b.length > a.length ? b : a), "")}</span>
+    <span className="msRotate" style={width ? { width } : undefined}>
+      <span className="msRotateMeasure" ref={measure} aria-hidden="true">{words.map((word) => <span key={word}>{word}</span>)}</span>
+      {prev !== null && prev !== index && <span key={`out-${prev}-${index}`} className={`msRotateWord out t${prev % 4}`} aria-hidden="true">{words[prev]}</span>}
+      <span key={`in-${index}`} className={`msRotateWord t${index % 4}`}>{words[index]}</span>
+      {words.length > 1 && <span key={`bar-${index}`} className="msRotateBar" aria-hidden="true" />}
     </span>
   );
 }
 
 /** Hero fallback: the product itself, a phone showing nearby results over a quiet map grid. */
-function HeroProduct() {
+function HeroProduct({ word }: { word: string }) {
   const { lang } = useT();
   const h = COPY[lang].hero;
   const s = COPY[lang].search;
@@ -175,7 +190,7 @@ function HeroProduct() {
       <div className="msGrid" />
       <div className="msHeroPhone">
         <div className="msHeroPhoneBar"><LeafMark size={16} /><b>MYSOBO</b><em className="msSample">{h.sample}</em></div>
-        <div className="msHeroPhoneSearch"><Search size={14} />{s.intents[0].label}</div>
+        <div className="msHeroPhoneSearch"><Search size={14} /><span key={word} className="msTyped">{word}</span><i className="msCaret" /></div>
         {items.map((item) => (
           <div className="msHeroRow" key={item.id}>
             <span className="msMono">{item.name[lang].charAt(0)}</span>
@@ -189,10 +204,11 @@ function HeroProduct() {
 }
 
 function Hero() {
-  const { lang } = useT();
+  const { lang, t } = useT();
   const c = COPY[lang].hero;
   const navigate = useNavigate();
   const [q, setQ] = useState("");
+  const index = useCycle(c.rotating.length, 2600);
   function submit(event: FormEvent) { event.preventDefault(); navigate(discover(q.trim())); }
   return (
     <section className="msHero" aria-labelledby="ms-hero-title">
@@ -202,18 +218,21 @@ function Hero() {
           <span>{c.lineA}</span>
           <span>{c.lineB}</span>
         </h1>
-        <p className="msHeroLine" data-reveal><RotatingWord words={c.rotating} /><span>{c.lineC}</span></p>
+        <p className="msHeroLine" data-reveal><span className="msSr">{c.rotating.join(", ")}</span><RotatingWord words={c.rotating} index={index} /><span>{c.lineC}</span></p>
         <p className="msHeroSub" data-reveal>{c.sub}</p>
         <form className="msHeroSearch" role="search" onSubmit={submit} data-reveal>
           <Search size={18} aria-hidden="true" />
-          <input value={q} onChange={(event) => setQ(event.target.value)} placeholder={c.searchPh} aria-label={c.searchPh} enterKeyHint="search" />
+          <span className="rwField">
+            <input value={q} onChange={(event) => setQ(event.target.value)} placeholder={q ? c.searchPh : ""} aria-label={c.searchPh} enterKeyHint="search" />
+            {!q && <RotatingPlaceholder template={t("search.rotatePh")} words={c.rotating} index={index} />}
+          </span>
           <button type="submit" className="msBtn primary">{c.searchBtn}</button>
         </form>
         <div className="msQuick" data-reveal>{c.quick.map((item) => <Link key={item} to={discover(item)}>{item}</Link>)}</div>
         <ul className="msFacts" data-reveal>{c.facts.map((fact) => <li key={fact}><Check size={15} aria-hidden="true" />{fact}</li>)}</ul>
       </div>
       <div className="msHeroVisual">
-        <Photo name="hero-street" eager alt={{ gu: "સાઉથ બોપલની સાંજ", en: "Evening in South Bopal", hi: "साउथ बोपल की शाम" }[lang]} fallback={<HeroProduct />} />
+        <Photo name="hero-street" eager alt={{ gu: "સાઉથ બોપલની સાંજ", en: "Evening in South Bopal", hi: "साउथ बोपल की शाम" }[lang]} fallback={<HeroProduct word={c.rotating[index]} />} />
         <div className="msChip a" aria-hidden="true"><span className="msChipIcon"><HeartPulse size={16} /></span><div><b>{c.cardVerifiedTitle}</b><small>{c.cardVerifiedMeta}</small></div><em className="msSample">{c.sample}</em></div>
         <div className="msChip b" aria-hidden="true"><span className="msChipIcon"><CalendarDays size={16} /></span><div><b>{c.cardEvent}</b><small>{c.cardEventMeta}</small></div></div>
       </div>
