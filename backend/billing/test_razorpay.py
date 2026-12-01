@@ -43,6 +43,14 @@ class RazorpayTests(TestCase):
         self.staff = APIClient()
         self.staff.force_authenticate(self.admin)
         self.counter = 0
+        # What Razorpay says about an existing order (checked before an order is reused).
+        self.remote_order = {"status": "created"}
+        self.remote_payments = []
+        for name, fake in (("fetch_order", lambda order_id: {**self.remote_order, "id": order_id}),
+                           ("order_payments", lambda order_id: self.remote_payments)):
+            patcher = mock.patch(f"billing.razorpay.{name}", side_effect=fake)
+            patcher.start()
+            self.addCleanup(patcher.stop)
 
     def fake_order(self, amount, receipt, notes):
         self.counter += 1
@@ -79,6 +87,43 @@ class RazorpayTests(TestCase):
         again = self.checkout()
         self.assertEqual(again.json()["order_id"], body["order_id"])
         self.assertEqual(RazorpayOrder.objects.count(), 1)
+
+    def test_order_paid_at_razorpay_is_settled_instead_of_reopened(self):
+        # Paid at Razorpay, but our server never heard back (browser closed, no webhook yet).
+        order_id = self.checkout().json()["order_id"]
+        self.remote_order = {"status": "paid"}
+        self.remote_payments = [self.payment(order_id)]
+        with mock.patch("billing.razorpay.fetch_payment", return_value=self.payment(order_id)):
+            again = self.checkout()
+        self.assertEqual(again.status_code, 409, again.content)
+        self.assertEqual(again.json()["code"], "already_paid")
+        self.invoice.refresh_from_db()
+        self.assertEqual(self.invoice.status, "paid")
+        self.assertEqual(RazorpayOrder.objects.get(razorpay_order_id=order_id).status, "paid")
+
+    def test_order_paid_without_matching_payment_gets_a_fresh_order(self):
+        order_id = self.checkout().json()["order_id"]
+        self.remote_order = {"status": "paid"}
+        again = self.checkout()
+        self.assertEqual(again.status_code, 200, again.content)
+        self.assertNotEqual(again.json()["order_id"], order_id)
+        self.assertEqual(RazorpayOrder.objects.get(razorpay_order_id=order_id).status, "failed")
+        self.invoice.refresh_from_db()
+        self.assertEqual(self.invoice.status, "pending")
+
+    def test_already_paid_failure_from_checkout_settles_the_invoice(self):
+        # Checkout reports "order is already paid" as a failed retry: the first attempt went through.
+        order_id = self.checkout().json()["order_id"]
+        self.remote_order = {"status": "paid"}
+        self.remote_payments = [self.payment(order_id)]
+        with mock.patch("billing.razorpay.fetch_payment", return_value=self.payment(order_id)):
+            failed = self.client.post("/api/payments/razorpay/failed/", {
+                "razorpay_order_id": order_id, "code": "BAD_REQUEST_ERROR",
+                "description": "Your payment has been declined as the order is already paid.",
+            }, format="json")
+        self.assertEqual(failed.json()["status"], "paid")
+        self.invoice.refresh_from_db()
+        self.assertEqual(self.invoice.status, "paid")
 
     def test_only_members_can_open_checkout(self):
         self.assertEqual(self.checkout(self.stranger).status_code, 404)

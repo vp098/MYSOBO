@@ -29,10 +29,18 @@ def start_checkout(invoice, user):
         raise BillingError("This invoice is already paid.", "already_paid")
     if invoice.status not in OPEN:
         raise BillingError("This invoice cannot be paid.", "cancelled")
-    # Reuse the open order for this invoice and amount: no duplicate orders on double clicks.
+    # Reuse the open order for this invoice and amount (no duplicate orders on double clicks),
+    # but only while Razorpay still accepts payments on it. If Razorpay already took the money
+    # (the browser closed before we heard back), record that payment instead of reopening the
+    # order, which Razorpay would reject with "order is already paid".
     order = RazorpayOrder.objects.filter(
         invoice=invoice, status=RazorpayOrder.Status.CREATED, amount_paise=invoice.total_paise,
     ).order_by("-created_at").first()
+    if order is not None and reconcile(order, user) != "open":
+        invoice.refresh_from_db()
+        if invoice.status == Invoice.Status.PAID:
+            raise BillingError("This invoice is already paid.", "already_paid")
+        order = None
     if order is None:
         remote = razorpay.create_order(invoice.total_paise, invoice.number, {
             "invoice_id": str(invoice.id), "invoice": invoice.number, "business": invoice.business_name[:200],
@@ -45,6 +53,29 @@ def start_checkout(invoice, user):
         )
         logger.info("razorpay order %s created for invoice %s", order.razorpay_order_id, invoice.number)
     return order
+
+
+def reconcile(order, actor):
+    """Ask Razorpay what happened to an order we still think is open.
+
+    Returns "open" (still payable), "settled" (a captured payment was found and recorded)
+    or "closed" (Razorpay will not take another payment on it).
+    """
+    remote = razorpay.fetch_order(order.razorpay_order_id)
+    if remote.get("status") != "paid":
+        return "open"
+    for payment in razorpay.order_payments(order.razorpay_order_id):
+        if payment.get("status") in ("captured", "authorized"):
+            try:
+                _settle(order.razorpay_order_id, _fetch_captured(order, payment["id"]), actor, "reconcile")
+                return "settled"
+            except BillingError:
+                logger.warning("razorpay order %s is paid but payment %s did not check out", order.razorpay_order_id, payment.get("id"))
+    RazorpayOrder.objects.filter(pk=order.pk, status=RazorpayOrder.Status.CREATED).update(
+        status=RazorpayOrder.Status.FAILED, error_code="order_paid",
+        error_description="Razorpay reports this order as paid but no matching payment was found.",
+    )
+    return "closed"
 
 
 def _check_payment(order, payment):
@@ -106,8 +137,18 @@ def confirm_checkout(order, payment_id, signature, user):
     return _settle(order.razorpay_order_id, payment, user, "checkout")
 
 
-def record_failure(order, code, description):
-    """Checkout or webhook reported a failed attempt. A paid order is never downgraded."""
+def record_failure(order, code, description, actor=None):
+    """Checkout or webhook reported a failed attempt. A paid order is never downgraded.
+
+    Checkout also reports "order is already paid" as a failure (a retry after an earlier
+    attempt went through), so with an actor we first ask Razorpay and settle if it was paid.
+    """
+    if actor is not None and order.status != RazorpayOrder.Status.PAID:
+        try:
+            if reconcile(order, actor) == "settled":
+                return RazorpayOrder.objects.get(pk=order.pk)
+        except razorpay.RazorpayError as error:
+            logger.warning("razorpay reconcile after failure skipped: %s", error)
     with transaction.atomic():
         locked = RazorpayOrder.objects.select_for_update().get(pk=order.pk)
         if locked.status == RazorpayOrder.Status.PAID:

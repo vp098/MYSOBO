@@ -52,6 +52,14 @@ def create_order(amount_paise, receipt, notes):
     return _call("POST", "/orders", {"amount": amount_paise, "currency": "INR", "receipt": receipt[:40], "notes": notes})
 
 
+def fetch_order(order_id):
+    return _call("GET", f"/orders/{order_id}")
+
+
+def order_payments(order_id):
+    return _call("GET", f"/orders/{order_id}/payments").get("items") or []
+
+
 def fetch_payment(payment_id):
     return _call("GET", f"/payments/{payment_id}")
 

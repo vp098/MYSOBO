@@ -109,7 +109,7 @@ class RazorpayFailedView(PaymentThrottleMixin, APIView):
         order = _own_order(request)
         if order is None:
             return Response({"detail": "Payment order not found."}, status=status.HTTP_404_NOT_FOUND)
-        order = record_failure(order, request.data.get("code"), request.data.get("description"))
+        order = record_failure(order, request.data.get("code"), request.data.get("description"), request.user)
         return Response(order_row(order))
 
 
