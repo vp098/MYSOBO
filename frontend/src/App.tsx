@@ -42,7 +42,6 @@ import { motion, useReducedMotion } from "framer-motion";
 import { AuthPage, loginPath, useLegacyLoginRedirect } from "./auth";
 import { AccountMenu } from "./accountMenu";
 import { SmartSearch } from "./smartSearch";
-import { RotatingLine, wordList } from "./rotatingWord";
 import { ME_KEY, ROUTES, useMe, type LoginResult } from "./session";
 import { useApplyTheme } from "./theme";
 import { Landing } from "./landing";
@@ -583,7 +582,6 @@ function Residents({ user, onAuthChange }: { user?: PortalUser; onAuthChange: ()
         <div className="heroCopy">
           <p className="heroPill"><svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true" fill="currentColor"><path d="M12 2l1.8 5.4L19 9l-5.2 1.6L12 16l-1.8-5.4L5 9l5.2-1.6zM19 14l.9 2.6L22 17l-2.1.7L19 20l-.9-2.3L16 17l2.1-.4z" /></svg>{t("rs.pill")}</p>
           <h1>{t("home.title1")}<br />{t("home.title2")}</h1>
-          <RotatingLine template={t("home.rotateLine")} words={wordList(t("home.rotateWords"))} className="heroRotate" />
           <p className="heroSub">{t("rs.sub")}</p>
           <SmartSearch key={query} initial={query} kind={kind} size="medium" onSubmit={(text) => setFilter("q", text)} />
           <div className="heroFilters">

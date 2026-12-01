@@ -3288,26 +3288,3 @@ table.srOnly { display: block; max-width: 1px; max-height: 1px; }
   .acctName { display: none; }
   .topActions { gap: 8px; }
 }
-
-/* ---------- Rotating search placeholder ("Search for [tutors]…") ---------- */
-.rwField { position: relative; display: flex; flex: 1; align-items: center; min-width: 0; }
-.rwField input { width: 100%; }
-.rwPh { position: absolute; left: 0; right: 0; top: 50%; overflow: hidden; transform: translateY(-50%); color: var(--on-surface-variant, #59645D); white-space: nowrap; text-overflow: ellipsis; pointer-events: none; }
-.rwField.padded .rwPh { left: 15px; right: 15px; }
-.rwPhWord { display: inline-block; margin: 0 .12em; padding: 0 .38em; border-radius: 7px; background: #FFE7B0; color: #0E3B24; font-weight: 700; line-height: 1.55; animation: rwIn .55s cubic-bezier(.2, .7, .1, 1) both; }
-.rwPhWord.t1 { background: #D9EFE0; }
-.rwPhWord.t2 { background: #FBDCCB; }
-.rwPhWord.t3 { background: #DCE7F7; }
-.rwPh > .rwPhWord:first-child { margin-left: 0; }
-@keyframes rwIn { from { opacity: 0; transform: translateY(70%) scale(.92); filter: blur(4px); } }
-@media (prefers-reduced-motion: reduce) { .rwPhWord { animation: none; } }
-.rwSr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
-.rwLine { margin: 10px 0 0; color: var(--on-surface-variant, #59645D); font-family: var(--font-display, inherit); font-size: clamp(20px, 2.4vw, 30px); font-weight: 600; line-height: 1.4; }
-.rwLineWord { position: relative; display: inline-block; margin-right: .1em; padding: 0 .3em; border-radius: .22em; background: #FFE7B0; color: #0E3B24; font-weight: 800; animation: rwIn .6s cubic-bezier(.2, .7, .1, 1) both; }
-.rwLineWord.t1 { background: #D6EEDD; }
-.rwLineWord.t2 { background: #FBD9C6; }
-.rwLineWord.t3 { background: #DCE6F6; }
-.rwLineWord::after { content: ""; position: absolute; left: .3em; right: .3em; bottom: -.2em; height: 2px; border-radius: 2px; background: #F2A33A; transform-origin: left center; animation: rwBar 2.6s linear both; }
-@keyframes rwBar { from { transform: scaleX(0); } }
-@media (prefers-reduced-motion: reduce) { .rwLineWord, .rwLineWord::after { animation: none; } }
-.heroRotate { margin-bottom: 14px; }

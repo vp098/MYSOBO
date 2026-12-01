@@ -10,7 +10,7 @@ import { LANGUAGES, useT, type Lang } from "../i18n";
 import { loginPath } from "../auth";
 import { ROUTES } from "../session";
 import { useInstall } from "../pwa";
-import { RotatingPlaceholder, useCycle } from "../rotatingWord";
+import { useCycle } from "../rotatingWord";
 import type { PortalUser } from "../services/api";
 import { COPY, MOCK_LISTINGS, NEWS, type CategoryKey } from "./copy";
 import "./site.css";
@@ -180,7 +180,7 @@ function RotatingWord({ words, index }: { words: string[]; index: number }) {
 }
 
 /** Hero fallback: the product itself, a phone showing nearby results over a quiet map grid. */
-function HeroProduct({ word }: { word: string }) {
+function HeroProduct() {
   const { lang } = useT();
   const h = COPY[lang].hero;
   const s = COPY[lang].search;
@@ -190,7 +190,7 @@ function HeroProduct({ word }: { word: string }) {
       <div className="msGrid" />
       <div className="msHeroPhone">
         <div className="msHeroPhoneBar"><LeafMark size={16} /><b>MYSOBO</b><em className="msSample">{h.sample}</em></div>
-        <div className="msHeroPhoneSearch"><Search size={14} /><span key={word} className="msTyped">{word}</span><i className="msCaret" /></div>
+        <div className="msHeroPhoneSearch"><Search size={14} />{s.intents[0].label}</div>
         {items.map((item) => (
           <div className="msHeroRow" key={item.id}>
             <span className="msMono">{item.name[lang].charAt(0)}</span>
@@ -204,7 +204,7 @@ function HeroProduct({ word }: { word: string }) {
 }
 
 function Hero() {
-  const { lang, t } = useT();
+  const { lang } = useT();
   const c = COPY[lang].hero;
   const navigate = useNavigate();
   const [q, setQ] = useState("");
@@ -222,17 +222,14 @@ function Hero() {
         <p className="msHeroSub" data-reveal>{c.sub}</p>
         <form className="msHeroSearch" role="search" onSubmit={submit} data-reveal>
           <Search size={18} aria-hidden="true" />
-          <span className="rwField">
-            <input value={q} onChange={(event) => setQ(event.target.value)} placeholder={q ? c.searchPh : ""} aria-label={c.searchPh} enterKeyHint="search" />
-            {!q && <RotatingPlaceholder template={t("search.rotatePh")} words={c.rotating} index={index} />}
-          </span>
+          <input value={q} onChange={(event) => setQ(event.target.value)} placeholder={c.searchPh} aria-label={c.searchPh} enterKeyHint="search" />
           <button type="submit" className="msBtn primary">{c.searchBtn}</button>
         </form>
         <div className="msQuick" data-reveal>{c.quick.map((item) => <Link key={item} to={discover(item)}>{item}</Link>)}</div>
         <ul className="msFacts" data-reveal>{c.facts.map((fact) => <li key={fact}><Check size={15} aria-hidden="true" />{fact}</li>)}</ul>
       </div>
       <div className="msHeroVisual">
-        <Photo name="hero-street" eager alt={{ gu: "સાઉથ બોપલની સાંજ", en: "Evening in South Bopal", hi: "साउथ बोपल की शाम" }[lang]} fallback={<HeroProduct word={c.rotating[index]} />} />
+        <Photo name="hero-street" eager alt={{ gu: "સાઉથ બોપલની સાંજ", en: "Evening in South Bopal", hi: "साउथ बोपल की शाम" }[lang]} fallback={<HeroProduct />} />
         <div className="msChip a" aria-hidden="true"><span className="msChipIcon"><HeartPulse size={16} /></span><div><b>{c.cardVerifiedTitle}</b><small>{c.cardVerifiedMeta}</small></div><em className="msSample">{c.sample}</em></div>
         <div className="msChip b" aria-hidden="true"><span className="msChipIcon"><CalendarDays size={16} /></span><div><b>{c.cardEvent}</b><small>{c.cardEventMeta}</small></div></div>
       </div>

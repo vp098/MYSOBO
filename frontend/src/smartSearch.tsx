@@ -1,11 +1,10 @@
-import { useEffect, useId, useMemo, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
+import { useEffect, useId, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
 import { useNavigate } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { BadgeCheck, Folder, Search, Store } from "lucide-react";
 import { apiGet } from "./services/api";
 import { useT } from "./i18n";
 import { ROUTES } from "./session";
-import { RotatingPlaceholder, useCycle, wordList } from "./rotatingWord";
 
 /*
  * Search box with instant suggestions from the real database
@@ -43,8 +42,6 @@ export function SmartSearch({ initial = "", kind, onSubmit, size = "large", auto
   const navigate = useNavigate();
   const listId = useId();
   const [value, setValue] = useState(initial);
-  const words = useMemo(() => wordList(t("search.rotateWords")), [t]);
-  const wordIndex = useCycle(words.length, 2400, Boolean(value));
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState(-1);
   const box = useRef<HTMLDivElement>(null);
@@ -96,7 +93,6 @@ export function SmartSearch({ initial = "", kind, onSubmit, size = "large", auto
     <div className={`smartSearch ${size}`} ref={box}>
       <form role="search" onSubmit={submit} className="ssForm">
         <Search size={size === "large" ? 22 : 18} className="ssIcon" aria-hidden="true" />
-        <span className="rwField">
         <input
           value={value}
           maxLength={120}
@@ -104,7 +100,7 @@ export function SmartSearch({ initial = "", kind, onSubmit, size = "large", auto
           onChange={(event) => { setValue(event.target.value); setOpen(true); setActive(-1); }}
           onFocus={() => setOpen(true)}
           onKeyDown={onKey}
-          placeholder={value ? t("search.smartPh") : ""}
+          placeholder={t("search.smartPh")}
           aria-label={t("search.label")}
           role="combobox"
           aria-expanded={Boolean(showPanel)}
@@ -112,8 +108,6 @@ export function SmartSearch({ initial = "", kind, onSubmit, size = "large", auto
           aria-autocomplete="list"
           aria-activedescendant={active >= 0 ? `${listId}-${active}` : undefined}
         />
-        {!value && <RotatingPlaceholder template={t("search.rotatePh")} words={words} index={wordIndex} />}
-        </span>
         {value && <button type="button" className="ssClear" aria-label={t("close")} onClick={() => { setValue(""); setActive(-1); }}>×</button>}
         <button type="submit" className="ssGo">{t("search.button")}</button>
       </form>

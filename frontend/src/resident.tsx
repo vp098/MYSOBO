@@ -1,4 +1,4 @@
-import { useMemo, useState, type FormEvent } from "react";
+import { useState, type FormEvent } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Heart, LockKeyhole, Search, Tag } from "lucide-react";
@@ -8,7 +8,6 @@ import { DashSidebar, DashTabbar, useScrollMainToTop, type DashItem } from "./da
 import { IconBadge } from "./iconBadge";
 import { LANGUAGES, useT, type MessageKey } from "./i18n";
 import { ME_KEY, ROUTES } from "./session";
-import { RotatingPlaceholder, useCycle, wordList } from "./rotatingWord";
 import { ThemePicker } from "./theme";
 import { MyTickets, TicketForm, TicketStatus, type Ticket } from "./support";
 import { AvatarPicker } from "./ownerFlows";
@@ -84,9 +83,6 @@ export function ResidentDashboard({ user, onAuthChange }: { user?: PortalUser; o
 function SearchForm({ initial = "", initialKind = "service", onSearch }: { initial?: string; initialKind?: string; onSearch: (q: string, kind: string) => void }) {
   const { t } = useT();
   const [kind, setKind] = useState(initialKind);
-  const [typed, setTyped] = useState(Boolean(initial));
-  const words = useMemo(() => wordList(t("search.rotateWords")), [t]);
-  const wordIndex = useCycle(words.length, 2400, typed);
   return (
     <form className="rdSearch" onSubmit={(event: FormEvent<HTMLFormElement>) => {
       event.preventDefault();
@@ -100,10 +96,7 @@ function SearchForm({ initial = "", initialKind = "service", onSearch }: { initi
         ))}
       </div>
       <div className="rdSearchRow">
-        <span className="rwField padded">
-          <input name="q" defaultValue={initial} placeholder={typed ? t("rd.searchPh") : ""} aria-label={t("rd.search")} onInput={(event) => setTyped(Boolean(event.currentTarget.value))} />
-          {!typed && <RotatingPlaceholder template={t("search.rotatePh")} words={words} index={wordIndex} />}
-        </span>
+        <input name="q" defaultValue={initial} placeholder={t("rd.searchPh")} aria-label={t("rd.search")} />
         <button type="submit" className="odBtn"><Search size={16} />{t("rd.search")}</button>
       </div>
     </form>
