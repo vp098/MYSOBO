@@ -35,7 +35,7 @@ import { LanguageSwitch, useT, type MessageKey } from "./i18n";
 import { InstallButton, InstallCard } from "./pwa";
 import { CategoryPicker } from "./categoryPicker";
 import { NotificationBell } from "./notifications";
-import { coverFor, coverForCategory } from "./covers";
+import { BizCoverImage, CategoryGlyph } from "./plainCover";
 import { Onboarding, shouldOnboard } from "./onboarding";
 import { fadeUp, stagger } from "./hub";
 import { motion, useReducedMotion } from "framer-motion";
@@ -122,10 +122,7 @@ export function Shell({
 }
 
 function categoryIcon(category: Category) {
-  if (category.icon_image) {
-    return <img src={category.icon_image} alt="" />;
-  }
-  return <img src={coverForCategory(category.slug, category.name)} alt="" />;
+  return <CategoryGlyph slug={category.slug} name={category.name} image={category.icon_image} />;
 }
 
 const AREAS = ["Safal Parisar", "Gala Haven", "Orchid Whitefield", "Bopal 44", "Aarohi Crest", "Sobo Center", "Shela", "Ghuma"];
@@ -228,15 +225,15 @@ export function BusinessCards({ businesses }: { businesses: Business[] }) {
   }
 
   return (
-    <motion.div className="bizGrid" initial={reduceMotion ? false : "hidden"} whileInView="show" viewport={{ once: true, amount: 0.05 }} variants={stagger}>
+    <div className="bizGrid">
       {businesses.map((business) => {
         const isSaved = saved.has(business.id);
         const kindLabel = t(business.kind === "product" ? "kind.product" : business.kind === "both" ? "kind.both" : "kind.service");
         return (
-          <motion.article className="bizCard" key={business.id} variants={fadeUp} whileHover={reduceMotion ? undefined : { y: -2 }}>
+          <article className="bizCard" key={business.id}>
             <button className="bizOpen" type="button" aria-label={t("cards.open", { name: business.name })} onClick={() => navigate(`/business/${encodeURIComponent(business.slug)}`)}>
               <span className="bizCover">
-                <img src={coverFor(business)} alt="" loading="lazy" />
+                <BizCoverImage business={business} />
                 {business.category && <span className="bizTag">{business.category.name}</span>}
                 {business.offer ? <span className="bizOffer">{business.offer.title}</span>
                   : business.created_at && Date.parse(business.created_at) > weekAgo && <span className="bizNew">{t("cards.new")}</span>}
@@ -272,10 +269,10 @@ export function BusinessCards({ businesses }: { businesses: Business[] }) {
             >
               <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z" fill={isSaved ? "currentColor" : "none"} stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round" /></svg>
             </button>
-          </motion.article>
+          </article>
         );
       })}
-    </motion.div>
+    </div>
   );
 }
 
@@ -423,7 +420,7 @@ function ListingDialog({ slug, user, onLogin }: { slug: string; user?: PortalUse
         <button className="modalClose" type="button" onClick={close} aria-label={t("close")}>×</button>
         {isLoading ? <p>{t("listing.loading")}</p> : business ? (
           <>
-            <div className="listingCover"><img src={coverFor(business)} alt="" /></div>
+            <div className="listingCover"><BizCoverImage business={business} size={44} /></div>
             <div className="listingHeader">
               <div>
                 <p className="eyebrow">{business.category?.name ?? t("listing.defaultCategory")}</p>
@@ -580,7 +577,7 @@ function Residents({ user, onAuthChange }: { user?: PortalUser; onAuthChange: ()
     <Shell user={user} onAuthChange={onAuthChange}>
       <section className="hero">
         <div className="heroCopy">
-          <p className="heroPill"><svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true" fill="currentColor"><path d="M12 2l1.8 5.4L19 9l-5.2 1.6L12 16l-1.8-5.4L5 9l5.2-1.6zM19 14l.9 2.6L22 17l-2.1.7L19 20l-.9-2.3L16 17l2.1-.4z" /></svg>{t("rs.pill")}</p>
+          <p className="heroPill">{t("rs.pill")}</p>
           <h1>{t("home.title1")}<br />{t("home.title2")}</h1>
           <p className="heroSub">{t("rs.sub")}</p>
           <SmartSearch key={query} initial={query} kind={kind} size="medium" onSubmit={(text) => setFilter("q", text)} />
@@ -602,30 +599,12 @@ function Residents({ user, onAuthChange }: { user?: PortalUser; onAuthChange: ()
           </div>
           </div>
         </div>
-        <div className="heroArt" aria-hidden="true">
-          <div className="heroStage">
-            <span className="heroShape a" /><span className="heroShape b" /><span className="heroShape c" />
-            <div className="heroPreview">
-              <p className="heroPreviewTitle"><LeafMark size={18} />{t("home.previewTitle")}</p>
-              <div className="heroPreviewMap"><PinScene /></div>
-              <ul>
-                {businesses.slice(0, 3).map((business) => (
-                  <li key={business.id}>
-                    <img src={coverFor(business)} alt="" />
-                    <span><b>{business.name}</b><small>{business.category?.name ?? ""}{business.review_count ? ` · ★ ${(business.average_rating ?? 0).toFixed(1)}` : ""}</small></span>
-                    <em>{t("listing.call")}</em>
-                  </li>
-                ))}
-              </ul>
-            </div>
-          </div>
-        </div>
       </section>
       <section className="trustStrip" aria-label={t("home.trustedBy")}>
         <p>{t("home.trustedBy")}</p>
         <ul>
           {["Safal Parisar", "Iscon Platinum", "Shivalik Sharda", "Applewoods", "Sun City", "Shela", "Ghuma"].map((name) => (
-            <li key={name}><LeafMark size={16} />{name}</li>
+            <li key={name}>{name}</li>
           ))}
         </ul>
       </section>
@@ -637,14 +616,11 @@ function Residents({ user, onAuthChange }: { user?: PortalUser; onAuthChange: ()
           <div><h2>{t("rs.browse")}</h2><p className="mutedText sectionSub">{t("rs.browseSub")}</p></div>
           {selectedCategory && <button className="textLink resetFilter" type="button" onClick={() => setFilter("category", "")}>{t("home.clearCategory")}</button>}
         </div>
-        <motion.div className="catGrid" initial={reduceMotion ? false : "hidden"} whileInView="show" viewport={{ once: true, amount: 0.15 }} variants={stagger}>
+        <div className="catGrid">
           {(allCategoriesOpen ? visibleCategories : visibleCategories.slice(0, 6)).map((category) => {
             const on = selectedCategory === category.slug;
             return (
-              <motion.button
-                variants={fadeUp}
-                whileHover={reduceMotion ? undefined : { y: -3 }}
-                whileTap={{ scale: 0.98 }}
+              <button
                 className={`catCard ${on ? "on" : ""}`}
                 type="button"
                 aria-pressed={on}
@@ -656,10 +632,10 @@ function Residents({ user, onAuthChange }: { user?: PortalUser; onAuthChange: ()
                   <span className="catTop"><strong>{category.name}</strong><em>{t("rs.active", { n: category.listing_count })}</em></span>
                   {CAT_BLURBS.includes(category.slug) && <span className="catBlurb">{t(`catd.${category.slug}` as MessageKey)}</span>}
                 </span>
-              </motion.button>
+              </button>
             );
           })}
-        </motion.div>
+        </div>
         {!allCategoriesOpen && visibleCategories.length > 6 && (
           <button type="button" className="smallButton seeAllCategories" onClick={() => setAllCategoriesOpen(true)}>{t("home.seeAllCats", { n: visibleCategories.length })}</button>
         )}
