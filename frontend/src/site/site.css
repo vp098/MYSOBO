@@ -434,3 +434,109 @@
   .msChip, .msStripTrack, .msBars span { animation: none !important; }
   .msRotate > span { transition: none; }
 }
+
+/* =====================================================================
+   Plain layer (Dec 2026). The same rules as the app: one sans typeface,
+   white page, ink text, one forest green for actions, marigold only as a
+   thin mark. No beige paper, no serif display, no pattern grids, no
+   floating cards, no ticker, no numbered eyebrows, no scroll reveals.
+   ===================================================================== */
+.ms, .ms.lang-en, .ms.lang-hi {
+  --paper: #FFFFFF; --paper-2: #F6F7F6; --mint: #EEF3EF;
+  --serif: var(--sans);
+}
+.ms { font-size: 16.5px; }
+.ms h1, .ms h2, .ms h3 { font-family: var(--sans); }
+
+.msEyebrow { gap: 8px; color: var(--leaf); font-size: 14px; letter-spacing: 0; text-transform: none; }
+.msIdx { display: none; }
+.msHead h2 { font-weight: 700; font-size: clamp(28px, 3.2vw, 40px); letter-spacing: -.01em; }
+.ms.lang-gu .msHead h2, .ms.lang-hi .msHead h2 { letter-spacing: 0; line-height: 1.3; }
+
+/* buttons and switches: small corners, no nudge animation */
+.msBtn { border-radius: 8px; transition: background .2s, color .2s, border-color .2s; }
+.msBtn:hover svg { transform: none; }
+.msBtn:active { transform: none; }
+.msLang { border-radius: 8px; }
+.msLang button { border-radius: 6px; }
+.msBurger { border-radius: 8px; }
+.msAnnounce { background: var(--paper-2); }
+.msDot { box-shadow: none; }
+.msSheetLinks a { font-family: var(--sans); font-size: clamp(22px, 5.5vw, 28px); grid-template-columns: 1fr auto; opacity: 1; transform: none; }
+
+/* hero: the search is the hero */
+.msHero { align-items: start; padding-top: clamp(32px, 5vw, 72px); }
+.msHeroTitle { display: block; font-size: clamp(32px, 3.9vw, 52px); font-weight: 700; line-height: 1.15; letter-spacing: -.015em; text-wrap: balance; }
+.ms.lang-gu .msHeroTitle, .ms.lang-hi .msHeroTitle { line-height: 1.3; letter-spacing: 0; }
+.msHeroSub { max-width: 60ch; margin-top: 18px; font-size: clamp(16px, 1.2vw, 17.5px); line-height: 1.7; }
+.msHeroSearch { border-radius: 10px; box-shadow: none; }
+.msQuick a { border-radius: 6px; }
+.msHeroList { margin: 18px 0 0; }
+.msHeroVisual > .msPhoto { border-radius: 12px; }
+.msHeroProduct { background: var(--paper-2); }
+.msHeroPhone { box-shadow: 0 1px 2px rgba(17, 25, 21, .06), 0 12px 32px rgba(17, 25, 21, .08); }
+.msGrid { display: none; }
+
+/* neighbourhood list: static, wraps, no marquee */
+.msStrip { padding: 16px 0; }
+.msStripTrack { flex-wrap: wrap; justify-content: center; gap: 6px 0; width: var(--wrap); margin: 0 auto; padding: 0; list-style: none; animation: none; }
+.msStripTrack li { color: var(--muted); font-size: 15px; font-weight: 500; white-space: nowrap; }
+.msStripTrack li + li::before { content: "·"; margin: 0 14px; color: var(--faint); }
+
+/* sections: less air, one dark band only (For businesses) */
+.msSection { padding: clamp(64px, 8vw, 112px) 0; }
+.msSection + .msSection:not(.msDark) { border-top: 1px solid var(--line); }
+.msCatIcon { border-radius: 8px; background: var(--paper-2); border-color: transparent; color: var(--ink); }
+.msCat:hover .msCatIcon { background: var(--paper-2); border-color: transparent; color: var(--ink); }
+.msCat:hover { background: var(--paper-2); }
+.msCat:hover .msCatGo { transform: none; }
+.msStatement { background: var(--paper-2); color: var(--ink); }
+.msStatement svg { color: var(--leaf); }
+.msStatement p { font-weight: 700; }
+.msStatement small { color: var(--muted); }
+
+/* search demo on a light page */
+.msSteps li { border-color: var(--line); border-radius: 8px; color: var(--muted); }
+.msApp { border-color: var(--line); border-radius: 12px; background: var(--white); box-shadow: none; }
+.msAreas { padding: clamp(20px, 2.4vw, 32px); border-left: 1px solid var(--line); background: var(--paper-2); }
+.msAreas h3 { margin: 0 0 14px; font-size: 16px; font-weight: 700; }
+.msAreas ul { display: grid; gap: 2px; margin: 0; padding: 0; list-style: none; }
+.msAreas li { display: flex; align-items: center; gap: 10px; padding: 8px 0; border-bottom: 1px solid var(--line); color: var(--ink); font-size: 15px; }
+.msAreas li:last-child { border-bottom: 0; }
+.msAreas svg { flex: none; color: var(--leaf); }
+
+/* news, community, life: neutral placeholders until real photos land */
+.msNewsCover, .msNewsCover.offer, .msNewsCover.opening { background: var(--paper-2); color: var(--ink); }
+.msNewsCover .msTag { background: var(--white); color: var(--muted); }
+.msNewsCover b { font-weight: 700; font-size: clamp(28px, 3.4vw, 44px); }
+.msTileFallback, .msCoverFallback { background: var(--paper-2); color: var(--faint); }
+.msCoverFallback .leafMark { opacity: .12; }
+.msMomentFallback, .msMomentFallback.t0, .msMomentFallback.t1, .msMomentFallback.t2, .msMomentFallback.t3, .msMomentFallback.t4 { background: var(--paper-2); color: var(--muted); font-size: 22px; font-weight: 700; }
+.msPhoto.real img { animation: none; }
+.msLevelNum { font-family: var(--sans); }
+
+/* about + FAQ */
+.msPlainTitle { margin: 0 0 18px; font-size: clamp(22px, 2.2vw, 28px); font-weight: 700; line-height: 1.3; }
+.msAboutText { max-width: 62ch; margin: 0 0 14px; color: var(--muted); line-height: 1.75; }
+.msFaq { border-top: 1px solid var(--line); }
+.msFaq details { border-bottom: 1px solid var(--line); }
+.msFaq summary { display: flex; justify-content: space-between; align-items: center; gap: 16px; padding: 16px 0; font-weight: 600; cursor: pointer; list-style: none; }
+.msFaq summary::-webkit-details-marker { display: none; }
+.msFaq summary svg { flex: none; color: var(--muted); transition: transform .2s; }
+.msFaq details[open] summary svg { transform: rotate(180deg); }
+.msFaq details p { margin: 0 0 18px; color: var(--muted); line-height: 1.7; }
+@media (prefers-reduced-motion: reduce) { .msFaq summary svg { transition: none; } }
+
+/* final band and footer: calm */
+.msFinal { padding: clamp(72px, 9vw, 120px) 0; }
+.msFinal h2 { font-family: var(--sans); font-weight: 700; }
+.msWordmark { display: none; }
+
+@media (max-width: 860px) {
+  .msAreas { border-left: 0; border-top: 1px solid var(--line); }
+  .msStripTrack { justify-content: flex-start; }
+}
+.msMosaicItem .msTileFallback, .msMosaicItem.m1 .msTileFallback, .msMosaicItem.m2 .msTileFallback, .msMosaicItem.m3 .msTileFallback { background: #EEF0EE; color: #8C958F; }
+.msMosaicItem.m1, .msMosaicItem.m3, .msMosaicItem.m1.in, .msMosaicItem.m3.in { transform: none; }
+.msMosaicItem figcaption span { display: none; }
+.msTileFallback, .msCoverFallback, .msMomentFallback, .msNewsCover, .msHeroProduct, .msStatement { background-color: #EEF0EE; }
