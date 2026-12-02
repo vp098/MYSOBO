@@ -71,7 +71,12 @@ class Payment(models.Model):
 
 
 class Invoice(models.Model):
-    """A monthly bill. It exists before payment; an admin marks it paid when UPI or cash arrives."""
+    """A monthly bill for a paid plan.
+
+    Until it is paid it is only a payment request: number "REQ-...", no tax
+    invoice sequence, no stored PDF. settle_invoice() turns it into a tax
+    invoice (gap-free "MS-YYYY-NNNNN" number) once a payment is verified.
+    """
 
     class Status(models.TextChoices):
         PENDING = "pending", "Pending"
@@ -80,7 +85,7 @@ class Invoice(models.Model):
         CANCELLED = "cancelled", "Cancelled"
 
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
-    seq = models.PositiveIntegerField(unique=True)
+    seq = models.PositiveIntegerField(unique=True, null=True, blank=True)  # tax invoice sequence, set on payment
     number = models.CharField(max_length=40, unique=True)
     business = models.ForeignKey(Business, on_delete=models.PROTECT, related_name="invoices")
     plan = models.CharField(max_length=10, choices=Business.Plan.choices)

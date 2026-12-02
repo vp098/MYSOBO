@@ -350,7 +350,7 @@ function News() {
               <article key={item.id} className="msNewsItem">
                 <span className="msNewsDate">{item.date[lang]}</span>
                 <div>
-                  <span className={`msTag ${item.type}`}>{typeLabel(item.type)}</span>
+                  <span className="msTagLine"><span className={`msTag ${item.type}`}>{typeLabel(item.type)}</span><em className="msSample inline">{sample}</em></span>
                   <h3>{item.title[lang]}</h3>
                   <p>{item.meta[lang]}</p>
                 </div>

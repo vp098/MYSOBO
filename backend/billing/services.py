@@ -58,6 +58,11 @@ def invoice_number(seq, issued_on):
     return f"MS-{issued_on.year}-{seq:05d}"
 
 
+def request_number(today):
+    """Reference for an unpaid bill. Not a tax invoice number, so unpaid bills never use up the gap-free sequence."""
+    return f"REQ-{today:%Y%m%d}-{uuid.uuid4().hex[:6].upper()}"
+
+
 @transaction.atomic
 def create_invoice(business, plan, period_start, actor=None):
     """Idempotent: returns the existing open/paid invoice for this business and period if there is one."""
@@ -74,10 +79,9 @@ def create_invoice(business, plan, period_start, actor=None):
     base = price.monthly_price * 100
     gst = gst_for(base)
     today = timezone.localdate()
-    seq = _next_sequence()
     invoice = Invoice.objects.create(
-        seq=seq,
-        number=invoice_number(seq, today),
+        seq=None,
+        number=request_number(today),
         business=business,
         plan=plan,
         period_start=period_start,
@@ -98,7 +102,7 @@ def create_invoice(business, plan, period_start, actor=None):
         actor=actor, action="invoice_created", target_type="Invoice", target_id=str(invoice.id),
         after={"number": invoice.number, "business": business.name, "plan": plan, "total_paise": invoice.total_paise},
     )
-    store_pdf(invoice)
+    # No PDF is stored for a payment request: the tax invoice PDF is made when the payment is verified.
     _notify_invoice(invoice)
     return invoice, True
 
@@ -108,9 +112,9 @@ def _notify_invoice(invoice):
 
     notify(
         business_owners(invoice.business), "invoice_created", f"invoice:{invoice.id}",
-        f"New invoice {invoice.number}: {rupees(invoice.total_paise)}",
+        f"Payment due for {invoice.get_plan_display()}: {rupees(invoice.total_paise)}",
         f"{invoice.business_name} · {invoice.get_plan_display()} plan, {invoice.period_start:%d %b} to {invoice.period_end:%d %b %Y}. "
-        f"Due by {invoice.due_on:%d %b %Y}.",
+        f"Pay by {invoice.due_on:%d %b %Y}. Your tax invoice is issued when the payment is received.",
         f"{OWNER_INVOICES}?invoice={invoice.id}",
     )
 
@@ -136,8 +140,12 @@ def _end_of_day(day):
 
 
 @transaction.atomic
-def record_payment(invoice_id, method, reference, admin):
-    """An admin confirms a UPI or cash payment: the invoice is paid and the plan becomes active."""
+def record_payment(invoice_id, method, reference, admin, amount_paise=None):
+    """An admin confirms a UPI or cash payment: the invoice is paid and the plan becomes active.
+
+    The admin must enter the amount actually received; it has to match the bill exactly, so a
+    mis-click on the wrong row (or an unpaid customer) cannot be marked paid by accident.
+    """
     invoice = Invoice.objects.select_for_update().select_related("business").filter(id=invoice_id).first()
     if invoice is None:
         raise BillingError("Invoice not found.", "not_found")
@@ -147,6 +155,12 @@ def record_payment(invoice_id, method, reference, admin):
         raise BillingError("This invoice was cancelled.", "cancelled")
     if method not in PAYMENT_METHODS:
         raise BillingError("Choose UPI or cash.")
+    try:
+        received = int(amount_paise)
+    except (TypeError, ValueError):
+        raise BillingError("Enter the amount you received.", "amount_required") from None
+    if received != invoice.total_paise:
+        raise BillingError("The amount received does not match this bill. Check the payment before marking it paid.", "amount_mismatch")
     reference = (reference or "").strip()[:200]
     if method == "upi" and not reference:
         raise BillingError("Enter the UPI transaction reference.")
@@ -173,7 +187,15 @@ def settle_invoice(invoice, method, gateway_ref, admin):
     invoice.status = Invoice.Status.PAID
     invoice.payment = payment
     invoice.paid_on = now
-    invoice.save(update_fields=["status", "payment", "paid_on"])
+    fields = ["status", "payment", "paid_on"]
+    if invoice.seq is None:
+        # The payment is verified: only now does the bill become a numbered tax invoice.
+        today = timezone.localdate()
+        invoice.seq = _next_sequence()
+        invoice.number = invoice_number(invoice.seq, today)
+        invoice.issued_on = today
+        fields += ["seq", "number", "issued_on"]
+    invoice.save(update_fields=fields)
     business.plan = invoice.plan
     if not business.plan_expires_on or business.plan_expires_on < expires:
         business.plan_expires_on = expires

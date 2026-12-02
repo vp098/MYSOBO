@@ -349,12 +349,15 @@ export function TicketForm({ onCreated, compact = false }: { onCreated?: (ticket
   const [created, setCreated] = useState<Ticket | null>(null);
   const [formKey, setFormKey] = useState(0);
   const [file, setFile] = useState<File | null>(null);
+  const sending = useRef(false); // blocks a fast second click before the disabled state renders
   const navigate = useNavigate();
   const location = useLocation();
   const { data: owned = [] } = useQuery({ queryKey: ["owner-businesses"], queryFn: () => apiGet<Business[]>("/owner/businesses/") });
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (sending.current) return;
+    sending.current = true;
     const form = new FormData(event.currentTarget);
     setState("sending");
     setError("");
@@ -373,6 +376,8 @@ export function TicketForm({ onCreated, compact = false }: { onCreated?: (ticket
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : t("err.request"));
       setState("idle");
+    } finally {
+      sending.current = false;
     }
   }
 

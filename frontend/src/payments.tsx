@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { ApiError, apiGet, apiPost } from "./services/api";
 import { useT, type MessageKey } from "./i18n";
@@ -39,7 +39,7 @@ export type PayNote = { tone: "ok" | "bad" | "info"; key: MessageKey; vars?: Rec
 type Note = PayNote;
 
 /** "Pay online" for one open invoice. Shows only what the server confirmed. */
-export function PayInvoiceButton({ invoiceId, total, onNote }: { invoiceId: string; total: number; onNote: (note: PayNote | null) => void }) {
+export function PayInvoiceButton({ invoiceId, total, onNote, autoStart = false }: { invoiceId: string; total: number; onNote: (note: PayNote | null) => void; autoStart?: boolean }) {
   const { t } = useT();
   const queryClient = useQueryClient();
   const [phase, setPhase] = useState<Phase>("idle");
@@ -121,6 +121,15 @@ export function PayInvoiceButton({ invoiceId, total, onNote }: { invoiceId: stri
     setPhase("open");
     checkout.open();
   }
+
+  // "Pay now" from a notification lands here with ?pay=1: open checkout once, as if the button was pressed.
+  const started = useRef(false);
+  useEffect(() => {
+    if (!autoStart || started.current) return;
+    started.current = true;
+    void pay();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [autoStart]);
 
   const label = phase === "opening" ? t("pay.opening") : phase === "verifying" ? t("pay.verifying") : phase === "open" ? t("pay.inProgress") : t("pay.now", { total: rupees(total) });
   return (

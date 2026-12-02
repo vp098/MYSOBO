@@ -1056,10 +1056,10 @@ function Plans({ owned, plans, perform }: DashData) {
               <div className="odPlanHead"><h2>{t(`od.plan.${plan}` as MessageKey)}</h2>{isCurrent && <span className="odBadge ok">{t("od.currentPlan")}</span>}{plan === "pro" && !isCurrent && <span className="odBadge popular">{t("od.popular")}</span>}</div>
               <p className="odPrice">₹{(price ?? 0).toLocaleString("en-IN")}<small>/{t("od.month")}</small></p>
               <p className="odPlanTag">{t(`od.planTag.${plan}` as MessageKey)}</p>
-              {plan === "pro" && <p className="r3Promo">🎉 {t("r3.promo")}</p>}
+              {plan === "pro" && <p className="r3Promo">{t("r3.promo")}</p>}
               <ul>
                 {limits[plan] && <li><Icon name="live" size={16} />{t("lim.photos", { n: limits[plan].max_photos })}</li>}
-                {limits[plan] && <li><Icon name="live" size={16} />{t("lim.offers", { n: limits[plan].max_active_offers })}</li>}
+                {limits[plan] && <li><Icon name="live" size={16} />{limits[plan].max_active_offers === 1 ? t("lim.offer1") : t("lim.offers", { n: limits[plan].max_active_offers })}</li>}
                 {PLAN_FEATURES[plan].map((feature) => <li key={feature}><Icon name="live" size={16} />{t(feature)}</li>)}
               </ul>
               {isCurrent ? <button type="button" className="odBtn ghost odFull" disabled>{t("od.currentlyActive")}</button>
@@ -1263,6 +1263,10 @@ function Help() {
   return (
     <>
       <PageHead title={t("od.nav.help")} copy={t("od.helpCopy")} />
+      <section className="odCard odFaq" aria-labelledby="help-faq">
+        <div className="odCardHead"><h2 id="help-faq">{t("od.faqTitle")}</h2></div>
+        {faqs.map(([q, a]) => <details key={q}><summary>{t(q)}</summary><p>{t(a)}</p></details>)}
+      </section>
       <div className="tkLayout">
         <TicketForm />
         <section className="odCard">
@@ -1270,9 +1274,6 @@ function Help() {
           <div className="tkScroll"><MyTickets /></div>
         </section>
       </div>
-      <section className="odCard odFaq">
-        {faqs.map(([q, a]) => <details key={q}><summary>{t(q)}</summary><p>{t(a)}</p></details>)}
-      </section>
     </>
   );
 }

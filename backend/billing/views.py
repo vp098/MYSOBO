@@ -33,7 +33,9 @@ def invoice_row(invoice):
         "status": invoice.status,
         "paid_on": invoice.paid_on,
         "method": invoice.payment.method if invoice.payment_id else "",
-        "pdf_url": f"/api/invoices/{invoice.id}/pdf/",
+        # Only a paid bill is a tax invoice; an unpaid one is a payment request with nothing to download.
+        "kind": "invoice" if invoice.status == Invoice.Status.PAID else "payment_request",
+        "pdf_url": f"/api/invoices/{invoice.id}/pdf/" if invoice.status == Invoice.Status.PAID else "",
     }
 
 
@@ -54,9 +56,15 @@ class InvoicePdfView(APIView):
 
     def get(self, request, invoice_id):
         invoice = get_object_or_404(Invoice.objects.select_related("payment"), id=invoice_id)
-        allowed = is_super_admin(request.user) or invoice.business.members.filter(user=request.user).exists()
+        admin = is_super_admin(request.user)
+        allowed = admin or invoice.business.members.filter(user=request.user).exists()
         if not allowed:
             return Response({"detail": "Not found."}, status=status.HTTP_404_NOT_FOUND)
+        if invoice.status != Invoice.Status.PAID and not admin:
+            return Response(
+                {"detail": "Your tax invoice is available once the payment is received.", "code": "not_paid"},
+                status=status.HTTP_403_FORBIDDEN,
+            )
         data = None
         # A stored copy is only reused for paid invoices; open ones are rebuilt so the status is current.
         if invoice.pdf_path and invoice.status == Invoice.Status.PAID:
@@ -83,13 +91,16 @@ class AdminInvoicesView(APIView):
 
 
 class AdminInvoicePayView(APIView):
-    """Record a UPI or cash payment for an invoice. Body: {method: "upi"|"cash", reference}."""
+    """Record a UPI or cash payment for an invoice. Body: {method: "upi"|"cash", reference, amount_paise}."""
 
     permission_classes = (IsSuperAdmin,)
 
     def post(self, request, invoice_id):
         try:
-            invoice = record_payment(invoice_id, request.data.get("method"), request.data.get("reference", ""), request.user)
+            invoice = record_payment(
+                invoice_id, request.data.get("method"), request.data.get("reference", ""), request.user,
+                amount_paise=request.data.get("amount_paise"),
+            )
         except BillingError as error:
             code = {"not_found": 404, "already_paid": 409, "conflict": 409, "cancelled": 409}.get(error.code, 400)
             return Response({"detail": str(error), "code": error.code}, status=code)

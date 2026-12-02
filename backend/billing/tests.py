@@ -10,7 +10,7 @@ from directory.models import Business
 
 from .models import Invoice, Payment, PlanPrice, Subscription, SubscriptionRequest
 from .pdf import amount_in_words, rupees
-from .services import add_month, create_invoice, run_billing
+from .services import add_month, create_invoice, record_payment, run_billing
 
 MEDIA = tempfile.mkdtemp(prefix="mysobo-invoices-")
 
@@ -44,25 +44,38 @@ class BillingTests(TestCase):
         invoice = Invoice.objects.get(business=self.business)
         self.assertEqual(invoice.status, "pending")
         self.assertEqual((invoice.amount_paise, invoice.gst_paise, invoice.total_paise), (49900, 8982, 58882))
-        self.assertEqual(invoice.number, f"MS-{timezone.localdate().year}-00001")
+        # Unpaid: a payment request, not a tax invoice. No sequence is used up.
+        self.assertTrue(invoice.number.startswith("REQ-"), invoice.number)
+        self.assertIsNone(invoice.seq)
+        self.assertEqual(invoice.pdf_path, "")
         self.assertEqual(invoice.business_gst, "24ABCDE1234F1Z5")
         self.assertEqual(invoice.period_end, add_month(invoice.period_start) - timedelta(days=1))
 
     def test_recording_payment_marks_paid_and_activates_plan(self):
         self.approve_pro()
         invoice = Invoice.objects.get(business=self.business)
-        bad = self.staff.post(f"/api/admin/invoices/{invoice.id}/pay/", {"method": "upi"}, format="json")
+        total = invoice.total_paise
+        bad = self.staff.post(f"/api/admin/invoices/{invoice.id}/pay/", {"method": "upi", "amount_paise": total}, format="json")
         self.assertEqual(bad.status_code, 400)  # UPI needs a reference
-        paid = self.staff.post(f"/api/admin/invoices/{invoice.id}/pay/", {"method": "upi", "reference": "UTR123"}, format="json")
+        no_amount = self.staff.post(f"/api/admin/invoices/{invoice.id}/pay/", {"method": "upi", "reference": "UTR123"}, format="json")
+        self.assertEqual(no_amount.json()["code"], "amount_required")
+        wrong = self.staff.post(f"/api/admin/invoices/{invoice.id}/pay/", {"method": "upi", "reference": "UTR123", "amount_paise": total - 100}, format="json")
+        self.assertEqual(wrong.json()["code"], "amount_mismatch")
+        invoice.refresh_from_db()
+        self.assertEqual(invoice.status, "pending")  # nothing was marked paid by the bad attempts
+        paid = self.staff.post(f"/api/admin/invoices/{invoice.id}/pay/", {"method": "upi", "reference": "UTR123", "amount_paise": total}, format="json")
         self.assertEqual(paid.status_code, 200, paid.content)
         self.assertEqual(paid.json()["status"], "paid")
+        # Only now is it a numbered tax invoice.
+        self.assertEqual(paid.json()["number"], f"MS-{timezone.localdate().year}-00001")
+        self.assertEqual(paid.json()["kind"], "invoice")
         self.business.refresh_from_db()
         self.assertEqual(self.business.plan, "pro")
         self.assertEqual(timezone.localdate(self.business.plan_expires_on), invoice.period_end)
         self.assertEqual(Payment.objects.get().amount_paise, 49900)
-        again = self.staff.post(f"/api/admin/invoices/{invoice.id}/pay/", {"method": "cash"}, format="json")
+        again = self.staff.post(f"/api/admin/invoices/{invoice.id}/pay/", {"method": "cash", "amount_paise": total}, format="json")
         self.assertEqual(again.status_code, 409)
-        owner_pay = self.client.post(f"/api/admin/invoices/{invoice.id}/pay/", {"method": "cash"}, format="json")
+        owner_pay = self.client.post(f"/api/admin/invoices/{invoice.id}/pay/", {"method": "cash", "amount_paise": total}, format="json")
         self.assertEqual(owner_pay.status_code, 403)
 
     def test_numbers_are_sequential_and_creation_is_idempotent(self):
@@ -72,7 +85,15 @@ class BillingTests(TestCase):
         self.assertFalse(made_again)
         self.assertEqual(first.pk, same.pk)
         second, _ = create_invoice(self.business, "pro", date(2027, 1, 1))
-        self.assertEqual(second.seq, first.seq + 1)
+        self.assertIsNone(first.seq)
+        self.assertIsNone(second.seq)
+        # Tax invoice numbers are handed out in payment order, with no gaps from unpaid bills.
+        record_payment(second.id, "cash", "", self.admin, amount_paise=second.total_paise)
+        record_payment(first.id, "cash", "", self.admin, amount_paise=first.total_paise)
+        first.refresh_from_db()
+        second.refresh_from_db()
+        self.assertEqual(first.seq, second.seq + 1)
+        self.assertTrue(first.number.startswith("MS-"))
 
     def test_run_billing_renews_marks_overdue_and_expires(self):
         today = timezone.localdate()
@@ -110,6 +131,15 @@ class BillingTests(TestCase):
     def test_pdf_download_for_members_and_admins_only(self):
         self.approve_pro()
         invoice = Invoice.objects.get(business=self.business)
+        unpaid = self.client.get(f"/api/invoices/{invoice.id}/pdf/")
+        self.assertEqual(unpaid.status_code, 403)  # no tax invoice before payment
+        self.assertEqual(unpaid.json()["code"], "not_paid")
+        self.assertEqual(self.client.get("/api/owner/invoices/").json()[0]["pdf_url"], "")
+        admin_view = self.staff.get(f"/api/invoices/{invoice.id}/pdf/")
+        self.assertIn(b"PAYMENT REQUEST", admin_view.content)
+        self.assertNotIn(b"TAX INVOICE", admin_view.content)
+        record_payment(invoice.id, "cash", "", self.admin, amount_paise=invoice.total_paise)
+        invoice.refresh_from_db()
         response = self.client.get(f"/api/invoices/{invoice.id}/pdf/")
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response["Content-Type"], "application/pdf")
@@ -145,6 +175,7 @@ class BillingTests(TestCase):
     def test_invoice_pdf_carries_sobo_logo_and_totals(self):
         self.approve_pro()
         invoice = Invoice.objects.get(business=self.business)
+        record_payment(invoice.id, "cash", "", self.admin, amount_paise=invoice.total_paise)
         body = self.client.get(f"/api/invoices/{invoice.id}/pdf/").content
         # The leaf logo is drawn as vector paths in Leaf Green and the wordmark uses the brand serif.
         self.assertIn(b"0.169 0.478 0.294 rg", body)

@@ -161,9 +161,9 @@ class SubmissionAndNotificationTests(TestCase):
         create_invoice(self.business, "pro", date(2026, 12, 1))  # idempotent: no second invoice, no second note
         notes = Notification.objects.filter(user=self.owner, kind="invoice_created")
         self.assertEqual(notes.count(), 1)
-        self.assertIn(invoice.number, notes.get().title)
+        self.assertIn("Payment due", notes.get().title)  # an unpaid bill is never announced as an invoice
         self.assertIn("588.82", notes.get().title)
-        record_payment(invoice.id, "cash", "", self.admin)
+        record_payment(invoice.id, "cash", "", self.admin, amount_paise=invoice.total_paise)
         self.assertEqual(Notification.objects.filter(user=self.owner, kind="invoice_paid").count(), 1)
 
     def test_inbox_lists_and_marks_read(self):

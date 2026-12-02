@@ -1,11 +1,10 @@
-import { useState, type FormEvent } from "react";
+import { useRef, useState, type FormEvent } from "react";
 import { Link, Navigate, useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { useQueryClient } from "@tanstack/react-query";
 import { BadgeCheck, Building2, Eye, EyeOff, House, LockKeyhole, ShieldCheck, UserRoundX } from "lucide-react";
 import { LanguageSwitch, useT } from "./i18n";
 import { Logo } from "./logo";
 import { GoogleSignIn, useAuthConfig } from "./google";
-import { CategoryOrbit } from "./categoryOrbit";
 import { ROUTES, useMe, type LoginResult } from "./session";
 import { ApiError, apiPost, type PortalUser } from "./services/api";
 
@@ -54,8 +53,12 @@ function EmailAuthForm({ signup, accountType, loginHref, onSuccess, onNoAccount 
   const [password, setPassword] = useState("");
   const [show, setShow] = useState(false);
   const [pending, setPending] = useState(false);
+  const inFlight = useRef(false); // state updates too late to stop a fast double click
   const [errors, setErrors] = useState<FieldErrors>({});
   const [exists, setExists] = useState(false);
+
+  // A fixed field drops its error as soon as it changes; the rest stay until the next submit.
+  const clear = (field: keyof FieldErrors) => setErrors((old) => (old[field] || old.form ? { ...old, [field]: undefined, form: undefined } : old));
 
   function validate() {
     const found: FieldErrors = {};
@@ -69,10 +72,12 @@ function EmailAuthForm({ signup, accountType, loginHref, onSuccess, onNoAccount 
 
   async function submit(event: FormEvent) {
     event.preventDefault();
+    if (inFlight.current) return;
     const found = validate();
     setErrors(found);
     setExists(false);
     if (Object.keys(found).length) return;
+    inFlight.current = true;
     setPending(true);
     try {
       const result = signup
@@ -88,6 +93,7 @@ function EmailAuthForm({ signup, accountType, loginHref, onSuccess, onNoAccount 
       else if (cause instanceof ApiError && cause.status < 500) setErrors({ form: cause.message });
       else setErrors({ form: t("au.network") });
     } finally {
+      inFlight.current = false;
       setPending(false);
     }
   }
@@ -97,21 +103,21 @@ function EmailAuthForm({ signup, accountType, loginHref, onSuccess, onNoAccount 
       {signup && (
         <label className="auField">
           <span>{t("au.name")}</span>
-          <input value={name} onChange={(e) => setName(e.target.value)} placeholder={t("au.namePh")} autoComplete="name" maxLength={150}
+          <input value={name} onChange={(e) => { setName(e.target.value); clear("name"); }} placeholder={t("au.namePh")} autoComplete="name" maxLength={150}
             aria-invalid={Boolean(errors.name)} aria-describedby={errors.name ? "au-err-name" : undefined} />
           {errors.name && <small id="au-err-name" className="auErr" role="alert">{errors.name}</small>}
         </label>
       )}
       <label className="auField">
         <span>{t("au.email")}</span>
-        <input type="email" inputMode="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder={t("au.emailPh")} autoComplete="email" maxLength={254}
+        <input type="email" inputMode="email" value={email} onChange={(e) => { setEmail(e.target.value); clear("email"); setExists(false); }} placeholder={t("au.emailPh")} autoComplete="email" maxLength={254}
           aria-invalid={Boolean(errors.email)} aria-describedby={errors.email ? "au-err-email" : undefined} />
         {errors.email && <small id="au-err-email" className="auErr" role="alert">{errors.email}{exists && <> <Link to={loginHref}>{t("auth.logIn")}</Link></>}</small>}
       </label>
       <label className="auField">
         <span>{t("au.password")}</span>
         <span className="auPassword">
-          <input type={show ? "text" : "password"} value={password} onChange={(e) => setPassword(e.target.value)}
+          <input type={show ? "text" : "password"} value={password} onChange={(e) => { setPassword(e.target.value); clear("password"); }}
             placeholder={signup ? t("au.passwordPh") : ""} autoComplete={signup ? "new-password" : "current-password"} maxLength={128}
             aria-invalid={Boolean(errors.password)} aria-describedby={errors.password ? "au-err-password" : signup ? "au-pw-hint" : undefined} />
           <button type="button" onClick={() => setShow((v) => !v)} aria-label={show ? t("au.hidePassword") : t("au.showPassword")} aria-pressed={show}>
@@ -221,7 +227,7 @@ export function AuthPage({ mode }: { mode: "signup" | "login" }) {
 
       <aside className="auAside" aria-hidden="true">
         <div className="auAsideInner">
-          <CategoryOrbit compact decorative />
+          <p className="auAsideKicker">{t("au.kicker")}</p>
           <h2>{t("au.asideTitle")}</h2>
           <ul>
             <li><BadgeCheck size={18} />{t("au.perk5")}</li>

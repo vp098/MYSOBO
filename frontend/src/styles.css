@@ -1620,7 +1620,8 @@ button, .button, .smallButton, .statusPill, .subcategoryChip, .kindTabs button, 
 .ptTable tbody tr:nth-child(even) { background: var(--surface-container); }
 .ptTable td.ptPro { background: rgba(43, 122, 75, .06); font-weight: 600; }
 .ptTable thead th.ptPro { background: var(--primary); }
-.ptPrice td, .ptPrice th { font-family: var(--font-display); font-size: 16px; font-weight: 700 !important; }
+.ptPrice td { font-family: var(--font-display); font-size: 17px; font-weight: 400; }
+.ptPrice th { font-weight: 600; }
 .ptInc { display: inline-flex; gap: 5px; align-items: center; color: var(--primary); font-weight: 600; }
 .ptNo { color: var(--error); font-weight: 800; font-size: 16px; }
 .odWelcome .ptWrap { margin-top: 28px; }
@@ -3519,3 +3520,110 @@ h1, h2, h3 { letter-spacing: -.01em; }
 .odSideCard a { color: var(--on-surface); font-weight: 500; text-decoration: underline; text-underline-offset: 3px; }
 .ovRowIcon { border-radius: 4px; background: var(--surface-container-high); color: var(--on-surface-variant); }
 .ovKpiTop span:first-child { white-space: normal; line-height: 1.35; }
+
+/* Approval popup: a plain card in the corner, hairline border, no tinted shadow */
+.apPop { position: fixed; right: 16px; top: calc(var(--topbar-h, 64px) + 8px); z-index: 60; display: grid; gap: 8px; width: min(380px, calc(100vw - 24px)); padding: 16px 44px 16px 16px; border: 1px solid var(--on-surface); border-radius: 8px; background: var(--card); color: var(--on-surface); animation: apIn .2s ease-out; }
+.apPop b { font-size: 16px; font-weight: 600; line-height: 1.3; }
+.apPop p { margin: 0; color: var(--on-surface-variant); font-size: 14.5px; line-height: 1.45; }
+.apActions { display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; margin-top: 4px; }
+.apClose { position: absolute; top: 8px; right: 8px; display: grid; place-items: center; width: 32px; height: 32px; border: 0; border-radius: 6px; background: transparent; color: var(--on-surface-variant); cursor: pointer; }
+.apClose:hover { background: var(--outline-variant); color: var(--on-surface); }
+@keyframes apIn { from { opacity: 0; transform: translateY(-6px); } to { opacity: 1; transform: none; } }
+@media (max-width: 720px) { .apPop { left: 12px; right: 12px; width: auto; } }
+@media (prefers-reduced-motion: reduce) { .apPop { animation: none; } }
+
+/* Invoice table: room for the pay button and the "tax invoice after payment" note */
+.invTable th:nth-child(3) { width: 15%; } .invTable th:nth-child(7) { width: 18%; }
+.invTable td.invActions .odBtn { text-align: center; line-height: 1.25; }
+.invTable td.invActions .odRowMeta { flex-basis: 100%; text-align: right; }
+@media (max-width: 700px) { .invTable td.invActions .odRowMeta { text-align: left; } }
+
+/* Sign-up and log-in, plain (Dec 2026): hairline card, rectangular controls,
+   an underlined mode switch, and a quiet grey side panel with plain text.
+   No gradients, tints, orbit icons or soft shadows. */
+.auPage { background: var(--surface); }
+.auCard { border: 1px solid var(--outline-variant); border-radius: 8px; box-shadow: none; animation: none; }
+.auTabs { gap: 20px; padding: 0; border-radius: 0; background: transparent; border-bottom: 1px solid var(--outline-variant); grid-template-columns: auto auto; justify-content: start; }
+.auTabs a { min-height: 40px; padding: 0 2px; border-radius: 0; font-weight: 500; }
+.auTabs a.on { box-shadow: inset 0 -2px 0 var(--on-surface); }
+.auTabsPill { display: none; }
+.auHead h1 { font-family: var(--font-display); font-weight: 300; font-size: clamp(28px, 2.6vw, 34px); letter-spacing: -.01em; line-height: 1.15; }
+:lang(gu) .auHead h1, :lang(hi) .auHead h1 { font-weight: 400; letter-spacing: 0; line-height: 1.3; }
+.auRoles button { min-height: 0; border-radius: 8px; transition: border-color .15s ease; }
+.auRoles button:hover { transform: none; border-color: var(--on-surface-variant); }
+.auRoles button.on { background: var(--card); border-color: var(--on-surface); box-shadow: inset 0 0 0 1px var(--on-surface); }
+.auRoleIcon { width: auto; height: auto; border-radius: 0; background: transparent; color: var(--on-surface-variant); }
+.auRoles button.on .auRoleIcon { background: transparent; color: var(--on-surface); }
+.auRoles button.on .auRoleCheck { background: var(--on-surface); box-shadow: inset 0 0 0 5px var(--on-surface), inset 0 0 0 10px var(--card); }
+.auRoleText b { font-weight: 600; }
+.auField > span:first-child { font-weight: 600; }
+.auField input { border-radius: 8px; }
+.auField input:focus { border-color: var(--on-surface); box-shadow: inset 0 0 0 1px var(--on-surface); }
+.auField input[aria-invalid="true"] { box-shadow: inset 0 0 0 1px var(--error); }
+.auPassword button { border-radius: 6px; }
+.auPassword button:hover { background: var(--outline-variant); }
+.auErrForm { border-radius: 8px; background: transparent; border: 1px solid var(--error); }
+.auSubmit { min-height: 48px; border-radius: 8px; font-weight: 600; }
+.auSubmit:active { transform: none; }
+.auNoAccount { border-radius: 8px; background: var(--card); box-shadow: none; border: 1px solid var(--on-surface); color: var(--on-surface); animation: none; }
+.auNoAccountIcon { width: auto; height: auto; border-radius: 0; background: transparent; color: var(--on-surface-variant); }
+.auNoAccountCta { border-radius: 8px; font-weight: 600; }
+.gsiSkeleton { border-radius: 8px; }
+.auNotice { border-radius: 8px; }
+.auSwitch a { color: var(--on-surface); text-decoration: underline; text-underline-offset: 3px; font-weight: 600; }
+.auAside { place-items: center start; background: var(--band, var(--surface-container-high)); border-left: 1px solid var(--outline-variant); }
+.auAside::after { content: none; }
+.auAsideInner { justify-items: start; gap: 18px; text-align: left; }
+.auAsideKicker { margin: 0; font-family: var(--font-mono); font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: var(--on-surface-variant); }
+.auAsideInner h2 { font-family: var(--font-display); font-weight: 300; font-size: clamp(28px, 3vw, 40px); line-height: 1.15; color: var(--on-surface); }
+:lang(gu) .auAsideInner h2, :lang(hi) .auAsideInner h2 { font-weight: 400; line-height: 1.3; }
+.auAsideInner ul { gap: 0; padding: 0; border-radius: 0; background: transparent; box-shadow: none; width: 100%; }
+.auAsideInner li { padding: 12px 0; border-top: 1px solid var(--outline-variant); font-size: 15px; }
+.auAsideInner li svg { color: var(--on-surface-variant); }
+@media (max-width: 960px) { .auPage { background: var(--surface); } }
+.auNotice { background: transparent; border: 1px solid var(--outline-variant); color: var(--on-surface-variant); }
+
+/* More section and nested screens: the editorial type everywhere (Dec 2026).
+   Serif headings at 300-400, sans labels at 500-600, mono codes, no filled
+   table headers. Gujarati and Hindi keep 400+ and no negative tracking. */
+.phHead h1 { font-weight: 300; font-size: clamp(28px, 3vw, 38px); letter-spacing: -.01em; line-height: 1.15; }
+.phSectionHead h2, .odPlanHead h2, .ptWrap h2, .r3Extras h3, .r3Sub { font-family: var(--font-display); font-weight: 400; letter-spacing: 0; }
+:lang(gu) .phHead h1, :lang(hi) .phHead h1 { font-weight: 400; letter-spacing: 0; line-height: 1.3; }
+:lang(gu) .phSectionHead h2, :lang(gu) .odPlanHead h2, :lang(gu) .r3Sub,
+:lang(hi) .phSectionHead h2, :lang(hi) .odPlanHead h2, :lang(hi) .r3Sub { font-weight: 500; line-height: 1.3; }
+.ptTable { border-radius: 8px; }
+.ptTable thead th { background: transparent; color: var(--on-surface-variant); font-family: var(--font-body); font-weight: 600; border-bottom: 1px solid var(--on-surface); }
+.ptTable td, .ptTable th { font-family: var(--font-body); }
+.ptTable tr.ptPrice td { font-family: var(--font-display); font-weight: 400; font-size: 17px; }
+.ptNo { font-weight: 400; }
+.odFaq summary, .spForm label, .tkForm label, .odForm label, .phDrop b, .phPrimary, .odBadge, .odRowTitle, .avBig, .r3Extras b, .odProfile dd { font-weight: 600; }
+.odFaq summary { padding-right: 8px; }
+.odFaq .odCardHead { margin-bottom: 4px; }
+.odFaq details:first-of-type { border-top: 0; padding-top: 0; }
+code, .invTable code, .odTable code { font-family: var(--font-mono); font-size: .92em; }
+.odFaq summary { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; list-style: none; }
+.odFaq summary::-webkit-details-marker { display: none; }
+.odFaq summary::after { content: "+"; flex: none; color: var(--on-surface-variant); font-family: var(--font-mono); font-weight: 400; }
+.odFaq details[open] summary::after { content: "\2212"; }
+.odFaq summary:focus-visible { outline: 2px solid var(--on-surface); outline-offset: 2px; }
+.tkCard > h2 { margin: 0; }
+.tkCard > .odSmall { margin: 4px 0 14px; }
+
+/* Plans: no dark green block, no tinted column; the highlighted plan gets an ink outline */
+.odPlanCard.premium { background: var(--card); border-color: var(--on-surface); color: var(--on-surface); box-shadow: inset 0 0 0 1px var(--on-surface); }
+.odPlanCard.premium .odPlanTag { color: var(--on-surface-variant); }
+.odPlanCard.premium li svg { color: var(--on-surface-variant); }
+.odPlanCard.premium .odBtn.ghost { background: transparent; color: var(--on-surface); }
+.odPlanCard.premium p, .odPlanCard.premium small, .odPlanCard.premium li { color: inherit; }
+.ptTable td.ptPro { background: transparent; font-weight: 500; }
+.ptTable thead th.ptPro { background: transparent; color: var(--on-surface); }
+.ptTable thead th.ptPro em { color: var(--on-surface-variant); }
+.r3Promo { padding: 2px 0 2px 10px; border-radius: 0; background: transparent; border-left: 3px solid var(--marigold); color: var(--on-surface); font-weight: 500; }
+.obNote { border-radius: 8px; background: transparent; border: 1px solid var(--outline-variant); border-left: 3px solid var(--marigold); color: var(--on-surface); }
+.obNote svg { flex: none; color: var(--on-surface-variant); }
+/* Dashboard text tops out at 600; the price row is a light serif figure */
+.odMain :is(h3, label, th, b, strong, dd, legend, summary) { font-weight: 600; }
+.odMain .ptTable tbody tr.ptPrice td, .odMain h3.r3Sub { font-family: var(--font-display); font-weight: 400; }
+.odMain .ptTable thead th { font-weight: 600; }
+/* The More sheet has its own Help & support item: hide the floating help button while it is open */
+body:has(.odSheet) .spFab { display: none; }
