@@ -211,7 +211,6 @@ export function OnboardingWizard({ owned }: DashData) {
     const paid = done.plan !== "free";
     return (
       <section className="odCard obDone" aria-labelledby="ob-done-title">
-        <div className="obDoneIcon" aria-hidden="true">🎉</div>
         <h1 id="ob-done-title">{t("ob.doneTitle")}</h1>
         <p>{t("ob.doneThanks")}</p>
         <p>{t("ob.doneWait")}</p>
