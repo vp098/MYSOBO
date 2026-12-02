@@ -3519,3 +3519,20 @@ h1, h2, h3 { letter-spacing: -.01em; }
 .odSideCard a { color: var(--on-surface); font-weight: 500; text-decoration: underline; text-underline-offset: 3px; }
 .ovRowIcon { border-radius: 4px; background: var(--surface-container-high); color: var(--on-surface-variant); }
 .ovKpiTop span:first-child { white-space: normal; line-height: 1.35; }
+
+/* Approval popup: a plain card in the corner, hairline border, no tinted shadow */
+.apPop { position: fixed; right: 16px; top: calc(var(--topbar-h, 64px) + 8px); z-index: 60; display: grid; gap: 8px; width: min(380px, calc(100vw - 24px)); padding: 16px 44px 16px 16px; border: 1px solid var(--on-surface); border-radius: 8px; background: var(--card); color: var(--on-surface); animation: apIn .2s ease-out; }
+.apPop b { font-size: 16px; font-weight: 600; line-height: 1.3; }
+.apPop p { margin: 0; color: var(--on-surface-variant); font-size: 14.5px; line-height: 1.45; }
+.apActions { display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; margin-top: 4px; }
+.apClose { position: absolute; top: 8px; right: 8px; display: grid; place-items: center; width: 32px; height: 32px; border: 0; border-radius: 6px; background: transparent; color: var(--on-surface-variant); cursor: pointer; }
+.apClose:hover { background: var(--outline-variant); color: var(--on-surface); }
+@keyframes apIn { from { opacity: 0; transform: translateY(-6px); } to { opacity: 1; transform: none; } }
+@media (max-width: 720px) { .apPop { left: 12px; right: 12px; width: auto; } }
+@media (prefers-reduced-motion: reduce) { .apPop { animation: none; } }
+
+/* Invoice table: room for the pay button and the "tax invoice after payment" note */
+.invTable th:nth-child(3) { width: 15%; } .invTable th:nth-child(7) { width: 18%; }
+.invTable td.invActions .odBtn { text-align: center; line-height: 1.25; }
+.invTable td.invActions .odRowMeta { flex-basis: 100%; text-align: right; }
+@media (max-width: 700px) { .invTable td.invActions .odRowMeta { text-align: left; } }

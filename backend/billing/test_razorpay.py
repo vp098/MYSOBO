@@ -208,7 +208,7 @@ class RazorpayTests(TestCase):
 
     def test_payment_after_manual_record_is_flagged_for_refund(self):
         order_id = self.checkout().json()["order_id"]
-        record_payment(self.invoice.id, "cash", "", self.admin)
+        record_payment(self.invoice.id, "cash", "", self.admin, amount_paise=self.invoice.total_paise)
         response = self.verify(order_id, self.payment(order_id))
         self.assertEqual(response.json()["outcome"], "duplicate_payment")
         self.assertIn("refund", RazorpayOrder.objects.get().error_description)

@@ -268,7 +268,11 @@ def invoice_pdf(invoice):
     page.wordmark(left + 68, top - 28, 21, rgb=BRAND_DEEP)
     page.text(left + 69, top - 45, "South Bopal, in one place", size=8.5, rgb=MUTED)
 
-    page.text(right, top - 20, "TAX INVOICE" if seller_gstin else "INVOICE", size=20, bold=True, rgb=BRAND_DEEP, right=True)
+    if invoice.status == "paid":
+        title = "TAX INVOICE" if seller_gstin else "INVOICE"
+    else:
+        title = "PAYMENT REQUEST"  # an unpaid bill is never presented as an invoice
+    page.text(right, top - 20, title, size=20, bold=True, rgb=BRAND_DEEP, right=True)
     page.text(right, top - 36, f"No. {invoice.number}", size=10, bold=True, rgb=INK, right=True)
     pill_bg, pill_fg = _STATUS_STYLE.get(str(invoice.status).lower(), _STATUS_STYLE["cancelled"])
     status = invoice.get_status_display().upper()
@@ -387,6 +391,7 @@ def invoice_pdf(invoice):
         info.append(("Status", "This invoice was cancelled. No payment is due."))
     else:
         info.append(("Amount due", f"{rupees(invoice.total_paise)} by {invoice.due_on.strftime('%d %b %Y')}"))
+        info.append(("Note", "This is not a tax invoice. The tax invoice is issued when the payment is received."))
         info.append(("How to pay", "Pay online from your MYSOBO owner dashboard (UPI, card or netbanking), or by UPI or cash to the MYSOBO team."))
     box_h = 30 + sum(12 * len(_wrap(v, 9, width - 130)[:2]) + 5 for _, v in info)
     page.round_rect(left, y - box_h, width, box_h + 8, 10, fill=WHITE, stroke=MINT_LINE, width=0.8)

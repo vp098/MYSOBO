@@ -65,7 +65,9 @@ function PayForm({ invoice, run, onDone }: { invoice: InvoiceRow; run: Run; onDo
     <form className="biPay" onSubmit={(event) => {
       event.preventDefault();
       const form = new FormData(event.currentTarget);
-      void run(() => apiPost(`/admin/invoices/${invoice.id}/pay/`, { method, reference: form.get("reference") || "" }),
+      // The server only accepts the exact bill total, so a wrong row or a guess is refused instead of marked paid.
+      const received = Math.round(Number(String(form.get("received") || "").replace(/,/g, "")) * 100);
+      void run(() => apiPost(`/admin/invoices/${invoice.id}/pay/`, { method, reference: form.get("reference") || "", amount_paise: received }),
         `${invoice.number} marked paid. ${invoice.business} is now on ${invoice.plan}.`).then(onDone);
     }}>
       <p className="odRowTitle">Record payment of {money(invoice.total_paise)} for {invoice.number}</p>
@@ -75,6 +77,9 @@ function PayForm({ invoice, run, onDone }: { invoice: InvoiceRow; run: Run; onDo
         </label>
         <label className="saField">{method === "upi" ? "UPI transaction ID *" : "Receipt note (optional)"}
           <input name="reference" required={method === "upi"} maxLength={200} />
+        </label>
+        <label className="saField">Amount received (₹) *
+          <input name="received" required inputMode="decimal" pattern="[0-9,]+(\.[0-9]{1,2})?" placeholder={(invoice.total_paise / 100).toFixed(2)} />
         </label>
       </div>
       <p className="odSmall">Only record money you have actually received. This activates the {invoice.plan} plan.</p>
@@ -93,7 +98,7 @@ export function AdminInvoices({ run }: { run: Run }) {
   const open = invoices.filter((item) => item.status === "pending" || item.status === "overdue");
   return (
     <>
-      <Head title="Invoices and payments" copy="Invoices are created when a plan request is approved and each month before renewal. Mark one paid when UPI or cash arrives." />
+      <Head title="Invoices and payments" copy="A payment request is created when a plan request is approved and before each renewal. It becomes a numbered tax invoice only when the payment is verified: online by Razorpay, or here when you record UPI or cash you have received." />
       <section className="odKpis saKpis biKpis">
         <div className="odKpi"><div className="odKpiTop"><span>Shown</span></div><strong>{invoices.length}</strong></div>
         <div className="odKpi"><div className="odKpiTop"><span>Awaiting payment</span></div><strong>{open.length}</strong></div>
@@ -122,7 +127,7 @@ export function AdminInvoices({ run }: { run: Run }) {
                       <td>{day(item.due_on)}</td>
                       <td><span className={`odBadge ${STATUS_CLASS[item.status]}`} style={{ textTransform: "capitalize" }}>{item.status}</span>{item.paid_on && <><br /><small className="odRowMeta">{day(item.paid_on)} · {item.method.toUpperCase()}</small></>}</td>
                       <td className="biActions">
-                        <a className="saBtn ghost small" href={item.pdf_url}>PDF</a>
+                        <a className="saBtn ghost small" href={`/api/invoices/${item.id}/pdf/`}>{item.status === "paid" ? "PDF" : "Request PDF"}</a>
                         {(item.status === "pending" || item.status === "overdue") && <button type="button" className="saBtn ok small" onClick={() => setPaying(item.id)}>Record payment</button>}
                       </td>
                     </tr>

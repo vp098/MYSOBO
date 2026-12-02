@@ -598,7 +598,9 @@ export function OwnerInvoices() {
   const rupees = (paise: number) => `₹${(paise / 100).toLocaleString("en-IN", { minimumFractionDigits: paise % 100 ? 2 : 0, maximumFractionDigits: 2 })}`;
   const open = data.filter((item) => item.status === "pending" || item.status === "overdue");
   const [payNote, setPayNote] = useState<PayNote | null>(null);
-  const focus = new URLSearchParams(window.location.search).get("invoice") ?? "";
+  const params = new URLSearchParams(window.location.search);
+  const focus = params.get("invoice") ?? "";
+  const payFocus = params.get("pay") === "1";
   useEffect(() => {
     if (focus && data.length) document.getElementById(`inv-${focus}`)?.scrollIntoView({ block: "center", behavior: "smooth" });
   }, [focus, data.length]);
@@ -622,8 +624,10 @@ export function OwnerInvoices() {
                   <td data-label={t("inv.due")}>{date(item.due_on)}</td>
                   <td data-label={t("od.status")}><span className={`odBadge ${INVOICE_BADGE[item.status].cls}`}>{t(INVOICE_BADGE[item.status].key)}</span>{item.paid_on && <><br /><small className="odRowMeta">{date(item.paid_on)}</small></>}</td>
                   <td className="invActions rActions">
-                    {(item.status === "pending" || item.status === "overdue") && <PayInvoiceButton invoiceId={item.id} total={item.total_paise} onNote={setPayNote} />}
-                    <a className="odBtn small outline" href={item.pdf_url}>{t("inv.pdf")}</a>
+                    {(item.status === "pending" || item.status === "overdue") && <PayInvoiceButton invoiceId={item.id} total={item.total_paise} onNote={setPayNote} autoStart={payFocus && item.id === focus} />}
+                    {item.pdf_url
+                      ? <a className="odBtn small outline" href={item.pdf_url}>{t("inv.pdf")}</a>
+                      : <small className="odRowMeta">{t("inv.afterPay")}</small>}
                   </td>
                 </tr>
               ))}

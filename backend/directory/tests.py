@@ -377,7 +377,7 @@ class BusinessAuthorizationTests(TestCase):
         from billing.services import create_invoice
         PlanPrice.objects.update_or_create(plan="pro", defaults={"monthly_price": 499})
         invoice, _ = create_invoice(self.business_b, "pro", timezone.localdate())
-        response = self.client.post(f"/api/admin/invoices/{invoice.id}/pay/", {"method": "cash"}, format="json")
+        response = self.client.post(f"/api/admin/invoices/{invoice.id}/pay/", {"method": "cash", "amount_paise": invoice.total_paise}, format="json")
         self.assertEqual(response.status_code, 200, response.content)
         self.assertEqual(Payment.objects.count(), 1)
         self.assertEqual(Invoice.objects.count(), 1)
@@ -879,7 +879,7 @@ class OwnerToolsTests(TestCase):
         from billing.services import create_invoice
         PlanPrice.objects.update_or_create(plan="pro", defaults={"monthly_price": 499})
         invoice, _ = create_invoice(self.business, "pro", timezone.localdate())
-        staff.post(f"/api/admin/invoices/{invoice.id}/pay/", {"method": "upi", "reference": "UTR9"}, format="json")
+        staff.post(f"/api/admin/invoices/{invoice.id}/pay/", {"method": "upi", "reference": "UTR9", "amount_paise": invoice.total_paise}, format="json")
         rows = self.client.get("/api/owner/invoices/").json()
         self.assertEqual(rows[0]["business"], "Tools Shop")
         self.client.force_authenticate(self.other)
@@ -955,7 +955,7 @@ class ResilienceTests(TestCase):
         PlanPrice.objects.update_or_create(plan="pro", defaults={"monthly_price": 499})
         first, _ = create_invoice(business, "pro", date(2026, 12, 1))
         other, _ = create_invoice(business, "pro", date(2027, 1, 1))
-        body = {"method": "upi", "reference": "UPI-123"}
+        body = {"method": "upi", "reference": "UPI-123", "amount_paise": first.total_paise}
         self.assertEqual(client.post(f"/api/admin/invoices/{first.id}/pay/", body, format="json").status_code, 200)
         second = client.post(f"/api/admin/invoices/{other.id}/pay/", body, format="json")
         self.assertEqual(second.status_code, 409)

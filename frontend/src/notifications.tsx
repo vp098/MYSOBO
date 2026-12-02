@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Bell, CheckCheck } from "lucide-react";
+import { Bell, CheckCheck, X } from "lucide-react";
 import { apiGet, apiPost } from "./services/api";
 import { useT } from "./i18n";
 
@@ -31,7 +31,7 @@ export function NotificationBell() {
   const { data } = useQuery({
     queryKey: NOTES_KEY,
     queryFn: () => apiGet<Inbox>("/me/notifications/"),
-    refetchInterval: 60_000,
+    refetchInterval: 30_000,
     refetchOnWindowFocus: true,
     staleTime: 20_000,
   });
@@ -63,6 +63,8 @@ export function NotificationBell() {
   }
 
   return (
+    <>
+    <ApprovalPopup notes={notes} onRead={(id) => void mark({ ids: [id] })} />
     <div className="ntWrap" ref={root}>
       <button type="button" className="ntBell" aria-label={unread ? t("nt.labelUnread", { n: unread }) : t("nt.label")} aria-expanded={open} onClick={() => setOpen((value) => !value)}>
         <Bell size={20} aria-hidden="true" />
@@ -99,6 +101,100 @@ export function NotificationBell() {
           ) : <p className="ntEmpty">{t("nt.empty")}</p>}
         </div>
       )}
+    </div>
+    </>
+  );
+}
+
+/* A popup for the moments an owner has to act on: the listing was approved,
+   or a plan was approved and is waiting for payment. It comes from the stored
+   notifications, so an owner who was offline sees it on their next visit.
+   Each notification pops once per device; it stays unread in the bell until
+   opened. The sound is a short chime, best effort: browsers may block it, and
+   the popup works without it. */
+const POPPED_KEY = "mysobo.popped";
+const POP_KINDS = new Set(["application_approved", "invoice_created"]);
+const POP_WINDOW_MS = 14 * 86_400_000;
+
+function popped(): string[] {
+  try { return JSON.parse(localStorage.getItem(POPPED_KEY) ?? "[]") as string[]; } catch { return []; }
+}
+function remember(id: string) {
+  try { localStorage.setItem(POPPED_KEY, JSON.stringify([id, ...popped().filter((x) => x !== id)].slice(0, 50))); } catch { /* private mode */ }
+}
+function chime() {
+  try {
+    const Ctx = window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+    if (!Ctx) return;
+    const ctx = new Ctx();
+    [[660, 0], [880, 0.16]].forEach(([freq, at]) => {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = "sine";
+      osc.frequency.value = freq;
+      gain.gain.setValueAtTime(0.0001, ctx.currentTime + at);
+      gain.gain.exponentialRampToValueAtTime(0.12, ctx.currentTime + at + 0.02);
+      gain.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + at + 0.3);
+      osc.connect(gain).connect(ctx.destination);
+      osc.start(ctx.currentTime + at);
+      osc.stop(ctx.currentTime + at + 0.32);
+    });
+    window.setTimeout(() => void ctx.close(), 800);
+  } catch { /* sound is optional */ }
+}
+
+type OpenInvoice = { id: string; status: string; total_paise: number };
+
+function ApprovalPopup({ notes, onRead }: { notes: Note[]; onRead: (id: string) => void }) {
+  const { t } = useT();
+  const navigate = useNavigate();
+  const [shown, setShown] = useState<Note | null>(null);
+  const button = useRef<HTMLButtonElement>(null);
+
+  useEffect(() => {
+    if (shown) return;
+    const done = new Set(popped());
+    const due = notes.filter((note) => !note.read && POP_KINDS.has(note.kind) && !done.has(note.id)
+      && Date.now() - new Date(note.created_at).getTime() < POP_WINDOW_MS);
+    if (!due.length) return;
+    // One popup at a time, never a queue: the approval leads (its Pay Now finds the open bill), the rest stay in the bell.
+    const next = due.find((note) => note.kind === "application_approved") ?? due[0];
+    due.forEach((note) => remember(note.id));
+    setShown(next);
+    chime();
+  }, [notes, shown]);
+
+  const { data: invoices } = useQuery({
+    queryKey: ["owner-invoices"],
+    queryFn: () => apiGet<OpenInvoice[]>("/owner/invoices/"),
+    enabled: shown?.kind === "application_approved",
+  });
+  const openInvoice = invoices?.find((item) => item.status === "pending" || item.status === "overdue");
+
+  useEffect(() => {
+    if (!shown) return;
+    button.current?.focus();
+    const esc = (event: KeyboardEvent) => { if (event.key === "Escape") setShown(null); };
+    document.addEventListener("keydown", esc);
+    return () => document.removeEventListener("keydown", esc);
+  }, [shown]);
+
+  if (!shown) return null;
+  const approved = shown.kind === "application_approved";
+  // Pay Now goes to a real open bill; with none yet, the owner picks a plan first.
+  const target = approved
+    ? (openInvoice ? `/sobo/business-owner/invoices?invoice=${openInvoice.id}&pay=1` : "/sobo/business-owner/plans")
+    : `${shown.link}${shown.link.includes("?") ? "&" : "?"}pay=1`;
+  const go = () => { onRead(shown.id); setShown(null); navigate(target); };
+  return (
+    <div className="apPop" role="alertdialog" aria-modal="false" aria-labelledby="apPopTitle" aria-describedby="apPopBody">
+      <button type="button" className="apClose" aria-label={t("ap.later")} onClick={() => setShown(null)}><X size={18} /></button>
+      <b id="apPopTitle">{t(approved ? "ap.approvedTitle" : "ap.planTitle")}</b>
+      <p id="apPopBody">{approved ? t("ap.approvedBody") : shown.title}</p>
+      <div className="apActions">
+        <button type="button" className="odBtn small outline" onClick={() => setShown(null)}>{t("ap.later")}</button>
+        <button type="button" className="odBtn small" ref={button} onClick={go}>{approved && !openInvoice ? t("ap.choosePlan") : t("nt.payNow")}</button>
+      </div>
     </div>
   );
 }
