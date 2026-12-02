@@ -725,8 +725,9 @@ function PerformanceChart({ daily }: { daily?: DayStat[] }) {
         <svg width={size.w} height={size.h} aria-hidden="true">
           <defs>
             <linearGradient id="ovArea" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stopColor="#287A4B" stopOpacity="0.22" />
-              <stop offset="100%" stopColor="#287A4B" stopOpacity="0.02" />
+              {/* currentColor follows .ovChart's ink colour, so the fill matches the line in every theme */}
+              <stop offset="0%" stopColor="currentColor" stopOpacity="0.08" />
+              <stop offset="100%" stopColor="currentColor" stopOpacity="0" />
             </linearGradient>
           </defs>
           {[0, 0.25, 0.5, 0.75, 1].map((f) => (
