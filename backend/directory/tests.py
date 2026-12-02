@@ -1295,7 +1295,9 @@ class SmartSearchTests(TestCase):
         self.client = APIClient()
 
     def names(self, query, **params):
-        data = self.client.get("/api/businesses/", {"q": query, **params}).json()
+        response = self.client.get("/api/businesses/", {"q": query, **params})
+        self.assertEqual(response.status_code, 200, response.content)
+        data = response.json()
         rows = data["results"] if isinstance(data, dict) else data
         return [row["name"] for row in rows]
 
@@ -1400,6 +1402,22 @@ class DatabaseDownTests(TestCase):
         self.assertEqual(response.status_code, 503)
         self.assertIn(b"database_unavailable", response.content)
         self.assertNotIn(b"max clients", response.content)
+
+
+class RequestDatabaseSettingsTests(TestCase):
+    def test_middleware_sets_timeouts_and_turns_jit_off_per_transaction(self):
+        from unittest import mock
+        from accounts.middleware import PostgreSQLRLSContextMiddleware
+        from django.test import RequestFactory
+        middleware = PostgreSQLRLSContextMiddleware(lambda request: "ok")
+        request = RequestFactory().get("/api/businesses/")
+        with mock.patch("accounts.middleware.connection") as fake,                 mock.patch("accounts.middleware.transaction.atomic"):
+            fake.vendor = "postgresql"
+            cursor = fake.cursor.return_value.__enter__.return_value
+            self.assertEqual(middleware(request), "ok")
+        sql = cursor.execute.call_args.args[0]
+        self.assertIn("set_config('statement_timeout', %s, true)", sql)
+        self.assertIn("set_config('jit', 'off', true)", sql)
 
 
 class SearchLanguageTests(TestCase):

@@ -19,12 +19,18 @@ class PostgreSQLRLSContextMiddleware:
             user_id = self._get_authenticated_user_id(request)
             with transaction.atomic():
                 with connection.cursor() as cursor:
-                    # All three settings are transaction-local, so they never leak
+                    # All settings are transaction-local, so they never leak
                     # to another request through the connection pooler.
+                    # JIT is off: API queries touch few rows, but the smart
+                    # search builds one large query (dozens of EXISTS
+                    # subqueries) whose cost estimate can cross the JIT
+                    # thresholds; compiling it with LLVM then takes longer
+                    # than running it and can hit the statement timeout.
                     cursor.execute(
                         "SELECT set_config('mysobo.user_id', %s, true), "
                         "set_config('statement_timeout', %s, true), "
-                        "set_config('lock_timeout', %s, true)",
+                        "set_config('lock_timeout', %s, true), "
+                        "set_config('jit', 'off', true)",
                         [
                             str(user_id) if user_id else "",
                             str(getattr(settings, "DB_STATEMENT_TIMEOUT_MS", 5000)),
