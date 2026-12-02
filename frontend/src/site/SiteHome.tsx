@@ -1,8 +1,8 @@
 import { createContext, useContext, useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import {
-  ArrowRight, ArrowUpRight, BadgeCheck, Building2, CalendarDays, Car, Check, Clock, Coffee, Dumbbell, GraduationCap, HeartPulse,
-  House, Leaf, Megaphone, Menu, MessageCircle, Music, Navigation, Palette, Phone, Scissors, Search, ShieldCheck, ShoppingBag,
+  ArrowRight, ArrowUpRight, BadgeCheck, Building2, CalendarDays, Car, Check, ChevronDown, Clock, Coffee, Dumbbell, GraduationCap, HeartPulse,
+  House, Leaf, MapPin, Megaphone, Menu, MessageCircle, Music, Navigation, Palette, Phone, Scissors, Search, ShieldCheck, ShoppingBag,
   ShoppingBasket, Sparkles, Star, Store, Sun, Users, UtensilsCrossed, Wrench, X,
 } from "lucide-react";
 import { LeafMark } from "../logo";
@@ -12,6 +12,7 @@ import { ROUTES } from "../session";
 import { useInstall } from "../pwa";
 import type { PortalUser } from "../services/api";
 import { COPY, MOCK_LISTINGS, NEWS, type CategoryKey } from "./copy";
+import { SEO } from "./seo";
 import "./site.css";
 
 /*
@@ -54,19 +55,6 @@ function Photo({ name, alt, fallback, className = "", eager = false }: { name: s
         : fallback}
     </div>
   );
-}
-
-/** Adds .in to [data-reveal] elements as they scroll into view. */
-function useReveal(lang: Lang) {
-  useEffect(() => {
-    const items = document.querySelectorAll<HTMLElement>(".ms [data-reveal]:not(.in)");
-    if (reduced() || !("IntersectionObserver" in window)) { items.forEach((el) => el.classList.add("in")); return; }
-    const io = new IntersectionObserver((entries) => entries.forEach((entry) => {
-      if (entry.isIntersecting) { entry.target.classList.add("in"); io.unobserve(entry.target); }
-    }), { rootMargin: "0px 0px -6% 0px", threshold: 0.1 });
-    items.forEach((el) => io.observe(el));
-    return () => io.disconnect();
-  }, [lang]);
 }
 
 function LangSwitch({ compact = false }: { compact?: boolean }) {
@@ -120,7 +108,7 @@ function Nav({ user }: { user?: PortalUser }) {
           <button type="button" className="msBurger" aria-label={c.close} onClick={() => setOpen(false)}><X size={20} /></button>
         </div>
         <nav className="msSheetLinks">
-          {links.map(([id, label], i) => <a key={id} href={`#${id}`} onClick={() => setOpen(false)} style={{ transitionDelay: `${60 + i * 40}ms` }}><span className="msIdx">0{i + 1}</span>{label}<ArrowRight size={18} /></a>)}
+          {links.map(([id, label], i) => <a key={id} href={`#${id}`} onClick={() => setOpen(false)}>{label}<ArrowRight size={18} /></a>)}
         </nav>
         <div className="msSheetEnd">
           <LangSwitch />
@@ -148,22 +136,6 @@ function Announce() {
   );
 }
 
-function RotatingWord({ words }: { words: string[] }) {
-  const [index, setIndex] = useState(0);
-  useEffect(() => {
-    setIndex(0);
-    if (reduced()) return;
-    const id = window.setInterval(() => setIndex((n) => (n + 1) % words.length), 2400);
-    return () => window.clearInterval(id);
-  }, [words]);
-  return (
-    <span className="msRotate">
-      {words.map((word, i) => <span key={word} className={i === index ? "on" : i === (index + words.length - 1) % words.length ? "out" : ""} aria-hidden={i !== index}>{word}</span>)}
-      <span className="msRotateSizer" aria-hidden="true">{words.reduce((a, b) => (b.length > a.length ? b : a), "")}</span>
-    </span>
-  );
-}
-
 /** Hero fallback: the product itself, a phone showing nearby results over a quiet map grid. */
 function HeroProduct() {
   const { lang } = useT();
@@ -172,7 +144,6 @@ function HeroProduct() {
   const items = MOCK_LISTINGS.slice(0, 3);
   return (
     <div className="msHeroProduct" aria-hidden="true">
-      <div className="msGrid" />
       <div className="msHeroPhone">
         <div className="msHeroPhoneBar"><LeafMark size={16} /><b>MYSOBO</b><em className="msSample">{h.sample}</em></div>
         <div className="msHeroPhoneSearch"><Search size={14} />{s.intents[0].label}</div>
@@ -191,31 +162,27 @@ function HeroProduct() {
 function Hero() {
   const { lang } = useT();
   const c = COPY[lang].hero;
+  const seo = SEO[lang];
   const navigate = useNavigate();
   const [q, setQ] = useState("");
   function submit(event: FormEvent) { event.preventDefault(); navigate(discover(q.trim())); }
   return (
     <section className="msHero" aria-labelledby="ms-hero-title">
       <div className="msHeroCopy">
-        <p className="msEyebrow" data-reveal>{c.eyebrow}</p>
-        <h1 id="ms-hero-title" className="msHeroTitle" data-reveal>
-          <span>{c.lineA}</span>
-          <span>{c.lineB}</span>
-        </h1>
-        <p className="msHeroLine" data-reveal><RotatingWord words={c.rotating} /><span>{c.lineC}</span></p>
-        <p className="msHeroSub" data-reveal>{c.sub}</p>
-        <form className="msHeroSearch" role="search" onSubmit={submit} data-reveal>
+        <p className="msEyebrow">{c.eyebrow}</p>
+        <h1 id="ms-hero-title" className="msHeroTitle">{seo.h1}</h1>
+        <p className="msHeroSub">{seo.sub}</p>
+        <form className="msHeroSearch" role="search" onSubmit={submit}>
           <Search size={18} aria-hidden="true" />
           <input value={q} onChange={(event) => setQ(event.target.value)} placeholder={c.searchPh} aria-label={c.searchPh} enterKeyHint="search" />
-          <button type="submit" className="msBtn primary">{c.searchBtn}</button>
+          <button type="submit" className="msBtn primary">{seo.findCta}</button>
         </form>
-        <div className="msQuick" data-reveal>{c.quick.map((item) => <Link key={item} to={discover(item)}>{item}</Link>)}</div>
-        <ul className="msFacts" data-reveal>{c.facts.map((fact) => <li key={fact}><Check size={15} aria-hidden="true" />{fact}</li>)}</ul>
+        <div className="msQuick">{c.quick.map((item) => <Link key={item} to={discover(item)}>{item}</Link>)}</div>
+        <p className="msHeroList"><Link to={loginPath(undefined, true, true)} className="msLinkArrow">{seo.listCta}<ArrowRight size={15} /></Link></p>
+        <ul className="msFacts">{c.facts.map((fact) => <li key={fact}><Check size={15} aria-hidden="true" />{fact}</li>)}</ul>
       </div>
       <div className="msHeroVisual">
         <Photo name="hero-street" eager alt={{ gu: "સાઉથ બોપલની સાંજ", en: "Evening in South Bopal", hi: "साउथ बोपल की शाम" }[lang]} fallback={<HeroProduct />} />
-        <div className="msChip a" aria-hidden="true"><span className="msChipIcon"><HeartPulse size={16} /></span><div><b>{c.cardVerifiedTitle}</b><small>{c.cardVerifiedMeta}</small></div><em className="msSample">{c.sample}</em></div>
-        <div className="msChip b" aria-hidden="true"><span className="msChipIcon"><CalendarDays size={16} /></span><div><b>{c.cardEvent}</b><small>{c.cardEventMeta}</small></div></div>
       </div>
     </section>
   );
@@ -224,10 +191,9 @@ function Hero() {
 function Strip() {
   const { lang } = useT();
   const items = COPY[lang].strip;
-  const row = [...items, ...items];
   return (
-    <div className="msStrip" aria-hidden="true">
-      <div className="msStripTrack">{row.map((item, i) => <span key={`${item}-${i}`}>{item}<i /></span>)}</div>
+    <div className="msStrip">
+      <ul className="msStripTrack">{items.map((item) => <li key={item}>{item}</li>)}</ul>
     </div>
   );
 }
@@ -240,7 +206,7 @@ const CAT_ORDER: CategoryKey[] = ["food", "health", "grocery", "home", "educatio
 
 function SectionHead({ eyebrow, title, sub, light = false, index }: { eyebrow: string; title: ReactNode; sub?: string; light?: boolean; index?: string }) {
   return (
-    <header className={`msHead ${light ? "light" : ""}`} data-reveal>
+    <header className={`msHead ${light ? "light" : ""}`}>
       <p className="msEyebrow">{index && <span className="msIdx">{index}</span>}{eyebrow}</p>
       <h2>{title}</h2>
       {sub && <p className="msHeadSub">{sub}</p>}
@@ -255,7 +221,7 @@ function Explore() {
   return (
     <section id="explore" className="msSection">
       <div className="msWrap">
-        <SectionHead index="01" eyebrow={c.eyebrow} title={c.title} sub={c.sub} />
+        <SectionHead eyebrow={c.eyebrow} title={c.title} sub={c.sub} />
         <div className="msExplore">
           <Photo name="explore-market" className="msExplorePhoto" alt={{ gu: "સાઉથ બોપલનું બજાર", en: "A South Bopal market street", hi: "साउथ बोपल का बाज़ार" }[lang]}
             fallback={<div className="msStatement"><Leaf size={22} aria-hidden="true" /><p>{statement}</p><small>{COPY[lang].strip.slice(0, 4).join(" · ")}</small></div>} />
@@ -263,7 +229,7 @@ function Explore() {
             {CAT_ORDER.map((key, i) => {
               const Icon = CAT_ICON[key];
               return (
-                <Link key={key} to={discover(c.cats[key].name)} className="msCat" data-reveal style={{ transitionDelay: `${(i % 3) * 50}ms` }}>
+                <Link key={key} to={discover(c.cats[key].name)} className="msCat">
                   <span className="msCatIcon"><Icon size={20} strokeWidth={1.6} /></span>
                   <span className="msCatText"><b>{c.cats[key].name}</b><small>{c.cats[key].hint}</small></span>
                   <ArrowUpRight size={16} className="msCatGo" aria-hidden="true" />
@@ -283,7 +249,6 @@ function SearchDemo() {
   const navigate = useNavigate();
   const [intent, setIntent] = useState(c.intents[0].key);
   const [q, setQ] = useState(c.intents[0].query);
-  const [hover, setHover] = useState<string | null>(null);
   useEffect(() => { setIntent(c.intents[0].key); setQ(c.intents[0].query); }, [lang]); // eslint-disable-line react-hooks/exhaustive-deps
   const needle = q.trim().toLowerCase();
   const results = useMemo(() => {
@@ -294,13 +259,13 @@ function SearchDemo() {
   }, [needle, lang]);
   const unit = { gu: "કિ.મી.", en: "km", hi: "कि.मी." }[lang];
   return (
-    <section id="search" className="msSection msDark">
+    <section id="search" className="msSection msSearch">
       <div className="msWrap">
         <div className="msSplitHead">
-          <SectionHead index="02" eyebrow={c.eyebrow} title={c.title} sub={c.sub} light />
-          <ol className="msSteps" data-reveal>{c.steps.map((step, i) => <li key={step}><span>0{i + 1}</span>{step}</li>)}</ol>
+          <SectionHead eyebrow={c.eyebrow} title={c.title} sub={c.sub} />
+          <ol className="msSteps">{c.steps.map((step, i) => <li key={step}>{step}</li>)}</ol>
         </div>
-        <div className="msApp" data-reveal>
+        <div className="msApp">
           <div className="msAppBody">
             <div className="msAppLeft">
               <div className="msIntents" role="tablist" aria-label={c.eyebrow}>
@@ -317,7 +282,7 @@ function SearchDemo() {
               <p className="msResultCount" aria-live="polite">{results.length} {c.results}</p>
               <ul className="msResults">
                 {results.map((item) => (
-                  <li key={item.id} onMouseEnter={() => setHover(item.id)} onMouseLeave={() => setHover(null)} className={hover === item.id ? "on" : ""}>
+                  <li key={item.id}>
                     <span className="msMono">{item.name[lang].charAt(0)}</span>
                     <div className="msResultMain">
                       <b>{item.name[lang]}</b>
@@ -338,22 +303,13 @@ function SearchDemo() {
               </ul>
               <p className="msSampleNote"><ShieldCheck size={13} />{c.sampleNote}</p>
             </div>
-            <div className="msMap" aria-hidden="true">
-              <div className="msGrid" />
-              <svg viewBox="0 0 100 100" preserveAspectRatio="none">
-                <path d="M0 62 C 30 56, 55 70, 100 60" stroke="rgba(255,255,255,.22)" strokeWidth="2.2" fill="none" />
-                <path d="M40 0 C 44 40, 36 70, 46 100" stroke="rgba(255,255,255,.16)" strokeWidth="1.6" fill="none" />
-                <path d="M0 30 C 30 34, 70 22, 100 28" stroke="rgba(255,255,255,.1)" strokeWidth="1.2" fill="none" />
-              </svg>
-              <span className="msMe" style={{ left: "45%", top: "52%" }}><i /></span>
-              {MOCK_LISTINGS.map((item) => {
-                const shown = results.some((r) => r.id === item.id);
-                return <span key={item.id} className={`msMapPin ${shown ? "shown" : ""} ${hover === item.id ? "hot" : ""}`} style={{ left: `${item.x}%`, top: `${item.y}%` }} />;
-              })}
-            </div>
+            <aside className="msAreas" aria-label={SEO[lang].areasTitle}>
+              <h3>{SEO[lang].areasTitle}</h3>
+              <ul>{SEO[lang].areas.map((area) => <li key={area}><MapPin size={15} strokeWidth={1.7} aria-hidden="true" />{area}</li>)}</ul>
+            </aside>
           </div>
         </div>
-        <div className="msCenter" data-reveal><Link className="msBtn light" to={discover(q.trim())}>{c.openApp}<ArrowRight size={17} /></Link></div>
+        <div className="msCenter"><Link className="msBtn primary" to={discover(q.trim())}>{c.openApp}<ArrowRight size={17} /></Link></div>
       </div>
     </section>
   );
@@ -371,14 +327,14 @@ function News() {
     <section id="news" className="msSection msNews">
       <div className="msWrap">
         <div className="msSplitHead">
-          <SectionHead index="03" eyebrow={c.eyebrow} title={c.title} sub={c.sub} />
-          <div className="msFilters" role="tablist" aria-label={c.eyebrow} data-reveal>
+          <SectionHead eyebrow={c.eyebrow} title={c.title} sub={c.sub} />
+          <div className="msFilters" role="tablist" aria-label={c.eyebrow}>
             {c.filters.map((f) => <button key={f.key} type="button" role="tab" aria-selected={filter === f.key} className={filter === f.key ? "on" : ""} onClick={() => setFilter(f.key)}>{f.label}</button>)}
           </div>
         </div>
         <div className="msNewsGrid" key={filter}>
           {lead && (
-            <article className="msNewsLead" data-reveal>
+            <article className="msNewsLead">
               <Photo name="news-lead" className="msNewsPhoto" alt={lead.title[lang]}
                 fallback={<div className={`msNewsCover ${lead.type}`}><span className="msTag">{typeLabel(lead.type)}</span><b>{lead.date[lang]}</b></div>} />
               <div className="msNewsBody">
@@ -391,7 +347,7 @@ function News() {
           )}
           <div className="msNewsList">
             {rest.map((item, i) => (
-              <article key={item.id} className="msNewsItem" data-reveal style={{ transitionDelay: `${i * 60}ms` }}>
+              <article key={item.id} className="msNewsItem">
                 <span className="msNewsDate">{item.date[lang]}</span>
                 <div>
                   <span className={`msTag ${item.type}`}>{typeLabel(item.type)}</span>
@@ -421,18 +377,18 @@ function Community({ hasMascot }: { hasMascot: boolean }) {
     <section id="community" className="msSection msCommunity">
       <div className="msWrap msTwo">
         <div className="msCommunityCopy">
-          <SectionHead index="04" eyebrow={c.eyebrow} title={c.title} sub={c.sub} />
-          {hasMascot && <img className="msMascot" src="/site/mascots/family.webp" alt={{ gu: "MySOBO પરિવાર", en: "The MySOBO family", hi: "MySOBO परिवार" }[lang]} loading="lazy" data-reveal />}
-          <blockquote className="msQuote" data-reveal><p>“{c.quote}”</p><cite>{c.quoteBy}</cite></blockquote>
-          <Link className="msBtn primary" to={loginPath(undefined, true)} data-reveal>{c.cta}<ArrowRight size={17} /></Link>
+          <SectionHead eyebrow={c.eyebrow} title={c.title} sub={c.sub} />
+          {hasMascot && <img className="msMascot" src="/site/mascots/family.webp" alt={{ gu: "MySOBO પરિવાર", en: "The MySOBO family", hi: "MySOBO परिवार" }[lang]} loading="lazy" />}
+          <blockquote className="msQuote"><p>“{c.quote}”</p><cite>{c.quoteBy}</cite></blockquote>
+          <Link className="msBtn primary" to={loginPath(undefined, true)}>{c.cta}<ArrowRight size={17} /></Link>
         </div>
         <div className="msMosaic">
           {tiles.map((tile, i) => {
             const Icon = tile.icon;
             return (
-              <figure key={tile.name} className={`msMosaicItem m${i}`} data-reveal style={{ transitionDelay: `${i * 70}ms` }}>
+              <figure key={tile.name} className={`msMosaicItem m${i}`}>
                 <Photo name={tile.name} alt={tile.label[lang]} fallback={<div className="msTileFallback"><Icon size={26} strokeWidth={1.5} /></div>} />
-                <figcaption><span>0{i + 1}</span>{tile.label[lang]}</figcaption>
+                <figcaption>{tile.label[lang]}</figcaption>
               </figure>
             );
           })}
@@ -451,8 +407,8 @@ function Trust() {
     <section id="trust" className="msSection msTrust">
       <div className="msWrap msTwo">
         <div>
-          <SectionHead index="05" eyebrow={c.eyebrow} title={c.title} sub={c.sub} />
-          <ol className="msLevels" data-reveal>
+          <SectionHead eyebrow={c.eyebrow} title={c.title} sub={c.sub} />
+          <ol className="msLevels">
             {c.levels.map((item, i) => (
               <li key={item.title}>
                 <button type="button" className={i <= level ? "done" : ""} aria-pressed={i === level} onClick={() => setLevel(i)}>
@@ -463,7 +419,7 @@ function Trust() {
             ))}
           </ol>
         </div>
-        <div data-reveal>
+        <div>
           <article className="msProfile" aria-label={c.profileNote}>
             <Photo name="trust-clinic" className="msProfileCover" alt={h.cardVerifiedTitle}
               fallback={<div className="msCoverFallback"><LeafMark size={120} /></div>} />
@@ -503,20 +459,20 @@ function ForBusiness() {
     <section id="business" className="msSection msDark">
       <div className="msWrap msTwo">
         <div>
-          <SectionHead index="06" eyebrow={c.eyebrow} title={c.title} sub={c.sub} light />
+          <SectionHead eyebrow={c.eyebrow} title={c.title} sub={c.sub} light />
           <ul className="msPoints">
             {c.points.map((point, i) => {
               const Icon = icons[i];
-              return <li key={point.title} data-reveal style={{ transitionDelay: `${i * 60}ms` }}><Icon size={18} strokeWidth={1.7} /><div><b>{point.title}</b><small>{point.text}</small></div></li>;
+              return <li key={point.title}><Icon size={18} strokeWidth={1.7} /><div><b>{point.title}</b><small>{point.text}</small></div></li>;
             })}
           </ul>
-          <div className="msCtaRow" data-reveal>
+          <div className="msCtaRow">
             <Link className="msBtn light" to={loginPath(undefined, true, true)}>{c.cta}<ArrowRight size={17} /></Link>
             <Link className="msBtn outline light" to={`${ROUTES.owner}/plans`}>{c.ctaAlt}</Link>
           </div>
-          <p className="msFree" data-reveal><Check size={15} />{c.free}</p>
+          <p className="msFree"><Check size={15} />{c.free}</p>
         </div>
-        <div className="msBizVisual" data-reveal>
+        <div className="msBizVisual">
           <Photo name="business-owner" className="msBizPhoto" alt={{ gu: "સાઉથ બોપલના એક દુકાનદાર", en: "A South Bopal shop owner", hi: "साउथ बोपल के एक दुकानदार" }[lang]} fallback={null} />
           <div className="msPhone" aria-hidden="true">
             <div className="msPhoneScreen">
@@ -543,20 +499,54 @@ function Lifestyle() {
   return (
     <section className="msSection msLife">
       <div className="msWrap msSplitHead">
-        <SectionHead index="07" eyebrow={c.eyebrow} title={c.title} sub={c.sub} />
-        <div className="msArrows" data-reveal>
+        <SectionHead eyebrow={c.eyebrow} title={c.title} sub={c.sub} />
+        <div className="msArrows">
           <button type="button" aria-label="Previous" onClick={() => scroll(-1)}><ArrowRight size={18} style={{ transform: "rotate(180deg)" }} /></button>
           <button type="button" aria-label="Next" onClick={() => scroll(1)}><ArrowRight size={18} /></button>
         </div>
       </div>
       <div className="msLifeTrack" ref={track} tabIndex={0} aria-label={c.title}>
         {c.moments.map((moment, i) => (
-          <figure key={moment.time} className="msMoment" data-reveal style={{ transitionDelay: `${i * 60}ms` }}>
+          <figure key={moment.time} className="msMoment">
             <Photo name={LIFE_PHOTOS[i]} alt={moment.title} fallback={<div className={`msMomentFallback t${i}`}><span>{moment.time}</span></div>} />
             <figcaption><span>{moment.time}</span><b>{moment.title}</b><small>{moment.text}</small></figcaption>
           </figure>
         ))}
       </div>
+    </section>
+  );
+}
+
+/** Plain-language area overview and FAQ; the FAQ is also published as FAQPage data for search engines. */
+function AboutArea() {
+  const { lang } = useT();
+  const seo = SEO[lang];
+  const data = {
+    "@context": "https://schema.org",
+    "@type": "FAQPage",
+    inLanguage: lang,
+    mainEntity: seo.faqs.map((item) => ({ "@type": "Question", name: item.q, acceptedAnswer: { "@type": "Answer", text: item.a } })),
+  };
+  return (
+    <section id="about" className="msSection msAbout">
+      <div className="msWrap msTwo">
+        <div>
+          <h2 className="msPlainTitle">{seo.aboutTitle}</h2>
+          {seo.about.map((para) => <p key={para.slice(0, 24)} className="msAboutText">{para}</p>)}
+        </div>
+        <div>
+          <h2 className="msPlainTitle">{seo.faqTitle}</h2>
+          <div className="msFaq">
+            {seo.faqs.map((item) => (
+              <details key={item.q}>
+                <summary>{item.q}<ChevronDown size={18} aria-hidden="true" /></summary>
+                <p>{item.a}</p>
+              </details>
+            ))}
+          </div>
+        </div>
+      </div>
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(data) }} />
     </section>
   );
 }
@@ -567,7 +557,7 @@ function FinalCta() {
   return (
     <section className="msFinal">
       <Photo name="final-skyline" className="msFinalPhoto" alt={{ gu: "સાઉથ બોપલની સ્કાયલાઇન", en: "South Bopal skyline", hi: "साउथ बोपल की स्काईलाइन" }[lang]} fallback={null} />
-      <div className="msWrap msFinalInner" data-reveal>
+      <div className="msWrap msFinalInner">
         <LeafMark size={44} />
         <h2>{c.title}</h2>
         <p>{c.sub}</p>
@@ -605,7 +595,6 @@ function Footer() {
             </div>
           </nav>
         </div>
-        <div className="msWordmark" aria-hidden="true">MYSOBO</div>
         <div className="msFooterBottom">
           <span>© {new Date().getFullYear()} MYSOBO. {c.rights}</span>
           <span className="msLegal">{c.links.legal.map((label) => <span key={label}>{label}</span>)}</span>
@@ -619,9 +608,14 @@ function Footer() {
 export function SiteHome({ user }: { user?: PortalUser; onAuthChange?: () => void }) {
   const { lang } = useT();
   const photos = usePhotoList();
-  useReveal(lang);
   useEffect(() => {
-    document.title = { gu: "MYSOBO · સાઉથ બોપલનું ડિજિટલ પડોશ", en: "MYSOBO · South Bopal's digital neighbourhood", hi: "MYSOBO · साउथ बोपल का डिजिटल पड़ोस" }[lang];
+    const seo = SEO[lang];
+    document.title = seo.title;
+    let meta = document.querySelector<HTMLMetaElement>('meta[name="description"]');
+    const previous = meta?.content;
+    if (!meta) { meta = document.createElement("meta"); meta.name = "description"; document.head.appendChild(meta); }
+    meta.content = seo.description;
+    return () => { if (meta && previous !== undefined) meta.content = previous; };
   }, [lang]);
   return (
     <PhotoList.Provider value={photos}>
@@ -639,6 +633,7 @@ export function SiteHome({ user }: { user?: PortalUser; onAuthChange?: () => voi
           <Trust />
           <ForBusiness />
           <Lifestyle />
+          <AboutArea />
           <FinalCta />
         </main>
         <Footer />
