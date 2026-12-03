@@ -529,6 +529,25 @@ CRON_SECRET = env("CRON_SECRET", "") or ""
 # preview demo login stay switched off unless this is set (local testing only).
 ALLOW_PASSWORD_LOGIN = env_bool("ALLOW_PASSWORD_LOGIN", False)
 
+# Outgoing email (password reset links). Plain SMTP from env vars, e.g. a free
+# Brevo or Gmail app-password account. Without EMAIL_HOST, DEBUG prints mail to
+# the console and production hides "Forgot password?".
+EMAIL_HOST = env("EMAIL_HOST", "")
+EMAIL_PORT = int(env("EMAIL_PORT", "587"))
+EMAIL_HOST_USER = env("EMAIL_HOST_USER", "")
+EMAIL_HOST_PASSWORD = env("EMAIL_HOST_PASSWORD", "")
+EMAIL_USE_TLS = env_bool("EMAIL_USE_TLS", True)
+EMAIL_TIMEOUT = 10
+DEFAULT_FROM_EMAIL = env("DEFAULT_FROM_EMAIL", "MySobo <no-reply@mysobo.in>")
+if EMAIL_HOST:
+    EMAIL_BACKEND = "django.core.mail.backends.smtp.EmailBackend"
+elif DEBUG:
+    EMAIL_BACKEND = "django.core.mail.backends.console.EmailBackend"
+else:
+    EMAIL_BACKEND = "django.core.mail.backends.dummy.EmailBackend"
+PASSWORD_RESET_EMAIL = bool(EMAIL_HOST) or DEBUG
+PASSWORD_RESET_TIMEOUT = 60 * 60
+
 # Initial Super Admin(s): Google accounts (verified email) that become Super
 # Admin when they sign in. Server-side only; comma separated.
 SUPERADMIN_EMAILS = {

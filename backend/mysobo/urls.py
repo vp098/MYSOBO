@@ -6,6 +6,7 @@ from django.urls import include, path
 from mysobo.media_views import media_file
 from directory.workflow_views import AdminInboxView, OwnerDraftView, OwnerSuggestionsView
 from directory.category_views import AdminOwnerCategoriesView, OwnerCategoryCreateView
+from accounts.password_reset import PasswordResetConfirmView, PasswordResetRequestView
 from accounts.notification_views import NotificationsReadView, NotificationsView
 from drf_spectacular.views import SpectacularAPIView, SpectacularSwaggerView
 from rest_framework.authtoken.views import obtain_auth_token
@@ -75,6 +76,8 @@ urlpatterns = [
     path("api/me/avatar/", AvatarView.as_view(), name="me-avatar"),
     path("api/plans/", PublicPlansView.as_view(), name="public-plans"),
     path("api/auth/config/", AuthConfigView.as_view(), name="auth-config"),
+    path("api/auth/password/reset/", PasswordResetRequestView.as_view(), name="auth-password-reset"),
+    path("api/auth/password/reset/confirm/", PasswordResetConfirmView.as_view(), name="auth-password-reset-confirm"),
     path("api/search/suggest/", SearchSuggestView.as_view(), name="search-suggest"),
     path("api/offers/", OffersFeedView.as_view(), name="offers-feed"),
     path("api/me/activity/", MyActivityView.as_view(), name="me-activity"),

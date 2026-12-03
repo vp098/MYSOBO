@@ -237,6 +237,7 @@ class AuthConfigView(APIView):
             "google_client_id": settings.GOOGLE_CLIENT_ID or "",
             "google_enabled": bool(settings.GOOGLE_CLIENT_ID),
             "password_login": bool(getattr(settings, "ALLOW_PASSWORD_LOGIN", False)),
+            "password_reset": bool(getattr(settings, "ALLOW_PASSWORD_LOGIN", False) and getattr(settings, "PASSWORD_RESET_EMAIL", False)),
         })
 
 

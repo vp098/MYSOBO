@@ -39,6 +39,7 @@ import { BizCoverImage, CategoryGlyph } from "./plainCover";
 import { Onboarding, shouldOnboard } from "./onboarding";
 import { fadeUp, stagger } from "./hub";
 import { motion, useReducedMotion } from "framer-motion";
+import { ForgotPasswordPage, ResetPasswordPage } from "./passwordReset";
 import { AuthPage, loginPath, useLegacyLoginRedirect } from "./auth";
 import { AccountMenu } from "./accountMenu";
 import { SmartSearch } from "./smartSearch";
@@ -1442,6 +1443,8 @@ export default function App() {
       <Route path="/sobo/app" element={<Navigate to={ROUTES.landing} replace />} />
       <Route path="/signup" element={<AuthPage mode="signup" />} />
       <Route path="/login" element={<AuthPage mode="login" />} />
+      <Route path="/forgot-password" element={<ForgotPasswordPage />} />
+      <Route path="/reset-password" element={<ResetPasswordPage />} />
       <Route path="/mysobo" element={<Residents user={user} onAuthChange={authChanged} />} />
       <Route path="/sobo/resident/*" element={signedInOnly(<ResidentDashboard user={user} onAuthChange={authChanged} />)} />
       <Route path="/sobo/business-owner/*" element={signedInOnly(<OwnerDashboard user={user} onAuthChange={authChanged} />)} />

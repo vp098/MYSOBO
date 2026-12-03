@@ -463,3 +463,53 @@ class UploadsUnavailableTests(TestCase):
             response = client.post("/api/me/avatar/", {}, format="multipart")
         self.assertEqual(response.status_code, 503)
         self.assertEqual(response.json()["code"], "uploads_unavailable")
+
+
+@override_settings(ALLOW_PASSWORD_LOGIN=True, PASSWORD_RESET_EMAIL=True,
+                   EMAIL_BACKEND="django.core.mail.backends.locmem.EmailBackend")
+class PasswordResetTests(TestCase):
+    def setUp(self):
+        self.user = User.objects.create_user(username="reset-me", email="reset@example.test", password="Old-pass-123")
+        self.client = APIClient()
+
+    def _link(self):
+        from django.core import mail
+        from urllib.parse import parse_qs, urlparse
+        body = mail.outbox[-1].body
+        url = next(line for line in body.splitlines() if "/reset-password?" in line)
+        query = parse_qs(urlparse(url.strip()).query)
+        return query["uid"][0], query["token"][0]
+
+    def test_reset_flow_link_works_once(self):
+        from django.core import mail
+        sent = self.client.post("/api/auth/password/reset/", {"email": "RESET@example.test"}, format="json")
+        self.assertEqual(sent.status_code, 200)
+        self.assertEqual(len(mail.outbox), 1)
+        uid, token = self._link()
+        weak = self.client.post("/api/auth/password/reset/confirm/", {"uid": uid, "token": token, "password": "123"}, format="json")
+        self.assertEqual(weak.status_code, 400)
+        self.assertEqual(weak.json()["field"], "password")
+        done = self.client.post("/api/auth/password/reset/confirm/", {"uid": uid, "token": token, "password": "New-pass-456!"}, format="json")
+        self.assertEqual(done.status_code, 200, done.content)
+        self.user.refresh_from_db()
+        self.assertTrue(self.user.check_password("New-pass-456!"))
+        again = self.client.post("/api/auth/password/reset/confirm/", {"uid": uid, "token": token, "password": "Other-pass-789!"}, format="json")
+        self.assertEqual(again.status_code, 400)
+        self.assertEqual(again.json()["code"], "invalid_link")
+
+    def test_unknown_email_and_google_only_accounts_get_same_answer_and_no_mail(self):
+        from django.core import mail
+        google = User.objects.create_user(username="g-only", email="g@example.test")
+        google.set_unusable_password()
+        google.save()
+        unknown = self.client.post("/api/auth/password/reset/", {"email": "nobody@example.test"}, format="json")
+        no_pw = self.client.post("/api/auth/password/reset/", {"email": "g@example.test"}, format="json")
+        self.assertEqual(unknown.status_code, 200)
+        self.assertEqual(unknown.json(), no_pw.json())
+        self.assertEqual(len(mail.outbox), 0)
+
+    @override_settings(ALLOW_PASSWORD_LOGIN=False)
+    def test_off_when_google_only(self):
+        response = self.client.post("/api/auth/password/reset/", {"email": "reset@example.test"}, format="json")
+        self.assertEqual(response.status_code, 404)
+        self.assertFalse(self.client.get("/api/auth/config/").json()["password_reset"])

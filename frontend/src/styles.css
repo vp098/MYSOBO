@@ -3706,3 +3706,11 @@ select option { font-family: var(--font-sans); color: var(--on-surface); backgro
 /* Draft restored after a refresh */
 .draftNote { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0 0 4px; padding: 8px 12px; border: 1px solid var(--outline-variant); border-radius: 8px; color: var(--on-surface-variant); font-size: 13.5px; }
 .gstInput { text-transform: uppercase; }
+
+/* Forgot / reset password: the sign-in layout without the side panel. */
+.auPage.auPageSingle { grid-template-columns: minmax(0, 1fr); }
+a.auSubmit { display: flex; align-items: center; justify-content: center; text-decoration: none; }
+.auForgot { align-self: flex-end; margin-top: -6px; color: var(--primary); font-size: 14px; font-weight: 600; text-decoration: none; }
+.auForgot:hover { text-decoration: underline; }
+.auNotice { display: flex; gap: 10px; align-items: flex-start; margin: 0; padding: 12px 14px; border: 1px solid var(--outline-variant); border-radius: 8px; color: var(--on-surface); font-size: 14.5px; line-height: 1.5; }
+.auNotice svg { flex: none; color: var(--primary); }
