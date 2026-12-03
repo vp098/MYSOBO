@@ -452,7 +452,7 @@ const messages = {
   "of.limitReached": ["Your plan's active offer limit for this listing is reached. End or delete an offer, or upgrade your plan.", "આ લિસ્ટિંગ માટે તમારા પ્લાનની ચાલુ ઓફરની મર્યાદા પૂરી થઈ. કોઈ ઓફર પૂરી કરો કે કાઢી નાખો, અથવા પ્લાન અપગ્રેડ કરો.", "इस लिस्टिंग के लिए आपके प्लान की सक्रिय ऑफ़र सीमा पूरी हो गई। कोई ऑफ़र खत्म करें या हटाएँ, या प्लान अपग्रेड करें।"],
   "of.f.all": ["All", "બધી", "सभी"],
   "of.f.active": ["Active", "ચાલુ", "सक्रिय"],
-  "of.f.review": ["In review", "રિવ્યૂમાં", "समीक्षा में"],
+  "of.f.review": ["Pending", "પેન્ડિંગ", "लंबित"],
   "of.f.expired": ["Expired", "પૂરી થઈ", "खत्म"],
   "inv.copy": ["Your bills with GST. The tax invoice PDF is ready as soon as a payment is received.", "GST સાથેનાં તમારાં બિલ. પેમેન્ટ મળતાં જ ટેક્સ ઇન્વૉઇસ PDF તૈયાર થાય છે.", "GST के साथ आपके बिल। भुगतान मिलते ही टैक्स इनवॉइस PDF तैयार हो जाता है।"],
   "pf.photo": ["Profile picture", "પ્રોફાઇલ ફોટો", "प्रोफ़ाइल फ़ोटो"],
