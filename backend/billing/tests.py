@@ -51,6 +51,27 @@ class BillingTests(TestCase):
         self.assertEqual(invoice.business_gst, "24ABCDE1234F1Z5")
         self.assertEqual(invoice.period_end, add_month(invoice.period_start) - timedelta(days=1))
 
+    def test_same_day_upgrade_is_billed_for_the_new_plan(self):
+        """Pro paid today, Premium approved today: a pending Premium bill, not the paid Pro one."""
+        self.approve_pro()
+        pro_bill = Invoice.objects.get(business=self.business)
+        record_payment(pro_bill.id, "cash", "", self.admin, pro_bill.total_paise)
+        self.client.post("/api/owner/plans/", {"business_id": str(self.business.id), "plan": "premium"}, format="json")
+        plan_request = SubscriptionRequest.objects.get(business=self.business, status="pending")
+        approved = self.staff.post("/api/admin/plan-requests/", {"request_id": str(plan_request.id), "decision": "approve"}, format="json")
+        self.assertEqual(approved.status_code, 200, approved.content)
+        premium_bill = Invoice.objects.get(business=self.business, plan="premium")
+        self.assertEqual(approved.json()["invoice"], premium_bill.number)
+        self.assertEqual(premium_bill.status, "pending")
+        self.assertEqual(premium_bill.period_start, pro_bill.period_start)
+        pro_bill.refresh_from_db()
+        self.assertEqual(pro_bill.status, "paid")
+        self.business.refresh_from_db()
+        self.assertEqual(self.business.plan, "pro")  # Premium starts only when its bill is paid
+        record_payment(premium_bill.id, "cash", "", self.admin, premium_bill.total_paise)
+        self.business.refresh_from_db()
+        self.assertEqual(self.business.plan, "premium")
+
     def test_recording_payment_marks_paid_and_activates_plan(self):
         self.approve_pro()
         invoice = Invoice.objects.get(business=self.business)
