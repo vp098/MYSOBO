@@ -396,6 +396,8 @@ class BusinessSerializer(serializers.ModelSerializer):
     subcategory = SubcategorySerializer(read_only=True)
     category_id = serializers.UUIDField(write_only=True, required=False)
     subcategory_id = serializers.UUIDField(write_only=True, required=False)
+    # Longer than the 15-character column so "24 ABCDE 1234 F1Z5" reaches validate_gst_number and is cleaned there.
+    gst_number = serializers.CharField(max_length=24, required=False, allow_blank=True)
     photos = serializers.SerializerMethodField()
     hours = serializers.SerializerMethodField()
     average_rating = serializers.FloatField(read_only=True, default=None)
@@ -514,7 +516,8 @@ class BusinessSerializer(serializers.ModelSerializer):
         return BusinessHourSerializer(instance.hours.all(), many=True).data
 
     def validate_gst_number(self, value):
-        value = (value or "").strip().upper()
+        # Accept "24 abcde-1234 f1z5": spaces and dashes are dropped before the format check.
+        value = re.sub(r"[\s-]", "", value or "").upper()
         if value and not GSTIN_RE.match(value):
             raise serializers.ValidationError("Enter a valid 15-character GST number, like 24ABCDE1234F1Z5.")
         return value

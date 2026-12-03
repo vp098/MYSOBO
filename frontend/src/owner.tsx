@@ -1,7 +1,7 @@
 import { useScrollMainToTop } from "./dashboard";
 import { MyTickets, TicketForm } from "./support";
 import { ThemePicker } from "./theme";
-import { ApprovalRequests, AvatarPicker, BusinessExtraFields, OffersManager, OnboardingWizard, OwnerCatalog, OwnerInvoices } from "./ownerFlows";
+import { ApprovalRequests, AvatarPicker, BusinessExtraFields, OffersManager, OnboardingWizard, OwnerCatalog, OwnerInvoices, normalizeGst } from "./ownerFlows";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { IconBadge } from "./iconBadge";
 import { PhotoLibrary } from "./photos";
@@ -205,10 +205,15 @@ export function OwnerDashboard({ user, onAuthChange }: { user?: PortalUser; onAu
       </button>
       {moreOpen && (
         <div className="odSheet" role="menu">
-          {(["approvals", "catalog", "photos", "plans", "invoices", "profile", "help"] as const).map((path) => {
+          {(["approvals", "catalog", "photos", "plans", "invoices", "profile"] as const).map((path) => {
             const item = SECTIONS.find((entry) => entry.path === path)!;
             return <Link role="menuitem" key={path} to={to(path)} onClick={clear}><Icon name={item.icon} />{t(item.key)}</Link>;
           })}
+          {/* Owners keep language and theme on the Profile page; this jumps straight to them. */}
+          <Link role="menuitem" to={`${to("profile")}#settings`} onClick={() => { clear(); window.setTimeout(() => document.getElementById("settings")?.scrollIntoView({ block: "start" }), 80); }}>
+            <Icon name="gear" />{t("cd.settings")}
+          </Link>
+          <Link role="menuitem" to={to("help")} onClick={clear}><Icon name="help" />{t("od.nav.help")}</Link>
         </div>
       )}
     </nav>
@@ -909,7 +914,7 @@ function MyBusinesses({ owned, isLoading, perform, askApproval }: DashData) {
                 whatsapp: form.get("whatsapp"),
                 address: form.get("address"),
                 email: form.get("email") ?? "",
-                gst_number: String(form.get("gst_number") ?? "").trim().toUpperCase(),
+                gst_number: normalizeGst(form.get("gst_number")),
                 home_visit: form.get("home_visit") === "on",
                 onsite_visit: form.get("onsite_visit") === "on",
               }), t("owner.updated"));
@@ -1237,7 +1242,7 @@ function Profile({ user }: { user: PortalUser }) {
           </label>
           <Link className="odBtn outline r3Switch2" to="/mysobo"><Icon name="arrow" size={16} />{t("r3.switchResident")}</Link>
         </section>
-        <section className="odCard">
+        <section className="odCard" id="settings">
           <h2><Icon name="globe" size={20} /> {t("lang.label")}</h2>
           <div className="odLangs" role="radiogroup" aria-label={t("lang.label")}>
             {LANGUAGES.map((item) => (

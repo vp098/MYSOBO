@@ -22,7 +22,7 @@ type Copy = {
   announce: string; announceCta: string;
   nav: {
     links: { label: string; query: string }[];
-    login: string; list: string; dashboard: string; skip: string; menu: string; close: string; language: string;
+    login: string; list: string; dashboard: string; myBusiness: string; settings: string; logout: string; logoutFailed: string; skip: string; menu: string; close: string; language: string;
   };
   hero: {
     kicker: string; titleA: string; titleB: string; sub: string;
@@ -59,7 +59,7 @@ const gu: Copy = {
       { label: "ડોક્ટર્સ", query: "ડોક્ટર" }, { label: "હોમ સર્વિસીસ", query: "હોમ સર્વિસ" }, { label: "ફૂડ", query: "ફૂડ" },
       { label: "રિયલ એસ્ટેટ", query: "રિયલ એસ્ટેટ" }, { label: "ઓફર", query: "ઓફર" },
     ],
-    skip: "મુખ્ય ભાગ પર જાઓ", login: "લૉગ ઇન", list: "ફ્રી લિસ્ટિંગ કરો", dashboard: "મારું ડેશબોર્ડ", menu: "મેનૂ", close: "બંધ કરો", language: "ભાષા",
+    skip: "મુખ્ય ભાગ પર જાઓ", login: "લૉગ ઇન", list: "ફ્રી લિસ્ટિંગ કરો", dashboard: "મારું ડેશબોર્ડ", myBusiness: "MyBusiness", settings: "સેટિંગ્સ", logout: "લૉગ આઉટ", logoutFailed: "લૉગ આઉટ ન થયું. ફરી પ્રયત્ન કરો.", menu: "મેનૂ", close: "બંધ કરો", language: "ભાષા",
   },
   hero: {
     kicker: "South Bopal (SOBO), Ahmedabad · 380058 · લોકલ બિઝનેસ અને વિસ્તાર ગાઇડ",
@@ -144,7 +144,7 @@ const en: Copy = {
       { label: "Doctors", query: "doctor" }, { label: "Home services", query: "home service" }, { label: "Food", query: "food" },
       { label: "Real estate", query: "real estate" }, { label: "Offers", query: "offer" },
     ],
-    skip: "Skip to content", login: "Log in", list: "List your business free", dashboard: "My dashboard", menu: "Menu", close: "Close", language: "Language",
+    skip: "Skip to content", login: "Log in", list: "List your business free", dashboard: "My dashboard", myBusiness: "MyBusiness", settings: "Settings", logout: "Log out", logoutFailed: "Could not log out. Please try again.", menu: "Menu", close: "Close", language: "Language",
   },
   hero: {
     kicker: "South Bopal (SOBO), Ahmedabad · 380058 · Local business and area guide",
@@ -229,7 +229,7 @@ const hi: Copy = {
       { label: "डॉक्टर", query: "डॉक्टर" }, { label: "होम सर्विस", query: "होम सर्विस" }, { label: "फ़ूड", query: "फ़ूड" },
       { label: "रियल एस्टेट", query: "रियल एस्टेट" }, { label: "ऑफ़र", query: "ऑफ़र" },
     ],
-    skip: "मुख्य हिस्से पर जाएँ", login: "लॉग इन", list: "मुफ़्त लिस्टिंग करें", dashboard: "मेरा डैशबोर्ड", menu: "मेनू", close: "बंद करें", language: "भाषा",
+    skip: "मुख्य हिस्से पर जाएँ", login: "लॉग इन", list: "मुफ़्त लिस्टिंग करें", dashboard: "मेरा डैशबोर्ड", myBusiness: "MyBusiness", settings: "सेटिंग्स", logout: "लॉग आउट", logoutFailed: "लॉग आउट नहीं हुआ। फिर से कोशिश करें।", menu: "मेनू", close: "बंद करें", language: "भाषा",
   },
   hero: {
     kicker: "South Bopal (SOBO), Ahmedabad · 380058 · लोकल बिज़नेस और इलाक़ा गाइड",

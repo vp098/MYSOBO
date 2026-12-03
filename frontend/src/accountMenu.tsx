@@ -4,6 +4,12 @@ import { ChevronDown, LayoutDashboard, LogOut, Settings } from "lucide-react";
 import { useT } from "./i18n";
 import type { PortalUser } from "./services/api";
 
+/** Admins have a Settings section; everyone else keeps settings on the Profile page. */
+export function settingsPathFor(userHome: string) {
+  const home = userHome.replace(/\/$/, "");
+  return home.endsWith("/admin") ? `${home}/settings` : `${home}/profile`;
+}
+
 /** Avatar button in the top bar: dashboard, settings and log out. */
 export function AccountMenu({ user, onLogout }: { user: PortalUser; onLogout: () => void }) {
   const { t } = useT();
@@ -18,9 +24,7 @@ export function AccountMenu({ user, onLogout }: { user: PortalUser; onLogout: ()
     return () => { document.removeEventListener("mousedown", close); document.removeEventListener("keydown", key); };
   }, [open]);
   const name = user.name || user.email || user.username;
-  // Admins have a Settings section; everyone else keeps settings on the Profile page.
-  const home = user.home.replace(/\/$/, "");
-  const settingsPath = home.endsWith("/admin") ? `${home}/settings` : `${home}/profile`;
+  const settingsPath = settingsPathFor(user.home);
   return (
     <div className="acctMenu" ref={box}>
       <button type="button" className="acctButton" aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen((value) => !value)}>

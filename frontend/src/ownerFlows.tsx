@@ -18,6 +18,10 @@ import { OwnerPayments, PayInvoiceButton, PayNoteBanner, type PayNote } from "./
 
 type PublicPlans = { gst_percent: number; plans: { plan: PlanKey; monthly_price: number; monthly_total: number; max_photos: number; max_active_offers: number }[] };
 const GSTIN = /^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z][1-9A-Z]Z[0-9A-Z]$/;
+/** "24 abcde-1234 f1z5" -> "24ABCDE1234F1Z5". */
+export function normalizeGst(value: unknown) {
+  return String(value ?? "").replace(/[\s-]/g, "").toUpperCase();
+}
 const to = (path: string) => `${ROUTES.owner}/${path}`;
 
 function money(value: number) {
@@ -27,8 +31,12 @@ function money(value: number) {
 /** Visit options, business email and GST number: shared by the wizard. */
 export function BusinessExtraFields({ business, emails = [] }: { business?: Partial<Business>; emails?: string[] }) {
   const { t } = useT();
+  // Keep exactly what was typed: changing the value while a phone keyboard is composing duplicates letters.
+  // Capitals are shown with CSS; spaces and dashes are removed when the form is checked and saved.
   const [gst, setGst] = useState(business?.gst_number ?? "");
-  const gstBad = gst.length > 0 && !GSTIN.test(gst.toUpperCase());
+  const [touched, setTouched] = useState(false);
+  const clean = normalizeGst(gst);
+  const gstBad = clean.length > 0 && (touched || clean.length >= 15) && !GSTIN.test(clean);
   return (
     <>
       <fieldset className="obVisits">
@@ -40,7 +48,8 @@ export function BusinessExtraFields({ business, emails = [] }: { business?: Part
       {emails.length > 0 && <datalist id="own-emails">{emails.map((value) => <option key={value} value={value} />)}</datalist>}
       <label>
         {t("ob.gst")}
-        <input name="gst_number" value={gst} maxLength={15} autoCapitalize="characters" onChange={(event) => setGst(event.target.value.toUpperCase())} aria-invalid={gstBad} />
+        <input name="gst_number" className="gstInput" value={gst} maxLength={24} autoCapitalize="characters" autoComplete="off" autoCorrect="off" spellCheck={false}
+          onChange={(event) => setGst(event.target.value)} onBlur={() => setTouched(true)} aria-invalid={gstBad} />
         <small className={gstBad ? "formError" : "odSmall"}>{t("ob.gstHint")}</small>
       </label>
     </>
@@ -131,7 +140,7 @@ export function OnboardingWizard({ owned }: DashData) {
   function saveDetails(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const form = new FormData(event.currentTarget);
-    const gst = String(form.get("gst_number") ?? "").trim().toUpperCase();
+    const gst = normalizeGst(form.get("gst_number"));
     if (gst && !GSTIN.test(gst)) { setError(t("ob.gstHint")); return; }
     if (!form.get("category_id")) { setError(t("ob.needCategory")); return; }
     if (!String(form.get("phone") ?? "").trim() && !String(form.get("whatsapp") ?? "").trim()) { setError(t("ob.needPhone")); return; }
