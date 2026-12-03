@@ -40,8 +40,10 @@ type AccountType = "resident" | "business_owner";
 type FieldErrors = Partial<Record<"name" | "email" | "password" | "form", string>>;
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 
-function EmailAuthForm({ signup, accountType, loginHref, onSuccess, onNoAccount }: {
+function EmailAuthForm({ signup, accountType, loginHref, forgot, onSuccess, onNoAccount }: {
   signup: boolean;
+  /** Show "Forgot password?" (login page, when the server can email reset links). */
+  forgot?: boolean;
   accountType: AccountType;
   loginHref: string;
   onSuccess: (result: LoginResult) => void;
@@ -127,6 +129,7 @@ function EmailAuthForm({ signup, accountType, loginHref, onSuccess, onNoAccount 
         {errors.password ? <small id="au-err-password" className="auErr" role="alert">{errors.password}</small>
           : signup && <small id="au-pw-hint" className="auHint">{t("au.passwordHint")}</small>}
       </label>
+      {!signup && forgot && <Link className="auForgot" to="/forgot-password">{t("au.forgot")}</Link>}
       {errors.form && <p className="auErr auErrForm" role="alert">{errors.form}</p>}
       <button type="submit" className="auSubmit" disabled={pending} aria-busy={pending}>
         {pending ? t("login.signingIn") : signup ? t("au.create") : t("auth.logIn")}
@@ -211,7 +214,7 @@ export function AuthPage({ mode }: { mode: "signup" | "login" }) {
           {config.data?.password_login && (
             <>
               <div className="auDivider"><span>{t("au.orEmail")}</span></div>
-              <EmailAuthForm signup={signup} accountType={accountType} loginHref={loginHref}
+              <EmailAuthForm signup={signup} accountType={accountType} loginHref={loginHref} forgot={Boolean(config.data?.password_reset)}
                 onSuccess={(result) => void done(result)} onNoAccount={() => setNoAccount(true)} />
             </>
           )}
@@ -227,7 +230,6 @@ export function AuthPage({ mode }: { mode: "signup" | "login" }) {
 
       <aside className="auAside" aria-hidden="true">
         <div className="auAsideInner">
-          <p className="auAsideKicker">{t("au.kicker")}</p>
           <h2>{t("au.asideTitle")}</h2>
           <ul>
             <li><BadgeCheck size={18} />{t("au.perk5")}</li>

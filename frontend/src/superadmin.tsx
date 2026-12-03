@@ -4,7 +4,7 @@ import { useState, type FormEvent, type ReactNode } from "react";
 import { apiGet, apiPost, apiPut, type Business, type PortalUser } from "./services/api";
 import { BusinessForm, CategoryManager, Shell, categoryDataFromForm } from "./App";
 import { coverFor } from "./covers";
-import { LeafMark } from "./logo";
+import { BrandMark, Wordmark } from "./logo";
 import { AdminInvoices, AdminPricing, type AdminPlan } from "./adminBilling";
 import { type Ticket } from "./support";
 import { AdminCatalog, AdminOverview, AdminUsers } from "./adminOverview";
@@ -22,7 +22,7 @@ import { ThemePicker } from "./theme";
 
 type Claim = { id: string; business_id: string; business: string; category: string; address: string; user: string; user_email: string; user_mobile: string; proof_path: string; created_at: string };
 type AdminBusiness = Business & { owner_name?: string; owner_email?: string };
-type Post = { id: string; business: string; title: string; body: string; status: string; created_at: string };
+type Post = { id: string; business: string; title: string; body: string; status: string; starts_on?: string | null; expires_on?: string | null; created_at: string };
 type PlanRequest = { id: string; business: string; requested_by: string; requested_plan: string; created_at: string };
 type Plan = AdminPlan;
 type Payment = { id: string; business: string; plan: string; amount_paise: number; gst_paise: number; method: string; status: string; paid_on: string; invoice: string };
@@ -109,7 +109,7 @@ export function SuperAdminDashboard({ user, onAuthChange }: { user?: PortalUser;
   if (!user?.is_superadmin) {
     return (
       <Shell user={user} onAuthChange={onAuthChange} bottomNav={null}>
-        <section className="section saGate"><LeafMark size={56} /><h1>Super admin only</h1><p className="mutedText">Sign in with an account that has the super admin role.</p>{!user && <a className="odBtn" href="/sobo/admin?dialog=login">Log in</a>}</section>
+        <section className="section saGate"><BrandMark size={56} /><h1>Super admin only</h1><p className="mutedText">Sign in with an account that has the super admin role.</p>{!user && <a className="odBtn" href="/sobo/admin?dialog=login">Log in</a>}</section>
       </Shell>
     );
   }
@@ -155,7 +155,7 @@ export function SuperAdminDashboard({ user, onAuthChange }: { user?: PortalUser;
     <Shell user={user} onAuthChange={onAuthChange} bottomNav={bottom} dashboard>
       <div className="odLayout saLayout">
         <aside className="odSide saSide" aria-label="Admin navigation">
-          <div className="saBrand"><LeafMark size={30} /><div><b>MySobo</b><span><Icon name="shield" size={13} />Admin Control</span></div></div>
+          <div className="saBrand"><BrandMark size={32} /><div><Wordmark size={14} /><span><Icon name="shield" size={13} />Admin Control</span></div></div>
           <nav>
             {SECTIONS.map((item) => (
               <Link key={item.path} to={to(item.path)} className={item === active ? "active" : ""} aria-current={item === active ? "page" : undefined} onClick={() => { setNotice(""); setError(""); }}>
@@ -169,7 +169,7 @@ export function SuperAdminDashboard({ user, onAuthChange }: { user?: PortalUser;
 
           {active.path === "" && (
             <>
-              <header className="saHead"><div><p className="odChip"><Icon name="shield" size={15} />South Bopal · Operations</p><h1>Welcome back{user.name ? `, ${user.name.split(" ")[0]}` : ""}</h1><p className="mutedText">Verify listings, review requests and keep the directory trustworthy.</p></div></header>
+              <header className="saHead"><div><h1>Welcome back{user.name ? `, ${user.name.split(" ")[0]}` : ""}</h1></div></header>
               <AdminOverview base={to} />
               <div className="odSplit">
                 <section className="odCard">
@@ -382,7 +382,7 @@ function Offers({ posts, run }: { posts: Post[]; run: Run }) {
   return (
     <>
       <SaHead title="Offers & promotions" copy="Approve owner offers before residents see them.">
-        <select className="odSelect" value={filter} onChange={(event) => setFilter(event.target.value)} aria-label="Filter"><option value="pending">Under review</option><option value="approved">Live & published</option><option value="rejected">Rejected</option><option value="">All</option></select>
+        <select className="odSelect" value={filter} onChange={(event) => setFilter(event.target.value)} aria-label="Filter"><option value="pending">Pending</option><option value="approved">Active</option><option value="rejected">Rejected</option><option value="">All</option></select>
       </SaHead>
       <section className="odCard">
         {rows.length ? (
@@ -390,17 +390,19 @@ function Offers({ posts, run }: { posts: Post[]; run: Run }) {
             {rows.map((post) => (
               <li key={post.id}>
                 <div className="saQueueMain">
-                  <p className="odEyebrow">{post.business}</p>
-                  <p className="odRowTitle">{post.title}</p>
-                  {post.body && <p className="odRowMeta">{post.body}</p>}
-                  <p className="odRowMeta">{when(post.created_at)}</p>
+                  <p className="odRowTitle">{post.title}<AdminOfferBadge post={post} /></p>
+                  <p className="odRowMeta">{post.business}</p>
+                  {post.body && <p className="odOfferBody">{post.body}</p>}
+                  <p className="odOfferValid"><Icon name="clock" size={14} />{post.starts_on || post.expires_on
+                    ? `${post.starts_on ? `From ${day(post.starts_on)}` : `Sent ${when(post.created_at)}`}${post.expires_on ? ` · till ${day(post.expires_on)}` : ""}`
+                    : `Sent ${when(post.created_at)} · no end date`}</p>
                 </div>
                 {post.status === "pending" ? (
                   <div className="saActions">
                     <button type="button" className="saBtn ok" onClick={() => run(() => apiPost("/admin/posts/", { post_id: post.id, decision: "approved" }), "Offer approved and published.")}><Icon name="check" size={15} />Approve</button>
                     <button type="button" className="saBtn dangerOutline" onClick={() => run(() => apiPost("/admin/posts/", { post_id: post.id, decision: "rejected" }), "Offer rejected.")}><Icon name="x" size={15} />Reject</button>
                   </div>
-                ) : <span className={`odBadge ${post.status === "approved" ? "ok" : "bad"}`}>{post.status === "approved" ? "Live & published" : "Rejected"}</span>}
+                ) : null}
               </li>
             ))}
           </ul>
@@ -408,6 +410,17 @@ function Offers({ posts, run }: { posts: Post[]; run: Run }) {
       </section>
     </>
   );
+}
+
+const day = (value: string) => new Date(`${value}T00:00:00`).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" });
+
+/** Same four states the owner sees: Pending, Active, Expired, Rejected. */
+function AdminOfferBadge({ post }: { post: Post }) {
+  const expired = Boolean(post.expires_on && post.expires_on < new Date().toISOString().slice(0, 10));
+  if (post.status === "approved" && expired) return <span className="odBadge muted">Expired</span>;
+  if (post.status === "approved") return <span className="odBadge ok">Active</span>;
+  if (post.status === "rejected") return <span className="odBadge bad">Rejected</span>;
+  return <span className="odBadge wait">Pending</span>;
 }
 
 function PlanRequests({ requests, run }: { requests: PlanRequest[]; run: Run }) {

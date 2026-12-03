@@ -1,41 +1,47 @@
 import { useId } from "react";
 
 /*
- * MySobo logo, "Rooted nearby": a neem leaf that is also a map pin. Its
- * centre vein is a street, and the marigold dot marks the spot.
- * Wordmark: "My" in italic serif, "Sobo" upright, then a marigold dot.
+ * MYSOBO logo: a map of the neighbourhood with a red pin, and the MYSOBO
+ * wordmark whose O is a pin. Files are built from the official artwork by
+ * scripts/make_brand.py. The dark theme uses the light-ink copies.
  */
 
-export function LeafMark({ size = 32, className = "" }: { size?: number; className?: string }) {
+const MARK_RATIO = 269 / 256;
+const WORD_RATIO = 501 / 96;
+
+function BrandImg({ name, height, width, onDark, className }: { name: string; height: number; width: number; onDark?: boolean; className: string }) {
+  const size = { width: Math.round(width), height: Math.round(height) };
+  if (onDark) return <img className={className} src={`/brand/${name}-dark.webp`} alt="" {...size} />;
   return (
-    <svg className={`leafMark ${className}`} viewBox="0 0 100 124" width={size * (100 / 124)} height={size} aria-hidden="true">
-      <path d="M50 3C57 13 91 22 93 52c2 27-25 47-43 63C32 99 5 79 7 52 9 22 43 13 50 3z" fill="#2B7A4B" />
-      <path d="M48 21c-4 25 6 46 2 92" fill="none" stroke="#EAF8ED" strokeWidth="4.2" strokeLinecap="round" />
-      <circle cx="50" cy="116" r="6.5" fill="#F2A33A" />
-    </svg>
+    <>
+      <img className={`${className} brandLight`} src={`/brand/${name}.webp`} alt="" {...size} />
+      <img className={`${className} brandDark`} src={`/brand/${name}-dark.webp`} alt="" {...size} />
+    </>
   );
 }
 
-export function Wordmark({ className = "" }: { className?: string }) {
-  return (
-    <span className={`wordmark ${className}`} lang="en">
-      <i>My</i>Sobo<b aria-hidden="true">.</b>
-    </span>
-  );
+/** The map mark on its own. `size` is its height in px. `onDark` forces the light-ink copy. */
+export function BrandMark({ size = 32, className = "", onDark = false }: { size?: number; className?: string; onDark?: boolean }) {
+  return <BrandImg name="mysobo-mark" height={size} width={size * MARK_RATIO} onDark={onDark} className={`brandMark ${className}`} />;
 }
 
-/** Horizontal lockup: leaf + MySobo. */
+/** The MYSOBO wordmark. `size` is its height in px. */
+export function Wordmark({ size = 18, className = "", onDark = false }: { size?: number; className?: string; onDark?: boolean }) {
+  return <BrandImg name="mysobo-wordmark" height={size} width={size * WORD_RATIO} onDark={onDark} className={`wordmark ${className}`} />;
+}
+
+/** Horizontal lockup: map mark + MYSOBO. */
 export function Logo({ size = 34, className = "" }: { size?: number; className?: string }) {
   return (
-    <span className={`logo ${className}`} style={{ fontSize: size }}>
-      <LeafMark size={size * 1.05} />
-      <Wordmark />
+    <span className={`logo ${className}`} role="img" aria-label="MYSOBO">
+      <BrandMark size={size} />
+      <Wordmark size={Math.round(size * 0.5)} />
     </span>
   );
 }
 
 /**
- * The leaf pin dropped on a small neighbourhood map, with a marigold pulse
+ * The MYSOBO pin dropped on a small neighbourhood map, with a marigold pulse
  * where it lands. Used on the welcome screen, sign-up header and home hero.
  */
 export function PinScene({ className = "" }: { className?: string }) {
@@ -63,7 +69,7 @@ export function PinScene({ className = "" }: { className?: string }) {
         <rect x="272" y="40" width="80" height="78" rx="12" />
         <rect x="276" y="176" width="78" height="76" rx="12" />
       </g>
-      {/* streets: the leaf's vein continues as a road */}
+      {/* streets: roads across the neighbourhood */}
       <g fill="none" stroke="#FFFFFF" strokeLinecap="round">
         <path d="M-10 140C70 118 150 160 210 146S320 112 370 128" strokeWidth="14" />
         <path d="M124 -10C134 70 112 150 130 270" strokeWidth="12" />
@@ -100,13 +106,12 @@ export function PinScene({ className = "" }: { className?: string }) {
         </ellipse>
       </g>
       <ellipse cx="180" cy="194" rx="26" ry="7" fill="#0F3A22" opacity=".16" />
-      {/* the leaf pin */}
+      {/* the MYSOBO pin */}
       <g>
         <animateTransform attributeName="transform" type="translate" values="0 0;0 -7;0 0" dur="3.2s" repeatCount="indefinite" />
-        <g transform="translate(134 85) scale(.92)" filter={`url(#${shadow})`}>
-          <path d="M50 3C57 13 91 22 93 52c2 27-25 47-43 63C32 99 5 79 7 52 9 22 43 13 50 3z" fill="#2B7A4B" />
-          <path d="M48 21c-4 25 6 46 2 92" fill="none" stroke="#EAF8ED" strokeWidth="4.2" strokeLinecap="round" />
-          <circle cx="50" cy="116" r="7" fill="#F2A33A" stroke="#fff" strokeWidth="2.5" />
+        <g transform="translate(146 92) scale(.68)" filter={`url(#${shadow})`}>
+          <path d="M50 4C26 4 8 22 8 45c0 30 42 98 42 98s42-68 42-98C92 22 74 4 50 4z" fill="#E82021" />
+          <circle cx="50" cy="44" r="15" fill="#FFFFFF" />
         </g>
       </g>
     </svg>

@@ -1,13 +1,32 @@
 """A small, dependency-free PDF writer for MYSOBO invoices.
 
-Every invoice carries the official SOBO leaf logo (the same vector shape as
-``LeafMark`` in ``frontend/src/logo.tsx``), drawn as PDF paths so it stays
-sharp at any zoom level and when printed.
+Every invoice carries the official MYSOBO logo: the map mark and the
+wordmark, embedded as images with transparency (billing/assets, built by
+``frontend/scripts/make_brand.py`` from the official artwork).
 
 The standard PDF fonts have no rupee sign, so amounts use "Rs.". Text is
 limited to Latin-1; anything else is replaced with "?". Text widths use the
 real Helvetica metrics, so right-aligned numbers line up exactly.
 """
+
+import functools
+import pathlib
+import zlib
+
+ASSETS = pathlib.Path(__file__).resolve().parent / "assets"
+LOGO_IMAGES = {"ImMark": "mysobo-mark.png", "ImWord": "mysobo-wordmark.png"}
+
+
+@functools.lru_cache(maxsize=None)
+def _image(name):
+    """(width, height, compressed RGB, compressed alpha) for a logo PNG."""
+    from PIL import Image
+
+    with Image.open(ASSETS / LOGO_IMAGES[name]) as source:
+        img = source.convert("RGBA")
+    rgb, alpha = img.convert("RGB").tobytes(), img.getchannel("A").tobytes()
+    return img.width, img.height, zlib.compress(rgb, 9), zlib.compress(alpha, 9)
+
 
 # Brand palette (see "MySobo brand colours (recommended)").
 BRAND = (0.169, 0.478, 0.294)       # Leaf Green #2B7A4B
@@ -159,45 +178,46 @@ class _Page:
         self.color(rgb, stroke=True)
         self.ops.append(f"{width} w {x1:.2f} {y1:.2f} m {x2:.2f} {y2:.2f} l S")
 
-    def leaf(self, x, top, height, leaf=BRAND, vein=MINT, dot=MARIGOLD):
-        """The SOBO leaf-pin logo (SVG viewBox 0 0 100 124) with its top-left corner at (x, top)."""
-        s = height / 124
+    def image(self, name, x, bottom, height):
+        """A logo image (LOGO_IMAGES) with its bottom-left corner at (x, bottom). Returns its width."""
+        w, h, _, _ = _image(name)
+        width = height * w / h
+        self.ops.append(f"q {width:.2f} 0 0 {height:.2f} {x:.2f} {bottom:.2f} cm /{name} Do Q")
+        return width
 
-        def p(px, py):
-            return f"{x + px * s:.2f} {top - py * s:.2f}"
+    def mark(self, x, top, height):
+        """The MYSOBO map mark with its top-left corner at (x, top)."""
+        return self.image("ImMark", x, top - height, height)
 
-        self.color(leaf)
-        self.ops.append(
-            f"{p(50, 3)} m {p(57, 13)} {p(91, 22)} {p(93, 52)} c "
-            f"{p(95, 79)} {p(68, 99)} {p(50, 115)} c "
-            f"{p(32, 99)} {p(5, 79)} {p(7, 52)} c "
-            f"{p(9, 22)} {p(43, 13)} {p(50, 3)} c h f"
-        )
-        self.color(vein, stroke=True)
-        self.ops.append(f"{4.2 * s:.2f} w 1 J {p(48, 21)} m {p(44, 46)} {p(54, 67)} {p(50, 113)} c S 0 J")
-        self.circle(x + 50 * s, top - 116 * s, 6.5 * s, dot)
-
-    def wordmark(self, x, baseline, size, rgb=INK):
-        """'MYSOBO.' brand name with the marigold dot."""
-        self.color(rgb)
-        self.ops.append(f"BT /F3 {size} Tf {x:.2f} {baseline:.2f} Td (MYSOBO) Tj ET")
-        x += 4.445 * size  # Times-Bold "MYSOBO"
-        self.color(MARIGOLD)
-        self.ops.append(f"BT /F3 {size} Tf {x:.2f} {baseline:.2f} Td (.) Tj ET")
+    def wordmark(self, x, bottom, height):
+        """The MYSOBO wordmark (its O is the red pin)."""
+        return self.image("ImWord", x, bottom, height)
 
 
 def _build(content, title="Invoice"):
     stream = content.encode("latin-1")
+    names = [n for n in LOGO_IMAGES if f"/{n} Do" in content]
+    first = 9  # image objects follow the 8 fixed objects; Info comes last
+    xobjects = " ".join(f"/{n} {first + 2 * i} 0 R" for i, n in enumerate(names))
+    images = []
+    for i, n in enumerate(names):
+        w, h, rgb, alpha = _image(n)
+        smask = f"/SMask {first + 2 * i + 1} 0 R "
+        for data, space, extra in ((rgb, "DeviceRGB", smask), (alpha, "DeviceGray", "")):
+            head = (f"<< /Type /XObject /Subtype /Image /Width {w} /Height {h} /ColorSpace /{space} "
+                    f"/BitsPerComponent 8 /Filter /FlateDecode {extra}/Length {len(data)} >>\nstream\n")
+            images.append(head.encode("latin-1") + data + b"\nendstream")
     objects = [
         b"<< /Type /Catalog /Pages 2 0 R >>",
         b"<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
         f"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 {PAGE_W} {PAGE_H}] /Contents 4 0 R "
-        "/Resources << /Font << /F1 5 0 R /F2 6 0 R /F3 7 0 R /F4 8 0 R >> >> >>".encode("latin-1"),
+        f"/Resources << /Font << /F1 5 0 R /F2 6 0 R /F3 7 0 R /F4 8 0 R >> /XObject << {xobjects} >> >> >>".encode("latin-1"),
         f"<< /Length {len(stream)} >>\nstream\n".encode("latin-1") + stream + b"\nendstream",
         b"<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>",
         b"<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>",
         b"<< /Type /Font /Subtype /Type1 /BaseFont /Times-Bold /Encoding /WinAnsiEncoding >>",
         b"<< /Type /Font /Subtype /Type1 /BaseFont /Times-BoldItalic /Encoding /WinAnsiEncoding >>",
+        *images,
         f"<< /Title ({_text(title)}) /Author (MYSOBO) /Creator (MYSOBO billing) >>".encode("latin-1"),
     ]
     out = bytearray(b"%PDF-1.4\n%\xe2\xe3\xcf\xd3\n")
@@ -262,11 +282,9 @@ def invoice_pdf(invoice):
 
     # ---- Header: official logo lockup (left), document title + status (right).
     top = PAGE_H - 40
-    page.round_rect(left, top - 54, 54, 54, 14, fill=MINT)
-    logo_h = 40
-    page.leaf(left + 27 - logo_h * (100 / 124) / 2, top - 7, logo_h)
-    page.wordmark(left + 68, top - 28, 21, rgb=BRAND_DEEP)
-    page.text(left + 69, top - 45, "South Bopal, in one place", size=8.5, rgb=MUTED)
+    mark_w = page.mark(left, top, 54)
+    page.wordmark(left + mark_w + 12, top - 31, 19)
+    page.text(left + mark_w + 13, top - 45, "South Bopal, in one place", size=8.5, rgb=MUTED)
 
     if invoice.status == "paid":
         title = "TAX INVOICE" if seller_gstin else "INVOICE"
@@ -406,7 +424,7 @@ def invoice_pdf(invoice):
 
     # ---- Footer.
     page.line(left, 74, right, 74, MINT_LINE, 0.8)
-    page.leaf(left, 62, 18)
+    page.mark(left, 61, 16)
     page.text(left + 20, 49, "Thank you for growing with MYSOBO.", size=9, bold=True, rgb=BRAND_DEEP)
     page.text(right, 49, "Computer-generated invoice. No signature required.", size=7.5, rgb=MUTED, right=True)
     footer = "  |  ".join(v for v in (seller, seller_address, seller_email or "mysobo.vercel.app") if v)

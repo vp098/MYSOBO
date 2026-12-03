@@ -1202,12 +1202,10 @@ button, .button, .smallButton, .statusPill, .subcategoryChip, .kindTabs button, 
 
 /* ---------- Calendly-style splash, welcome and sign-up ---------- */
 .obSplash { align-items: center; justify-content: center; gap: 18px; background: var(--card); }
-.obSplash img { border-radius: 12px; box-shadow: 0 12px 32px rgba(15, 58, 34, .14); animation: obPop var(--motion-long) var(--ease-emphasized-decelerate); }
 .obSplash .brand { font-size: 34px; }
 @keyframes obPop { from { transform: scale(.86); opacity: 0; } to { transform: none; opacity: 1; } }
 .obWelcome2 { background: #FBFCFB; }
 .obLogo { display: inline-flex; align-items: center; gap: 8px; font-size: 26px; }
-.obLogo img { border-radius: 9px; }
 .obCopy { position: relative; z-index: 1; display: grid; gap: 14px; padding: 28px 24px 0; }
 .obCopy h1 { margin: 0 0 18px; font-family: var(--font-display); font-size: 42px; font-weight: 700; line-height: 1.12; color: var(--on-surface); letter-spacing: -.01em; }
 .obCopy h1 span { color: var(--primary); }
@@ -1242,24 +1240,19 @@ button, .button, .smallButton, .statusPill, .subcategoryChip, .kindTabs button, 
   .authScreen.modalCard { width: 100%; max-width: none; }
 }
 
-/* ---------- MySobo logo: neem-leaf pin + wordmark ---------- */
-.logo { display: inline-flex; align-items: center; gap: .32em; line-height: 1; }
-.leafMark { display: block; flex: none; }
-.wordmark { font-family: "Playfair Display", Rasa, Georgia, serif; font-weight: 700; color: var(--primary); letter-spacing: -.02em; line-height: 1; white-space: nowrap; }
-.wordmark i { font-style: italic; margin-right: -.04em; }
-.wordmark b { color: var(--marigold); font-weight: 700; margin-left: .02em; }
-.brand .logo { font-size: 30px; }
+/* ---------- MYSOBO logo: map mark + wordmark (images from scripts/make_brand.py) ---------- */
+.logo { display: inline-flex; align-items: center; gap: 8px; line-height: 1; }
+.brandMark, .wordmark { display: block; flex: none; max-width: none; }
+.brandMark.brandDark, .wordmark.brandDark { display: none; }
+:root[data-theme="dark"] .brandMark.brandLight, :root[data-theme="dark"] .wordmark.brandLight { display: none; }
+:root[data-theme="dark"] .brandMark.brandDark, :root[data-theme="dark"] .wordmark.brandDark { display: block; }
 .topbar .brand { align-items: center; }
-.obLogo { font-size: 28px; }
 .obSplash { gap: 14px; }
 .obSplashLeaf { animation: obPop var(--motion-long) var(--ease-emphasized-decelerate); }
-.obSplashWord { font-size: 46px; }
 .obTagline { margin: 0; color: var(--on-primary-container); font-size: 17px; }
-.authBrand .logo { font-size: 36px; }
 .authLogo { display: block; margin: 0 0 12px; }
 .odAuthCard > svg { margin-bottom: 4px; }
 @media (max-width: 680px) {
-  .brand .logo { font-size: 26px; }
 }
 
 /* ---------- Leaf-pin scene: welcome, sign-up, home ---------- */
@@ -1491,7 +1484,7 @@ button, .button, .smallButton, .statusPill, .subcategoryChip, .kindTabs button, 
 .saGate { display: grid; justify-items: center; gap: 12px; padding: 64px 16px; text-align: center; }
 .saGate h1 { margin: 0; font-family: var(--font-display); }
 .saBrand { display: flex; align-items: center; gap: 10px; margin: 2px 8px 18px; }
-.saBrand b { display: block; font-family: "Playfair Display", Rasa, serif; font-size: 22px; color: var(--primary); line-height: 1; }
+.saBrand .wordmark { margin-bottom: 2px; }
 .saBrand span { display: inline-flex; align-items: center; gap: 4px; margin-top: 4px; padding: 2px 8px; border-radius: 999px; background: var(--green-20); color: white; font-family: var(--font-ui); font-size: 11px; font-weight: 700; }
 .saSide nav { display: grid; gap: 2px; }
 .saSide nav a { min-height: 40px; font-size: 14px; }
@@ -2453,7 +2446,7 @@ a.sorbStopInner:focus-visible .sorbLabel { box-shadow: 0 0 0 2px var(--primary);
 .sorb:hover .sorbRing, .sorb:hover .sorbStopInner, .sorb:focus-within .sorbRing, .sorb:focus-within .sorbStopInner { animation-play-state: paused; }
 .sorbCore { position: absolute; left: 50%; top: 50%; display: grid; place-items: center; width: 27%; aspect-ratio: 1; border-radius: 50%; background: var(--card); transform: translate(-50%, -50%);
   box-shadow: 0 0 0 10px rgba(234, 248, 237, .9), 0 0 0 11px rgba(43, 122, 75, .14), 0 22px 48px rgba(15, 58, 34, .16); }
-.sorbCore .leafMark { position: relative; z-index: 1; width: auto; height: 52%; }
+.sorbCore .brandMark { position: relative; z-index: 1; width: auto; height: 52%; }
 .sorbCorePulse { position: absolute; inset: -11px; border-radius: 50%; border: 1.5px solid rgba(242, 163, 58, .55); animation: sorbPulse 3.6s ease-out infinite; }
 @keyframes sorbSpin { to { transform: rotate(360deg); } }
 @keyframes sorbSpinBack { from { transform: translate(-50%, calc(var(--sorb-icon) / -2)) rotate(0deg); } to { transform: translate(-50%, calc(var(--sorb-icon) / -2)) rotate(-360deg); } }
@@ -2605,8 +2598,8 @@ a.sorbStopInner:focus-visible .sorbLabel { box-shadow: 0 0 0 2px var(--primary);
 @media (max-width: 760px) {
   :root { --topbar-h: 60px; }
   .topbar { height: var(--topbar-h); min-height: 0; flex-wrap: nowrap; padding: 0 12px; gap: 6px; }
-  .topbar .logo { font-size: 24px !important; }
-  .topbar .logo svg { width: 24px; height: 24px; }
+  .topbar .logo .brandMark { width: auto; height: 26px; }
+  .topbar .logo .wordmark { width: auto; height: 14px; }
   .topbar .topNav { display: none; }
   .acctName { display: none; }
   .navInstall span { display: none; }
@@ -2934,7 +2927,7 @@ table.srOnly { display: block; max-width: 1px; max-height: 1px; }
   .navInstall, .ntBell { width: 40px; height: 40px; }
 }
 @media (max-width: 374px) {
-  .topbar .brand .wordmark { display: none; }
+  .topbar .brand .wordmark, :root[data-theme="dark"] .topbar .brand .wordmark.brandDark { display: none; }
 }
 /* Search bars: an <input> has a built-in ~20-character width that stopped the
    bar shrinking on small phones; width 0 + flex lets it fill what is left. */
@@ -3333,10 +3326,6 @@ body { font-family: var(--font-body); -webkit-font-smoothing: antialiased; }
 h1, h2, h3 { letter-spacing: -.01em; }
 :lang(gu) h1, :lang(gu) h2, :lang(gu) h3, :lang(hi) h1, :lang(hi) h2, :lang(hi) h3 { letter-spacing: 0; }
 
-/* Logo wordmark in the same typeface: calm, not decorative */
-.wordmark { font-family: var(--font-display); font-weight: 700; letter-spacing: -.01em; }
-.wordmark i { font-style: normal; margin-right: 0; }
-.wordmark b { color: var(--primary); }
 
 /* Buttons: rectangles with small corners; chips stay round */
 .button, .smallButton, .odBtn, .obBtn, .installButton, .ssGo, .search button, .landBtn, .lnBtn, .auSubmit, .auNoAccountCta, .acctButton, .navPrimary, .navGhost, .lvBtn, .bizAct { border-radius: 8px; }
@@ -3627,3 +3616,101 @@ code, .invTable code, .odTable code { font-family: var(--font-mono); font-size: 
 .odMain .ptTable thead th { font-weight: 600; }
 /* The More sheet has its own Help & support item: hide the floating help button while it is open */
 body:has(.odSheet) .spFab { display: none; }
+
+/* =====================================================================
+   Controls, v2 (Dec 2026). Type stays as set in the editorial layer above
+   (Newsreader headings, Hanken Grotesk text, Hind Vadodara / Hind).
+   --font-sans is an alias for the body font, used by the controls below.
+   ===================================================================== */
+:root { --font-sans: var(--font-body); }
+:lang(en) .odBtn.outline, :lang(en) .odBtn.ghost { text-transform: none; letter-spacing: 0; font-size: 14px; }
+
+/* Admin home header: plain heading, no pattern or tinted block */
+.saHead { padding: 4px 0 0; border-radius: 0; background: none; background-image: none; box-shadow: none; }
+.saHead h1 { margin: 0 0 4px; font-size: 28px; }
+
+/* Listing modal: category as a quiet line under the name */
+.listingCat { margin: 2px 0 0; color: var(--on-surface-variant); font-size: 14px; }
+
+/* Offer cards (owner and admin): title + status, business, text, validity */
+.odOffers li { display: grid; gap: 6px; padding: 16px; background: var(--card); }
+.odOfferTop { align-items: flex-start; }
+.odOfferTop h3 { margin: 0; font-size: 16px; font-weight: 600; line-height: 1.35; }
+.odOfferBiz { color: var(--on-surface-variant); font-size: 13.5px; }
+.odOffers p.odOfferBody, .saQueue .odOfferBody { margin: 0; color: var(--on-surface); font-size: 14px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.odOfferValid { display: flex; align-items: center; gap: 6px; margin: 2px 0 0; color: var(--on-surface-variant); font-size: 13px; }
+.odOffers .apActions { margin-top: 6px; }
+.saQueue .odRowTitle .odBadge { margin-left: 2px; }
+
+/* Dropdowns: same font, height and border as inputs, one quiet chevron */
+html select:not([multiple]) {
+  -webkit-appearance: none; appearance: none;
+  padding-right: 36px;
+  font-family: var(--font-sans); font-size: 15px; line-height: 1.3;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' fill='none' stroke='%235E6366' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m4 6 4 4 4-4'/%3E%3C/svg%3E");
+  background-repeat: no-repeat; background-position: right 12px center; background-size: 16px;
+  cursor: pointer;
+}
+html[data-theme="dark"] select:not([multiple]) {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' fill='none' stroke='%23A7ADB0' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m4 6 4 4 4-4'/%3E%3C/svg%3E");
+}
+html select:not([multiple]):focus-visible { outline: 2px solid var(--primary); outline-offset: 1px; }
+select option { font-family: var(--font-sans); color: var(--on-surface); background: var(--card); }
+.odSelect.small { padding-right: 30px; background-position: right 8px center; }
+.areaPick select:not([multiple]) { padding-right: 22px; background-position: right 2px center; }
+
+/* Listing cards: name, verification status, one line */
+.bizList { margin: 24px 0 0; padding: 0; list-style: none; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 12px; }
+.bizList > li { min-width: 0; }
+.bizCardPlain { display: grid; gap: 6px; height: 100%; padding: 16px; border: 1px solid var(--outline-variant); border-radius: 10px; background: var(--card); color: var(--on-surface); text-decoration: none; transition: border-color var(--motion-short, .15s) ease; }
+.bizCardPlain:hover { border-color: var(--on-surface-variant); }
+.bizCardPlain:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+.bizName { font-size: 16.5px; font-weight: 600; line-height: 1.3; overflow-wrap: anywhere; }
+.bizStatus { display: inline-flex; align-items: center; gap: 5px; color: var(--on-surface-variant); font-size: 13px; font-weight: 500; }
+.bizStatus.ok { color: var(--primary); }
+.bizLine { overflow: hidden; color: var(--on-surface-variant); font-size: 14px; line-height: 1.45; white-space: nowrap; text-overflow: ellipsis; }
+@media (prefers-reduced-motion: reduce) { .bizCardPlain { transition: none; } }
+
+/* Admin home: ten equal cards, 4 per row; the last two share the third row */
+.aoGrid { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+.aoGrid > .aoPanel:nth-child(n + 9) { grid-column: span 2; }
+.aoPanel { gap: 10px; padding: 18px; border: 1px solid var(--outline-variant); border-radius: 10px; box-shadow: none; transition: border-color .15s ease; }
+.aoPanel:hover { border-color: var(--on-surface-variant); box-shadow: none; }
+.aoPanel:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+.aoPanel.alert { box-shadow: none; }
+.aoTitle { gap: 10px; font-family: var(--font-sans); font-size: 15px; font-weight: 600; color: var(--on-surface); }
+.aoTitle svg { flex: none; color: var(--on-surface-variant); }
+.aoPanel.alert .aoTitle::after { content: ""; width: 7px; height: 7px; margin-left: auto; border-radius: 50%; background: var(--marigold); }
+.aoLead strong { font-family: var(--font-sans); font-size: 28px; font-weight: 600; letter-spacing: -.01em; font-variant-numeric: tabular-nums; }
+.aoPanel dl { gap: 6px; padding-top: 10px; border-top: 1px solid var(--outline-variant); }
+.aoPanel dd { font-weight: 600; font-variant-numeric: tabular-nums; }
+.aoMeta { margin: 0 0 12px; }
+@media (max-width: 1100px) {
+  .aoGrid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .aoGrid > .aoPanel:nth-child(n + 9) { grid-column: auto; }
+}
+@media (max-width: 560px) { .aoGrid { grid-template-columns: minmax(0, 1fr); } }
+@media (prefers-reduced-motion: reduce) { .aoPanel { transition: none; } }
+
+/* Draft restored after a refresh */
+.draftNote { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0 0 4px; padding: 8px 12px; border: 1px solid var(--outline-variant); border-radius: 8px; color: var(--on-surface-variant); font-size: 13.5px; }
+.gstInput { text-transform: uppercase; }
+
+/* Forgot / reset password: the sign-in layout without the side panel. */
+.auPage.auPageSingle { grid-template-columns: minmax(0, 1fr); }
+a.auSubmit { display: flex; align-items: center; justify-content: center; text-decoration: none; }
+.auForgot { align-self: flex-end; margin-top: -6px; color: var(--primary); font-size: 14px; font-weight: 600; text-decoration: none; }
+.auForgot:hover { text-decoration: underline; }
+.auNotice { display: flex; gap: 10px; align-items: flex-start; margin: 0; padding: 12px 14px; border: 1px solid var(--outline-variant); border-radius: 8px; color: var(--on-surface); font-size: 14.5px; line-height: 1.5; }
+.auNotice svg { flex: none; color: var(--primary); }
+
+/* New-notification popup (top right; full width on phones). */
+.ntToast { position: fixed; right: 16px; top: calc(var(--topbar-h, 64px) + 8px); z-index: 59; display: flex; align-items: flex-start; gap: 10px; width: min(380px, calc(100vw - 24px)); padding: 14px 40px 14px 14px; border: 1px solid var(--outline-variant); border-radius: 8px; background: var(--card); color: var(--on-surface); animation: apIn .2s ease-out; }
+.ntToast > svg { flex: none; margin-top: 2px; color: var(--primary); }
+.ntToastText { display: grid; gap: 2px; min-width: 0; flex: 1; font-size: 14px; line-height: 1.4; }
+.ntToastText span { color: var(--on-surface-variant); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.ntToast .odBtn { flex: none; align-self: center; }
+.ntToastClose { position: absolute; top: 8px; right: 8px; display: grid; place-items: center; width: 28px; height: 28px; border: 0; border-radius: 6px; background: transparent; color: var(--on-surface-variant); cursor: pointer; }
+.ntToastClose:hover { background: var(--surface-container, rgba(0,0,0,.05)); }
+@media (max-width: 720px) { .ntToast { left: 12px; right: 12px; width: auto; } }
+@media (prefers-reduced-motion: reduce) { .ntToast { animation: none; } }

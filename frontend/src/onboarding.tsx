@@ -1,4 +1,4 @@
-import { LeafMark, Logo, PinScene, Wordmark } from "./logo";
+import { BrandMark, Logo, PinScene, Wordmark } from "./logo";
 import { useEffect, useState } from "react";
 import { LanguageSwitch, useT } from "./i18n";
 
@@ -38,8 +38,8 @@ export function Onboarding({ onDone }: { onDone: (next: OnboardingNext) => void 
   if (splash) {
     return (
       <div className="ob obSplash" role="dialog" aria-modal="true" aria-label="MySobo">
-        <LeafMark size={120} className="obSplashLeaf" />
-        <Wordmark className="obSplashWord" />
+        <BrandMark size={132} className="obSplashLeaf" />
+        <Wordmark size={34} className="obSplashWord" />
         <p className="obTagline">{t("brand.tagline")}</p>
       </div>
     );

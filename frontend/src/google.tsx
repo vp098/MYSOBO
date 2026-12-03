@@ -20,7 +20,7 @@ declare global {
   interface Window { google?: { accounts: { id: GoogleId } } }
 }
 
-export type AuthConfig = { google_client_id: string; google_enabled: boolean; password_login: boolean };
+export type AuthConfig = { google_client_id: string; google_enabled: boolean; password_login: boolean; password_reset?: boolean };
 
 export function useAuthConfig() {
   return useQuery({

@@ -7,6 +7,7 @@ import { BusinessForm, categoryDataFromForm, type BusinessFormDefaults, type Own
 import { clearDraftPhotos, loadDraftPhotos, saveDraftPhotos } from "./draftPhotos";
 import { Icon, OfferBadge, PageHead, StateBadge, listingState, useDate, type DashData, type OwnerPost, type PlanKey } from "./owner";
 import { ME_KEY, ROUTES } from "./session";
+import { DraftNote, useFormDraft } from "./formDraft";
 import { OwnerPayments, PayInvoiceButton, PayNoteBanner, type PayNote } from "./payments";
 
 /*
@@ -17,6 +18,10 @@ import { OwnerPayments, PayInvoiceButton, PayNoteBanner, type PayNote } from "./
 
 type PublicPlans = { gst_percent: number; plans: { plan: PlanKey; monthly_price: number; monthly_total: number; max_photos: number; max_active_offers: number }[] };
 const GSTIN = /^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z][1-9A-Z]Z[0-9A-Z]$/;
+/** "24 abcde-1234 f1z5" -> "24ABCDE1234F1Z5". */
+export function normalizeGst(value: unknown) {
+  return String(value ?? "").replace(/[\s-]/g, "").toUpperCase();
+}
 const to = (path: string) => `${ROUTES.owner}/${path}`;
 
 function money(value: number) {
@@ -26,8 +31,12 @@ function money(value: number) {
 /** Visit options, business email and GST number: shared by the wizard. */
 export function BusinessExtraFields({ business, emails = [] }: { business?: Partial<Business>; emails?: string[] }) {
   const { t } = useT();
+  // Keep exactly what was typed: changing the value while a phone keyboard is composing duplicates letters.
+  // Capitals are shown with CSS; spaces and dashes are removed when the form is checked and saved.
   const [gst, setGst] = useState(business?.gst_number ?? "");
-  const gstBad = gst.length > 0 && !GSTIN.test(gst.toUpperCase());
+  const [touched, setTouched] = useState(false);
+  const clean = normalizeGst(gst);
+  const gstBad = clean.length > 0 && (touched || clean.length >= 15) && !GSTIN.test(clean);
   return (
     <>
       <fieldset className="obVisits">
@@ -39,7 +48,8 @@ export function BusinessExtraFields({ business, emails = [] }: { business?: Part
       {emails.length > 0 && <datalist id="own-emails">{emails.map((value) => <option key={value} value={value} />)}</datalist>}
       <label>
         {t("ob.gst")}
-        <input name="gst_number" value={gst} maxLength={15} autoCapitalize="characters" onChange={(event) => setGst(event.target.value.toUpperCase())} aria-invalid={gstBad} />
+        <input name="gst_number" className="gstInput" value={gst} maxLength={24} autoCapitalize="characters" autoComplete="off" autoCorrect="off" spellCheck={false}
+          onChange={(event) => setGst(event.target.value)} onBlur={() => setTouched(true)} aria-invalid={gstBad} />
         <small className={gstBad ? "formError" : "odSmall"}>{t("ob.gstHint")}</small>
       </label>
     </>
@@ -130,7 +140,7 @@ export function OnboardingWizard({ owned }: DashData) {
   function saveDetails(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const form = new FormData(event.currentTarget);
-    const gst = String(form.get("gst_number") ?? "").trim().toUpperCase();
+    const gst = normalizeGst(form.get("gst_number"));
     if (gst && !GSTIN.test(gst)) { setError(t("ob.gstHint")); return; }
     if (!form.get("category_id")) { setError(t("ob.needCategory")); return; }
     if (!String(form.get("phone") ?? "").trim() && !String(form.get("whatsapp") ?? "").trim()) { setError(t("ob.needPhone")); return; }
@@ -418,6 +428,8 @@ export function OffersManager({ owned, posts, perform }: DashData) {
   const [editing, setEditing] = useState<OwnerPost | null>(null);
   const [filter, setFilter] = useState<OfferFilter>("all");
   const [formKey, setFormKey] = useState(0);
+  // A new offer survives a refresh; editing an existing one starts from the saved offer.
+  const offerDraft = useFormDraft(editing ? null : "mysobo-draft-offer");
   const today = new Date().toISOString().slice(0, 10);
   const nameOf = (id: string) => owned.find((item) => item.id === id)?.name ?? "";
   const shown = posts.filter((post) => filter === "all" || offerState(post) === filter)
@@ -437,7 +449,7 @@ export function OffersManager({ owned, posts, perform }: DashData) {
         if (cause instanceof ApiError && cause.status === 409) throw new Error(t("of.limitReached"));
         throw cause;
       }), t("owner.offerSent"));
-    if (ok !== null) { setEditing(null); setFormKey((key) => key + 1); }
+    if (ok !== null) { if (!editing) offerDraft.clear(); setEditing(null); setFormKey((key) => key + 1); }
   }
 
   return (
@@ -447,7 +459,8 @@ export function OffersManager({ owned, posts, perform }: DashData) {
         <section className="odCard">
           <h2>{editing ? t("of.edit") : t("owner.postOffer")}</h2>
           {owned.length ? (
-            <form key={`${formKey}-${editing?.id ?? "new"}`} className="stackForm" onSubmit={submit}>
+            <form ref={offerDraft.bind} key={`${formKey}-${editing?.id ?? "new"}`} className="stackForm" onSubmit={submit}>
+              {!editing && <DraftNote show={offerDraft.restored} onDiscard={offerDraft.discard} />}
               {!editing && <label>{t("owner.business")} *<select name="business_id" required defaultValue={owned.length === 1 ? owned[0].id : ""}><option value="">{t("owner.chooseListing")}</option>{owned.map((item) => <option value={item.id} key={item.id}>{item.name}</option>)}</select></label>}
               <label>{t("owner.offerTitle")} *<input name="title" required maxLength={200} defaultValue={editing?.title} placeholder={t("od.offerTitlePh")} /></label>
               <label>{t("owner.details")} *<textarea name="body" required rows={4} defaultValue={editing?.body} placeholder={t("od.offerBodyPh")} /></label>
@@ -476,10 +489,11 @@ export function OffersManager({ owned, posts, perform }: DashData) {
             <ul className="odOffers">
               {shown.map((post) => (
                 <li key={post.id}>
-                  <div className="odOfferTop"><p className="odEyebrow">{nameOf(post.business)}</p><OfferBadge post={post} /></div>
-                  <h3>{post.title}</h3>
-                  {post.body && <p>{post.body}</p>}
-                  <p className="odRowMeta">
+                  <div className="odOfferTop"><h3>{post.title}</h3><OfferBadge post={post} /></div>
+                  <p className="odOfferBiz">{nameOf(post.business)}</p>
+                  {post.body && <p className="odOfferBody">{post.body}</p>}
+                  <p className="odOfferValid">
+                    <Icon name="clock" size={14} />
                     {post.starts_on ? t("of.from", { date: date(post.starts_on) }) : t("od.submittedOn", { date: date(post.created_at) })}
                     {post.expires_on ? ` · ${t("r3.until", { date: date(post.expires_on) })}` : ""}
                   </p>

@@ -1171,6 +1171,12 @@ class PhaseCOwnerTests(TestCase):
         self.business.refresh_from_db()
         self.assertTrue(self.business.home_visit)
         self.assertEqual(self.business.gst_number, "24ABCDE1234F1Z5")
+        spaced = self.client.patch(f"/api/businesses/{self.business.id}/", {"gst_number": "24 abcde-1234 f1z5"}, format="json")
+        self.assertEqual(spaced.status_code, 200, spaced.content)
+        self.business.refresh_from_db()
+        self.assertEqual(self.business.gst_number, "24ABCDE1234F1Z5")
+        cleared = self.client.patch(f"/api/businesses/{self.business.id}/", {"gst_number": ""}, format="json")
+        self.assertEqual(cleared.status_code, 200, cleared.content)
         bad = self.client.patch(f"/api/businesses/{self.business.slug}/", {"gst_number": "123"}, format="json")
         self.assertEqual(bad.status_code, 400)
         self.business.hidden = False

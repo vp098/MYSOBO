@@ -1,6 +1,6 @@
-import { LeafMark, Logo, PinScene } from "./logo";
+import { Logo } from "./logo";
 import { IconBadge } from "./iconBadge";
-import { Heart, LockKeyhole, SearchX } from "lucide-react";
+import { BadgeCheck, Heart, LockKeyhole, SearchX } from "lucide-react";
 import { Link, Navigate, Route, Routes, useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Suspense, lazy, useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
@@ -39,6 +39,7 @@ import { BizCoverImage, CategoryGlyph } from "./plainCover";
 import { Onboarding, shouldOnboard } from "./onboarding";
 import { fadeUp, stagger } from "./hub";
 import { motion, useReducedMotion } from "framer-motion";
+import { ForgotPasswordPage, ResetPasswordPage } from "./passwordReset";
 import { AuthPage, loginPath, useLegacyLoginRedirect } from "./auth";
 import { AccountMenu } from "./accountMenu";
 import { SmartSearch } from "./smartSearch";
@@ -184,95 +185,33 @@ function useSavedSet() {
   return { signedIn, saved: new Set((data ?? []).map((item) => item.id)) };
 }
 
+/**
+ * Listing cards: name, verification status and one line about the business.
+ * Phone, WhatsApp, saving and reviews live on the business page.
+ */
 export function BusinessCards({ businesses }: { businesses: Business[] }) {
-  const navigate = useNavigate();
-  const queryClient = useQueryClient();
-  const [params, setParams] = useSearchParams();
-  const { signedIn, saved } = useSavedSet();
   const { t } = useT();
-  const reduceMotion = useReducedMotion();
   if (!businesses.length) {
     return <div className="emptyState"><h2>{t("cards.noneTitle")}</h2><p>{t("cards.noneText")}</p></div>;
   }
-  const weekAgo = Date.now() - 7 * 864e5;
-
-  function contact(business: Business, type: "call" | "whatsapp") {
-    const number = (type === "call" ? business.phone : business.whatsapp || business.phone) ?? "";
-    if (!signedIn || !number) {
-      const next = new URLSearchParams(params);
-      next.set("dialog", "login");
-      setParams(next);
-      return;
-    }
-    const digits = number.replace(/\D/g, "").slice(-10);
-    void apiPost(`/businesses/${encodeURIComponent(business.slug)}/events/`, { type }).catch(() => undefined);
-    if (type === "call") window.location.assign(`tel:+91${digits}`);
-    else window.open(`https://wa.me/91${digits}?text=${encodeURIComponent(t("rs.waText", { name: business.name }))}`, "_blank", "noopener,noreferrer");
-  }
-
-  async function toggle(business: Business) {
-    if (!signedIn) {
-      const next = new URLSearchParams(params);
-      next.set("dialog", "login");
-      setParams(next);
-      return;
-    }
-    const url = `/businesses/${encodeURIComponent(business.slug)}/saved/`;
-    if (saved.has(business.id)) await apiDelete(url);
-    else await apiPost(url);
-    await queryClient.invalidateQueries({ queryKey: ["my-saved"] });
-    await queryClient.invalidateQueries({ queryKey: ["saved", business.slug] });
-  }
-
   return (
-    <div className="bizGrid">
+    <ul className="bizGrid bizList">
       {businesses.map((business) => {
-        const isSaved = saved.has(business.id);
         const kindLabel = t(business.kind === "product" ? "kind.product" : business.kind === "both" ? "kind.both" : "kind.service");
         return (
-          <article className="bizCard" key={business.id}>
-            <button className="bizOpen" type="button" aria-label={t("cards.open", { name: business.name })} onClick={() => navigate(`/business/${encodeURIComponent(business.slug)}`)}>
-              <span className="bizCover">
-                <BizCoverImage business={business} />
-                {business.category && <span className="bizTag">{business.category.name}</span>}
-                {business.offer ? <span className="bizOffer">{business.offer.title}</span>
-                  : business.created_at && Date.parse(business.created_at) > weekAgo && <span className="bizNew">{t("cards.new")}</span>}
+          <li key={business.id}>
+            <Link className="bizCard bizCardPlain" to={`/business/${encodeURIComponent(business.slug)}`}>
+              <strong className="bizName">{business.name}</strong>
+              <span className={`bizStatus ${business.verified ? "ok" : ""}`}>
+                {business.verified ? <BadgeCheck size={15} aria-hidden="true" /> : null}
+                {business.verified ? t("vf.verified") : t("vf.notYet")}
               </span>
-              <span className="bizBody">
-                <strong>{business.name}{business.verified && <span className="vTick" title={t("vf.verified")}>✓</span>}</strong>
-                {business.address && !business.hide_address && <small className="bizArea">{business.address}</small>}
-                <span className="bizStats">
-                  {business.verified && <span className="bizVerified">✓ {t("vf.verified")}</span>}
-                  {business.review_count ? <span className="bizRating">★ {(business.average_rating ?? 0).toFixed(1)} <em>({business.review_count})</em></span> : null}
-                  <span className="bizKind">{kindLabel}</span>
-                  {business.home_visit && <span className="bizKind">{t("cards.homeVisit")}</span>}
-                  {openState(business) && <span className={openState(business) === "open" ? "bizOpenNow" : "bizClosedNow"}>{openState(business) === "open" ? t("lp.openNow") : t("lp.closedNow")}</span>}
-                </span>
-                <span className="bizDesc">{business.description || t("cards.inSouthBopal", { kind: kindLabel })}</span>
-                {business.contact_locked && business.phone_masked && <span className="bizMasked">{business.phone_masked} · {t("cards.loginToSee")}</span>}
-              </span>
-            </button>
-            <div className="bizActions">
-              <button type="button" className="bizAct call" onClick={() => contact(business, "call")}>
-                <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2" strokeLinejoin="round"><path d="M6.6 3.5h2.6l1.4 4-2 1.3a12 12 0 0 0 6.6 6.6l1.3-2 4 1.4v2.6a2 2 0 0 1-2.2 2A17 17 0 0 1 4.6 5.7a2 2 0 0 1 2-2.2z" /></svg>{t("listing.call")}
-              </button>
-              <button type="button" className="bizAct wa" onClick={() => contact(business, "whatsapp")}>
-                <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2" strokeLinejoin="round"><path d="M4 20l1.3-3.9A8 8 0 1 1 8 19z" /></svg>{t("listing.whatsapp")}
-              </button>
-            </div>
-            <button
-              type="button"
-              className={`bizHeart ${isSaved ? "on" : ""}`}
-              aria-pressed={isSaved}
-              aria-label={t(isSaved ? "cards.unsave" : "cards.save", { name: business.name })}
-              onClick={() => void toggle(business)}
-            >
-              <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z" fill={isSaved ? "currentColor" : "none"} stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round" /></svg>
-            </button>
-          </article>
+              <span className="bizLine">{business.description || t("cards.inSouthBopal", { kind: kindLabel })}</span>
+            </Link>
+          </li>
         );
       })}
-    </div>
+    </ul>
   );
 }
 
@@ -423,8 +362,8 @@ function ListingDialog({ slug, user, onLogin }: { slug: string; user?: PortalUse
             <div className="listingCover"><BizCoverImage business={business} size={44} /></div>
             <div className="listingHeader">
               <div>
-                <p className="eyebrow">{business.category?.name ?? t("listing.defaultCategory")}</p>
                 <div className="businessNameRow"><h2>{business.name}</h2></div>
+                <p className="listingCat">{business.category?.name ?? t("listing.defaultCategory")}</p>
                 {business.review_count ? <p className="bizStats"><span className="bizRating">★ {(business.average_rating ?? 0).toFixed(1)} <em>({t("cards.reviews", { n: business.review_count })})</em></span></p> : null}
               </div>
             </div>
@@ -675,11 +614,6 @@ function Residents({ user, onAuthChange }: { user?: PortalUser; onAuthChange: ()
       <section className="section listingResults" id="results" ref={resultsRef}>
         <div className="sectionTitle">
           <div>
-            <p className="eyebrow">
-              {selectedCategory
-                ? kind === "service" ? t("home.eyServiceCat") : t("home.eyProductCat")
-                : kind === "product" ? t("home.eyShop") : t("home.eyFind")}
-            </p>
             <h2>{query ? t("home.searchResult", { q: query }) : selectedSubcategoryName ?? selectedCategoryName ?? t("home.trusted")}</h2>
           </div>
           {businessData !== undefined && <span className="mutedText">{t("listings.count", { n: businesses.length })}</span>}
@@ -882,7 +816,6 @@ function CategoryPage({ kind, user, onAuthChange }: {
             : <span>{category.icon || category.name.charAt(0).toUpperCase()}</span>}
         </span>
         <div>
-          <p className="cxCatKind">{kind === "all" ? t("cat.eyAll") : kind === "service" ? t("cat.eyService") : t("cat.eyProduct")}</p>
           <b>{category.name}</b>
           <small>{t("cat.active", { n: category.listing_count })}</small>
         </div>
@@ -1234,10 +1167,6 @@ export function BusinessForm({ onSubmit, defaultKind = "service", pending = fals
   );
 }
 
-function PortalIntro({ eyebrow, title, copy }: { eyebrow: string; title: string; copy: string }) {
-  return <section className="section pageHero portalHero"><p className="eyebrow">{eyebrow}</p><h1>{title}</h1><p>{copy}</p></section>;
-}
-
 function PortalFeedback({ error, notice }: { error: string; notice: string }) {
   return <div className="section">{error && <p className="formError">{error}</p>}{notice && <p className="successMessage">{notice}</p>}</div>;
 }
@@ -1353,9 +1282,8 @@ export function CategoryManager({ run }: { run: AdminAction }) {
 
   return (
     <section className="section portalPanel categoryManager">
-      <p className="eyebrow">Expandable directory</p>
       <h2>Manage categories and subcategories</h2>
-      <p className="mutedText">Categories and nested product or service types are stored in the database; new entries appear on the home page without a frontend release.</p>
+      <p className="mutedText">New entries appear on the home page straight away.</p>
       {categoriesQuery.isError && <p className="formError">Could not load categories: {categoriesQuery.error instanceof Error ? categoriesQuery.error.message : "request failed"}</p>}
       {subcategoriesQuery.isError && <p className="formError">Could not load subcategories: {subcategoriesQuery.error instanceof Error ? subcategoriesQuery.error.message : "request failed"}</p>}
       <div className="categoryManagerGrid">
@@ -1515,6 +1443,8 @@ export default function App() {
       <Route path="/sobo/app" element={<Navigate to={ROUTES.landing} replace />} />
       <Route path="/signup" element={<AuthPage mode="signup" />} />
       <Route path="/login" element={<AuthPage mode="login" />} />
+      <Route path="/forgot-password" element={<ForgotPasswordPage />} />
+      <Route path="/reset-password" element={<ResetPasswordPage />} />
       <Route path="/mysobo" element={<Residents user={user} onAuthChange={authChanged} />} />
       <Route path="/sobo/resident/*" element={signedInOnly(<ResidentDashboard user={user} onAuthChange={authChanged} />)} />
       <Route path="/sobo/business-owner/*" element={signedInOnly(<OwnerDashboard user={user} onAuthChange={authChanged} />)} />

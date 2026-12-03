@@ -157,7 +157,23 @@ def record_failure(order, code, description, actor=None):
         locked.error_code = str(code or "")[:60]
         locked.error_description = str(description or "")[:300]
         locked.save(update_fields=["status", "error_code", "error_description", "updated_at"])
-        return locked
+    _notify_failure(locked)
+    return locked
+
+
+def _notify_failure(order):
+    """Tell the owner once per order; Razorpay may report several failed tries for one order."""
+    from accounts.notify import OWNER_INVOICES, business_owners, notify, rupees
+
+    invoice = order.invoice
+    reason = order.error_description or "The bank or Razorpay did not complete it."
+    notify(
+        business_owners(invoice.business), "payment_failed", f"payment-failed:{order.pk}",
+        f"Payment not completed: {rupees(order.amount_paise)}",
+        f"{reason} If your bank shows a debit for this attempt, it is refunded automatically. "
+        "Open the bill to try again.",
+        f"{OWNER_INVOICES}?invoice={invoice.id}",
+    )
 
 
 def handle_webhook(raw_body, event_id, data):

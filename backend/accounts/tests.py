@@ -383,7 +383,7 @@ class GoogleOnlyTests(TestCase):
     def test_config_endpoint(self):
         with override_settings(GOOGLE_CLIENT_ID="abc.apps.googleusercontent.com"):
             data = self.client.get("/api/auth/config/").json()
-        self.assertEqual(data, {"google_client_id": "abc.apps.googleusercontent.com", "google_enabled": True, "password_login": False})
+        self.assertEqual(data, {"google_client_id": "abc.apps.googleusercontent.com", "google_enabled": True, "password_login": False, "password_reset": False})
 
     def test_login_without_signup_is_refused_and_creates_nothing(self):
         from accounts.models import Profile, SocialIdentity
@@ -463,3 +463,102 @@ class UploadsUnavailableTests(TestCase):
             response = client.post("/api/me/avatar/", {}, format="multipart")
         self.assertEqual(response.status_code, 503)
         self.assertEqual(response.json()["code"], "uploads_unavailable")
+
+
+@override_settings(ALLOW_PASSWORD_LOGIN=True, PASSWORD_RESET_EMAIL=True,
+                   EMAIL_BACKEND="django.core.mail.backends.locmem.EmailBackend")
+class PasswordResetTests(TestCase):
+    def setUp(self):
+        self.user = User.objects.create_user(username="reset-me", email="reset@example.test", password="Old-pass-123")
+        self.client = APIClient()
+
+    def _link(self):
+        from django.core import mail
+        from urllib.parse import parse_qs, urlparse
+        body = mail.outbox[-1].body
+        url = next(line for line in body.splitlines() if "/reset-password?" in line)
+        query = parse_qs(urlparse(url.strip()).query)
+        return query["uid"][0], query["token"][0]
+
+    def test_reset_flow_link_works_once(self):
+        from django.core import mail
+        sent = self.client.post("/api/auth/password/reset/", {"email": "RESET@example.test"}, format="json")
+        self.assertEqual(sent.status_code, 200)
+        self.assertEqual(len(mail.outbox), 1)
+        uid, token = self._link()
+        weak = self.client.post("/api/auth/password/reset/confirm/", {"uid": uid, "token": token, "password": "123"}, format="json")
+        self.assertEqual(weak.status_code, 400)
+        self.assertEqual(weak.json()["field"], "password")
+        done = self.client.post("/api/auth/password/reset/confirm/", {"uid": uid, "token": token, "password": "New-pass-456!"}, format="json")
+        self.assertEqual(done.status_code, 200, done.content)
+        self.user.refresh_from_db()
+        self.assertTrue(self.user.check_password("New-pass-456!"))
+        again = self.client.post("/api/auth/password/reset/confirm/", {"uid": uid, "token": token, "password": "Other-pass-789!"}, format="json")
+        self.assertEqual(again.status_code, 400)
+        self.assertEqual(again.json()["code"], "invalid_link")
+
+    def test_unknown_email_and_google_only_accounts_get_same_answer_and_no_mail(self):
+        from django.core import mail
+        google = User.objects.create_user(username="g-only", email="g@example.test")
+        google.set_unusable_password()
+        google.save()
+        unknown = self.client.post("/api/auth/password/reset/", {"email": "nobody@example.test"}, format="json")
+        no_pw = self.client.post("/api/auth/password/reset/", {"email": "g@example.test"}, format="json")
+        self.assertEqual(unknown.status_code, 200)
+        self.assertEqual(unknown.json(), no_pw.json())
+        self.assertEqual(len(mail.outbox), 0)
+
+    @override_settings(ALLOW_PASSWORD_LOGIN=False)
+    def test_off_when_google_only(self):
+        response = self.client.post("/api/auth/password/reset/", {"email": "reset@example.test"}, format="json")
+        self.assertEqual(response.status_code, 404)
+        self.assertFalse(self.client.get("/api/auth/config/").json()["password_reset"])
+
+
+class RealtimeAndRetentionTests(TestCase):
+    def setUp(self):
+        self.user = User.objects.create_user(username="rt-user", password="x")
+        self.client = APIClient()
+        self.client.force_authenticate(self.user)
+
+    @override_settings(SUPABASE_URL="", SUPABASE_ANON_KEY="", SUPABASE_JWT_SECRET="")
+    def test_token_off_without_config(self):
+        self.assertEqual(self.client.get("/api/me/notifications/realtime-token/").json(), {"enabled": False})
+
+    @override_settings(SUPABASE_URL="https://x.supabase.co", SUPABASE_ANON_KEY="anon", SUPABASE_JWT_SECRET="s3cret")
+    def test_token_is_signed_for_this_user_only(self):
+        import base64
+        import hashlib
+        import hmac
+        import json
+
+        body = self.client.get("/api/me/notifications/realtime-token/").json()
+        self.assertTrue(body["enabled"])
+        self.assertNotIn("s3cret", json.dumps(body))
+        head, claims, signature = body["token"].split(".")
+        expected = base64.urlsafe_b64encode(hmac.new(b"s3cret", f"{head}.{claims}".encode(), hashlib.sha256).digest()).rstrip(b"=").decode()
+        self.assertEqual(signature, expected)
+        decoded = json.loads(base64.urlsafe_b64decode(claims + "=="))
+        self.assertEqual(decoded["sub"], str(self.user.pk))
+        self.assertEqual(decoded["role"], "authenticated")
+        self.assertLessEqual(decoded["exp"] - decoded["iat"], 3600)
+        self.assertEqual(APIClient().get("/api/me/notifications/realtime-token/").status_code in (401, 403), True)
+
+    def test_retention_removes_old_read_and_very_old(self):
+        from datetime import timedelta
+
+        from django.utils import timezone
+
+        from .models import Notification
+        from .notification_views import prune_notifications
+
+        now = timezone.now()
+        def make(key, days, read):
+            note = Notification.objects.create(user=self.user, kind="t", key=key, title=key, read_at=now if read else None)
+            Notification.objects.filter(pk=note.pk).update(created_at=now - timedelta(days=days))
+        make("old-read", 100, True)
+        make("old-unread", 100, False)
+        make("new-read", 10, True)
+        make("ancient-unread", 400, False)
+        self.assertEqual(prune_notifications(now), 2)
+        self.assertEqual(sorted(Notification.objects.values_list("key", flat=True)), ["new-read", "old-unread"])

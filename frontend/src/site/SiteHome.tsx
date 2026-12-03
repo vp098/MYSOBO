@@ -1,16 +1,17 @@
 import { createContext, useContext, useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   ArrowRight, BadgeCheck, Building2, Check, ChevronDown, Clock, Dumbbell, GraduationCap, HeartPulse, LayoutGrid, MapPin, Menu, Phone,
   Scissors, Search, ShieldCheck, Star, Store, UtensilsCrossed, Wrench, X,
 } from "lucide-react";
-import { LeafMark } from "../logo";
+import { BrandMark, Wordmark } from "../logo";
 import { LANGUAGES, useT } from "../i18n";
 import { loginPath } from "../auth";
-import { ROUTES } from "../session";
+import { ME_KEY, ROUTES } from "../session";
+import { settingsPathFor } from "../accountMenu";
 import { useInstall } from "../pwa";
-import { apiGet, type Business, type PortalUser } from "../services/api";
+import { apiGet, apiPost, type Business, type PortalUser } from "../services/api";
 import { COPY, type CategoryKey } from "./copy";
 import { SEO } from "./seo";
 import "./site.css";
@@ -231,40 +232,62 @@ function Nav({ user }: { user?: PortalUser }) {
   const { lang } = useT();
   const c = COPY[lang].nav;
   const [open, setOpen] = useState(false);
+  const [logoutFailed, setLogoutFailed] = useState(false);
+  const queryClient = useQueryClient();
+  const navigate = useNavigate();
   useEffect(() => {
     document.body.style.overflow = open ? "hidden" : "";
     const esc = (event: KeyboardEvent) => { if (event.key === "Escape") setOpen(false); };
     window.addEventListener("keydown", esc);
     return () => { document.body.style.overflow = ""; window.removeEventListener("keydown", esc); };
   }, [open]);
+  async function logout() {
+    setOpen(false);
+    try {
+      await apiPost<void>("/auth/logout/");
+      setLogoutFailed(false);
+      queryClient.setQueryData(ME_KEY, null);
+      queryClient.removeQueries({ predicate: (query) => query.queryKey[0] !== ME_KEY[0] });
+      navigate(ROUTES.landing);
+    } catch {
+      setLogoutFailed(true);
+    }
+  }
+  const settings = user ? settingsPathFor(user.home) : "";
   return (
     <>
       <header className="msNav">
         <div className="msNavInner">
-          <Link to={ROUTES.landing} className="msBrand" aria-label="MYSOBO"><LeafMark size={26} /><span>MYSOBO</span></Link>
-          <nav className="msLinks" aria-label={c.menu}>{c.links.map((item) => <Link key={item.label} to={discover(item.query)}>{item.label}</Link>)}</nav>
+          <Link to={ROUTES.landing} className="msBrand" aria-label="MYSOBO"><BrandMark size={30} /><Wordmark size={15} /></Link>
+          <nav className="msLinks" aria-label={c.menu}><Link to={ROUTES.owner}>{c.myBusiness}</Link></nav>
           <div className="msNavEnd">
             <LangSwitch compact />
             {user
-              ? <Link className="msBtn primary small" to={user.home}>{c.dashboard}</Link>
+              ? <>
+                  <Link className="msBtn primary small" to={user.home}>{c.dashboard}</Link>
+                  <Link className="msBtn ghost small msNavLogin" to={settings}>{c.settings}</Link>
+                  <button type="button" className="msBtn ghost small msNavLogin" onClick={() => void logout()}>{c.logout}</button>
+                </>
               : <><Link className="msBtn ghost small msNavLogin" to={loginPath()}>{c.login}</Link><Link className="msBtn primary small msNavList" to={loginPath(undefined, true, true)}>{c.list}</Link></>}
             <button type="button" className="msBurger" aria-label={c.menu} aria-expanded={open} onClick={() => setOpen(true)}><Menu size={20} /></button>
           </div>
         </div>
+        {logoutFailed && <p className="msNavError" role="alert">{c.logoutFailed}</p>}
       </header>
       {/* Outside the header: its backdrop-filter would otherwise trap this fixed sheet inside the bar. */}
       <div className={`msSheet ${open ? "open" : ""}`} role="dialog" aria-modal="true" aria-label={c.menu} hidden={!open}>
         <div className="msSheetTop">
-          <span className="msBrand"><LeafMark size={26} /><span>MYSOBO</span></span>
+          <span className="msBrand"><BrandMark size={30} /><Wordmark size={15} /></span>
           <button type="button" className="msBurger" aria-label={c.close} onClick={() => setOpen(false)}><X size={20} /></button>
         </div>
         <nav className="msSheetLinks">
-          {c.links.map((item) => <Link key={item.label} to={discover(item.query)} onClick={() => setOpen(false)}>{item.label}<ArrowRight size={18} /></Link>)}
+          <Link to={ROUTES.owner} onClick={() => setOpen(false)}>{c.myBusiness}<ArrowRight size={18} /></Link>
+          {user && <Link to={settings} onClick={() => setOpen(false)}>{c.settings}<ArrowRight size={18} /></Link>}
         </nav>
         <div className="msSheetEnd">
           <LangSwitch />
           {user
-            ? <Link className="msBtn primary block" to={user.home}>{c.dashboard}</Link>
+            ? <><Link className="msBtn primary block" to={user.home}>{c.dashboard}</Link><button type="button" className="msBtn ghost block" onClick={() => void logout()}>{c.logout}</button></>
             : <><Link className="msBtn primary block" to={loginPath(undefined, true, true)}>{c.list}</Link><Link className="msBtn ghost block" to={loginPath()}>{c.login}</Link></>}
         </div>
       </div>
@@ -605,7 +628,7 @@ function Footer() {
           </div>
           <div className="msFootCols">
             <div>
-              <span className="msBrand light"><LeafMark size={28} /><span>MYSOBO</span></span>
+              <span className="msBrand light" role="img" aria-label="MYSOBO"><BrandMark size={32} onDark /><Wordmark size={16} onDark /></span>
               <p className="msClock">{c.place}<br /><IstClock /></p>
               <LangSwitch />
             </div>
@@ -630,9 +653,22 @@ function Footer() {
   );
 }
 
+/** Manrope (the face anedya.io uses) is loaded only while the website is open, so the app keeps its own fonts. */
+const SITE_FONT_HREF = "https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700&display=swap";
+function useSiteFont() {
+  useEffect(() => {
+    if (document.querySelector(`link[href="${SITE_FONT_HREF}"]`)) return;
+    const link = document.createElement("link");
+    link.rel = "stylesheet";
+    link.href = SITE_FONT_HREF;
+    document.head.appendChild(link);
+  }, []);
+}
+
 export function SiteHome({ user }: { user?: PortalUser; onAuthChange?: () => void }) {
   const { lang } = useT();
   const photos = usePhotoList();
+  useSiteFont();
   useEffect(() => {
     const seo = SEO[lang];
     document.title = seo.title;

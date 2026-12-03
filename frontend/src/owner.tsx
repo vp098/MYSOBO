@@ -1,7 +1,7 @@
 import { useScrollMainToTop } from "./dashboard";
 import { MyTickets, TicketForm } from "./support";
 import { ThemePicker } from "./theme";
-import { ApprovalRequests, AvatarPicker, BusinessExtraFields, OffersManager, OnboardingWizard, OwnerCatalog, OwnerInvoices } from "./ownerFlows";
+import { ApprovalRequests, AvatarPicker, BusinessExtraFields, OffersManager, OnboardingWizard, OwnerCatalog, OwnerInvoices, normalizeGst } from "./ownerFlows";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { IconBadge } from "./iconBadge";
 import { PhotoLibrary } from "./photos";
@@ -13,7 +13,7 @@ import { apiGet, apiPatch, apiPost, apiPut, type Business, type PortalUser } fro
 import { LANGUAGES, useT, type MessageKey } from "./i18n";
 import { EditBusinessForm, Shell, categoryDataFromForm } from "./App";
 import { coverFor } from "./covers";
-import { LeafMark } from "./logo";
+import { BrandMark } from "./logo";
 import { ME_KEY } from "./session";
 
 /*
@@ -205,10 +205,15 @@ export function OwnerDashboard({ user, onAuthChange }: { user?: PortalUser; onAu
       </button>
       {moreOpen && (
         <div className="odSheet" role="menu">
-          {(["approvals", "catalog", "photos", "plans", "invoices", "profile", "help"] as const).map((path) => {
+          {(["approvals", "catalog", "photos", "plans", "invoices", "profile"] as const).map((path) => {
             const item = SECTIONS.find((entry) => entry.path === path)!;
             return <Link role="menuitem" key={path} to={to(path)} onClick={clear}><Icon name={item.icon} />{t(item.key)}</Link>;
           })}
+          {/* Owners keep language and theme on the Profile page; this jumps straight to them. */}
+          <Link role="menuitem" to={`${to("profile")}#settings`} onClick={() => { clear(); window.setTimeout(() => document.getElementById("settings")?.scrollIntoView({ block: "start" }), 80); }}>
+            <Icon name="gear" />{t("cd.settings")}
+          </Link>
+          <Link role="menuitem" to={to("help")} onClick={clear}><Icon name="help" />{t("od.nav.help")}</Link>
         </div>
       )}
     </nav>
@@ -366,7 +371,7 @@ function OwnerWelcome() {
         <ol className="odSteps">{steps.map((step, index) => <li key={step}><b>{index + 1}</b>{t(step)}</li>)}</ol>
       </div>
       <aside className="odAuthCard">
-        <LeafMark size={60} />
+        <BrandMark size={60} />
         <h2>{t("od.startTitle")}</h2>
         <p>{t("od.startText")}</p>
         <a className="odBtn odFull" href="/sobo/business-owner?dialog=login">{t("od.startButtonGoogle")}</a>
@@ -909,7 +914,7 @@ function MyBusinesses({ owned, isLoading, perform, askApproval }: DashData) {
                 whatsapp: form.get("whatsapp"),
                 address: form.get("address"),
                 email: form.get("email") ?? "",
-                gst_number: String(form.get("gst_number") ?? "").trim().toUpperCase(),
+                gst_number: normalizeGst(form.get("gst_number")),
                 home_visit: form.get("home_visit") === "on",
                 onsite_visit: form.get("onsite_visit") === "on",
               }), t("owner.updated"));
@@ -1020,6 +1025,12 @@ const PLAN_FEATURES: Record<PlanKey, MessageKey[]> = {
 
 function Plans({ owned, plans, perform }: DashData) {
   const { t } = useT();
+  const navigate = useNavigate();
+  // With online payment on, the server opens a payment request at once: go straight to Razorpay checkout.
+  async function requestPlan(businessId: string, plan: PlanKey) {
+    const made = await perform(() => apiPost<{ invoice_id: string | null }>("/owner/plans/", { business_id: businessId, plan }), t("owner.planSubmitted"));
+    if (made?.invoice_id) navigate(`/sobo/business-owner/invoices?invoice=${made.invoice_id}&pay=1`);
+  }
   const date = useDate();
   const [selected, setSelected] = useState("");
   const business = owned.find((item) => item.id === selected) ?? owned[0];
@@ -1068,7 +1079,7 @@ function Plans({ owned, plans, perform }: DashData) {
                       type="button"
                       className={`odBtn odFull ${plan === "premium" ? "add" : ""}`}
                       disabled={price === undefined || Boolean(pendingFor)}
-                      onClick={() => business && perform(() => apiPost("/owner/plans/", { business_id: business.id, plan }), t("owner.planSubmitted"))}
+                      onClick={() => business && void requestPlan(business.id, plan)}
                     >{t("od.requestPlan", { plan: t(`od.plan.${plan}` as MessageKey) })}</button>}
             </article>
           );
@@ -1237,7 +1248,7 @@ function Profile({ user }: { user: PortalUser }) {
           </label>
           <Link className="odBtn outline r3Switch2" to="/mysobo"><Icon name="arrow" size={16} />{t("r3.switchResident")}</Link>
         </section>
-        <section className="odCard">
+        <section className="odCard" id="settings">
           <h2><Icon name="globe" size={20} /> {t("lang.label")}</h2>
           <div className="odLangs" role="radiogroup" aria-label={t("lang.label")}>
             {LANGUAGES.map((item) => (
