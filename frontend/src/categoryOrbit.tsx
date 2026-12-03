@@ -1,7 +1,7 @@
 import type { CSSProperties } from "react";
 import { Link } from "react-router-dom";
 import { House, HeartPulse, ShoppingBag, Trees, UtensilsCrossed, type LucideIcon } from "lucide-react";
-import { LeafMark } from "./logo";
+import { BrandMark } from "./logo";
 import { useT, type MessageKey } from "./i18n";
 import { ROUTES } from "./session";
 
@@ -67,7 +67,7 @@ export function CategoryOrbit({ compact = false, decorative = false }: { compact
 
       <div className="sorbCore" aria-hidden="true">
         <span className="sorbCorePulse" />
-        <LeafMark size={compact ? 46 : 70} />
+        <BrandMark size={compact ? 46 : 70} />
       </div>
       {!decorative && <p className="srOnly">{t("orb.message")}</p>}
     </div>

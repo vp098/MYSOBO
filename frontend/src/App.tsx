@@ -1,4 +1,4 @@
-import { LeafMark, Logo, PinScene } from "./logo";
+import { Logo } from "./logo";
 import { IconBadge } from "./iconBadge";
 import { BadgeCheck, Heart, LockKeyhole, SearchX } from "lucide-react";
 import { Link, Navigate, Route, Routes, useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";

@@ -13,7 +13,7 @@ import { apiGet, apiPatch, apiPost, apiPut, type Business, type PortalUser } fro
 import { LANGUAGES, useT, type MessageKey } from "./i18n";
 import { EditBusinessForm, Shell, categoryDataFromForm } from "./App";
 import { coverFor } from "./covers";
-import { LeafMark } from "./logo";
+import { BrandMark } from "./logo";
 import { ME_KEY } from "./session";
 
 /*
@@ -371,7 +371,7 @@ function OwnerWelcome() {
         <ol className="odSteps">{steps.map((step, index) => <li key={step}><b>{index + 1}</b>{t(step)}</li>)}</ol>
       </div>
       <aside className="odAuthCard">
-        <LeafMark size={60} />
+        <BrandMark size={60} />
         <h2>{t("od.startTitle")}</h2>
         <p>{t("od.startText")}</p>
         <a className="odBtn odFull" href="/sobo/business-owner?dialog=login">{t("od.startButtonGoogle")}</a>

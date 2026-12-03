@@ -177,9 +177,10 @@ class BillingTests(TestCase):
         invoice = Invoice.objects.get(business=self.business)
         record_payment(invoice.id, "cash", "", self.admin, amount_paise=invoice.total_paise)
         body = self.client.get(f"/api/invoices/{invoice.id}/pdf/").content
-        # The leaf logo is drawn as vector paths in Leaf Green and the wordmark uses the brand serif.
-        self.assertIn(b"0.169 0.478 0.294 rg", body)
-        self.assertIn(b"/BaseFont /Times-BoldItalic", body)
-        self.assertIn(b"(MYSOBO) Tj", body)
+        # The MYSOBO map mark and wordmark are embedded as images with transparency.
+        self.assertIn(b"/ImMark Do", body)
+        self.assertIn(b"/ImWord Do", body)
+        self.assertIn(b"/Subtype /Image", body)
+        self.assertIn(b"/SMask", body)
         self.assertIn(rupees(invoice.total_paise).encode(), body)
         self.assertIn(b"AMOUNT IN WORDS", body)

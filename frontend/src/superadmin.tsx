@@ -4,7 +4,7 @@ import { useState, type FormEvent, type ReactNode } from "react";
 import { apiGet, apiPost, apiPut, type Business, type PortalUser } from "./services/api";
 import { BusinessForm, CategoryManager, Shell, categoryDataFromForm } from "./App";
 import { coverFor } from "./covers";
-import { LeafMark } from "./logo";
+import { BrandMark, Wordmark } from "./logo";
 import { AdminInvoices, AdminPricing, type AdminPlan } from "./adminBilling";
 import { type Ticket } from "./support";
 import { AdminCatalog, AdminOverview, AdminUsers } from "./adminOverview";
@@ -109,7 +109,7 @@ export function SuperAdminDashboard({ user, onAuthChange }: { user?: PortalUser;
   if (!user?.is_superadmin) {
     return (
       <Shell user={user} onAuthChange={onAuthChange} bottomNav={null}>
-        <section className="section saGate"><LeafMark size={56} /><h1>Super admin only</h1><p className="mutedText">Sign in with an account that has the super admin role.</p>{!user && <a className="odBtn" href="/sobo/admin?dialog=login">Log in</a>}</section>
+        <section className="section saGate"><BrandMark size={56} /><h1>Super admin only</h1><p className="mutedText">Sign in with an account that has the super admin role.</p>{!user && <a className="odBtn" href="/sobo/admin?dialog=login">Log in</a>}</section>
       </Shell>
     );
   }
@@ -155,7 +155,7 @@ export function SuperAdminDashboard({ user, onAuthChange }: { user?: PortalUser;
     <Shell user={user} onAuthChange={onAuthChange} bottomNav={bottom} dashboard>
       <div className="odLayout saLayout">
         <aside className="odSide saSide" aria-label="Admin navigation">
-          <div className="saBrand"><LeafMark size={30} /><div><b>MySobo</b><span><Icon name="shield" size={13} />Admin Control</span></div></div>
+          <div className="saBrand"><BrandMark size={32} /><div><Wordmark size={14} /><span><Icon name="shield" size={13} />Admin Control</span></div></div>
           <nav>
             {SECTIONS.map((item) => (
               <Link key={item.path} to={to(item.path)} className={item === active ? "active" : ""} aria-current={item === active ? "page" : undefined} onClick={() => { setNotice(""); setError(""); }}>

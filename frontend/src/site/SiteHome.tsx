@@ -5,7 +5,7 @@ import {
   ArrowRight, BadgeCheck, Building2, Check, ChevronDown, Clock, Dumbbell, GraduationCap, HeartPulse, LayoutGrid, MapPin, Menu, Phone,
   Scissors, Search, ShieldCheck, Star, Store, UtensilsCrossed, Wrench, X,
 } from "lucide-react";
-import { LeafMark } from "../logo";
+import { BrandMark, Wordmark } from "../logo";
 import { LANGUAGES, useT } from "../i18n";
 import { loginPath } from "../auth";
 import { ME_KEY, ROUTES } from "../session";
@@ -258,7 +258,7 @@ function Nav({ user }: { user?: PortalUser }) {
     <>
       <header className="msNav">
         <div className="msNavInner">
-          <Link to={ROUTES.landing} className="msBrand" aria-label="MYSOBO"><LeafMark size={26} /><span>MYSOBO</span></Link>
+          <Link to={ROUTES.landing} className="msBrand" aria-label="MYSOBO"><BrandMark size={30} /><Wordmark size={15} /></Link>
           <nav className="msLinks" aria-label={c.menu}><Link to={ROUTES.owner}>{c.myBusiness}</Link></nav>
           <div className="msNavEnd">
             <LangSwitch compact />
@@ -277,7 +277,7 @@ function Nav({ user }: { user?: PortalUser }) {
       {/* Outside the header: its backdrop-filter would otherwise trap this fixed sheet inside the bar. */}
       <div className={`msSheet ${open ? "open" : ""}`} role="dialog" aria-modal="true" aria-label={c.menu} hidden={!open}>
         <div className="msSheetTop">
-          <span className="msBrand"><LeafMark size={26} /><span>MYSOBO</span></span>
+          <span className="msBrand"><BrandMark size={30} /><Wordmark size={15} /></span>
           <button type="button" className="msBurger" aria-label={c.close} onClick={() => setOpen(false)}><X size={20} /></button>
         </div>
         <nav className="msSheetLinks">
@@ -628,7 +628,7 @@ function Footer() {
           </div>
           <div className="msFootCols">
             <div>
-              <span className="msBrand light"><LeafMark size={28} /><span>MYSOBO</span></span>
+              <span className="msBrand light" role="img" aria-label="MYSOBO"><BrandMark size={32} onDark /><Wordmark size={16} onDark /></span>
               <p className="msClock">{c.place}<br /><IstClock /></p>
               <LangSwitch />
             </div>
