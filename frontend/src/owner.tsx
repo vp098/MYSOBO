@@ -29,6 +29,8 @@ export type OwnerPlans = {
   plans: { plan: string; monthly_price: number; max_photos: number; max_active_offers: number }[];
   subscriptions: { id: string; business_id: string; plan: string; status: string; expires_on: string | null }[];
   requests: { id?: string; business_id: string; requested_plan: string; status: string; created_at?: string }[];
+  /** Razorpay is on: the owner pays when choosing a plan. */
+  online_payments?: boolean;
 };
 export type OwnerPost = { id: string; business: string; title: string; body: string; status: string; starts_on?: string | null; expires_on?: string | null; created_at?: string };
 
@@ -1080,12 +1082,12 @@ function Plans({ owned, plans, perform }: DashData) {
                       className={`odBtn odFull ${plan === "premium" ? "add" : ""}`}
                       disabled={price === undefined || Boolean(pendingFor)}
                       onClick={() => business && void requestPlan(business.id, plan)}
-                    >{t("od.requestPlan", { plan: t(`od.plan.${plan}` as MessageKey) })}</button>}
+                    >{t(plans?.online_payments ? "od.upgradePay" : "od.requestPlan", { plan: t(`od.plan.${plan}` as MessageKey) })}</button>}
             </article>
           );
         })}
       </section>
-      <p className="obNote"><Icon name="card" size={16} />{t("inv.howToPay")}</p>
+      <p className="obNote"><Icon name="card" size={16} />{t(plans?.online_payments ? "inv.payNowHow" : "inv.howToPay")}</p>
       <PricingTable prices={prices} />
       <section className="odCard billCard">
         <div className="odCardHead"><h2>{t("od.requestHistory")}</h2><span className="odRowMeta">{t("od.requestsCount", { n: plans?.requests.length ?? 0 })}</span></div>

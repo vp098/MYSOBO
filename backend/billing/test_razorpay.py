@@ -11,7 +11,7 @@ from rest_framework.test import APIClient
 
 from accounts.models import AdminRole, User
 from directory.models import Business
-
+from .models import Invoice, PlanPrice, RazorpayOrder, RazorpayWebhookEvent
 from .models import PlanPrice, RazorpayOrder, RazorpayWebhookEvent
 from .services import create_invoice, record_payment
 
@@ -271,3 +271,18 @@ class RazorpayTests(TestCase):
 
         # The admin approving afterwards does not bill again.
         self.assertEqual(self.verify(order_id, self.payment(order_id)).json()["outcome"], "already_settled")
+
+    def test_upgrade_on_the_day_a_plan_started_never_reopens_the_paid_bill(self):
+        """Pro paid today, Premium requested today: no checkout for the paid Pro bill."""
+        PlanPrice.objects.update_or_create(plan="premium", defaults={"monthly_price": 1999})
+        self.invoice.status = "cancelled"
+        self.invoice.save(update_fields=["status"])
+        made = self.client.post("/api/owner/plans/", {"business_id": str(self.business.id), "plan": "pro"}, format="json")
+        self.invoice = Invoice.objects.get(pk=made.json()["invoice_id"])
+        order_id = self.checkout().json()["order_id"]
+        self.assertEqual(self.verify(order_id, self.payment(order_id)).json()["outcome"], "settled")
+
+        upgrade = self.client.post("/api/owner/plans/", {"business_id": str(self.business.id), "plan": "premium"}, format="json")
+        self.assertEqual(upgrade.status_code, 201, upgrade.content)
+        self.assertIsNone(upgrade.json()["invoice_id"])  # the team bills the upgrade by hand
+        self.assertTrue(self.client.get("/api/owner/plans/").json()["online_payments"])

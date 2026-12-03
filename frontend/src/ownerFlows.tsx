@@ -69,8 +69,8 @@ export function OnboardingWizard({ owned }: DashData) {
   const [files, setFiles] = useState<File[]>([]);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState("");
-  const [done, setDone] = useState<{ reference: string; name: string; plan: PlanKey; photos: number; businessId: string } | null>(null);
-  const saved = useRef<{ businessId: string; uploaded: number; planRequested: boolean } | null>(null);
+  const [done, setDone] = useState<{ reference: string; name: string; plan: PlanKey; photos: number; businessId: string; invoiceId: string | null } | null>(null);
+  const saved = useRef<{ businessId: string; uploaded: number; planRequested: boolean; invoiceId: string | null } | null>(null);
   // Saved draft: restored after a refresh. Account-scoped on the server; photos stay on this device.
   const me = queryClient.getQueryData<{ id?: string }>(["me"]);
   const photoKey = `wizard-${me?.id ?? "me"}`;
@@ -180,7 +180,7 @@ export function OnboardingWizard({ owned }: DashData) {
         const name = String(draft.name);
         const slug = `${name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/(^-|-$)/g, "") || "business"}-${Date.now().toString(36)}`;
         const created = await apiPost<Business>("/businesses/", { ...draft, slug });
-        saved.current = { businessId: created.id, uploaded: 0, planRequested: false };
+        saved.current = { businessId: created.id, uploaded: 0, planRequested: false, invoiceId: null };
       }
       const progress = saved.current;
       for (let index = progress.uploaded; index < files.length; index += 1) {
@@ -195,7 +195,9 @@ export function OnboardingWizard({ owned }: DashData) {
       if (plan !== "free" && !progress.planRequested) {
         setBusy(t("ob.requestingPlan"));
         try {
-          await apiPost("/owner/plans/", { business_id: progress.businessId, plan });
+          // With online payments on, this opens a payment request so the owner can pay straight away.
+          const made = await apiPost<{ invoice_id: string | null }>("/owner/plans/", { business_id: progress.businessId, plan });
+          progress.invoiceId = made?.invoice_id ?? null;
         } catch (cause) {
           if (!(cause instanceof ApiError && cause.status === 409)) throw cause; // already requested
         }
@@ -204,7 +206,7 @@ export function OnboardingWizard({ owned }: DashData) {
       setBusy(t("ob.sending"));
       const result = await apiPost<{ reference: string; status: string }>(`/owner/businesses/${progress.businessId}/request-approval/`);
       await queryClient.invalidateQueries();
-      setDone({ reference: result.reference, name: String(draft.name), plan, photos: files.length, businessId: progress.businessId });
+      setDone({ reference: result.reference, name: String(draft.name), plan, photos: files.length, businessId: progress.businessId, invoiceId: progress.invoiceId });
       window.clearTimeout(saveTimer.current);
       await Promise.all([apiDelete("/owner/draft/").catch(() => undefined), clearDraftPhotos(photoKey)]);
       document.querySelector(".app.dash .odMain")?.scrollTo({ top: 0 });
@@ -228,13 +230,15 @@ export function OnboardingWizard({ owned }: DashData) {
           <div><dt>{t("ob.doneRef")}</dt><dd><code>{done.reference}</code></dd></div>
           <div><dt>{t("ob.r.name")}</dt><dd>{done.name}</dd></div>
           <div><dt>{t("ob.doneApp")}</dt><dd><span className="odBadge wait">{t("ob.doneAppStatus")}</span></dd></div>
-          <div><dt>{t("ob.donePay")}</dt><dd>{paid ? t("ob.donePayPlan", { plan: t(`od.plan.${done.plan}` as MessageKey) }) : t("ob.donePayFree")}</dd></div>
+          <div><dt>{t("ob.donePay")}</dt><dd>{paid ? t(done.invoiceId ? "ob.donePayNow" : "ob.donePayPlan", { plan: t(`od.plan.${done.plan}` as MessageKey) }) : t("ob.donePayFree")}</dd></div>
           <div><dt>{t("ob.r.photos")}</dt><dd>{done.photos}</dd></div>
         </dl>
         <p className="odSmall">{t("ob.doneThanks2")}</p>
         <div className="wizNav">
           <Link className="odBtn outline" to={to("")}>{t("ob.doneHome")}</Link>
-          <Link className="odBtn" to={`${to("approvals")}?new=${done.businessId}`}>{t("ob.doneTrack")}</Link>
+          {done.invoiceId
+            ? <Link className="odBtn" to={`${to("invoices")}?invoice=${done.invoiceId}&pay=1`}>{t("ob.payNowBtn")}</Link>
+            : <Link className="odBtn" to={`${to("approvals")}?new=${done.businessId}`}>{t("ob.doneTrack")}</Link>}
         </div>
       </section>
     );
