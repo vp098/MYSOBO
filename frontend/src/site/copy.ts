@@ -16,8 +16,6 @@ type Offer = {
   /** Spoken label for the whole slide. */
   aria: string;
   brand?: string; title: string; was?: string; now?: string; sub: string;
-  /** Text on the empty image slot until a real photo is added. */
-  photo?: string;
 };
 
 type Copy = {
@@ -85,8 +83,8 @@ const gu: Copy = {
     offerOf: "ઓફર {i} / {n}",
     offers: [
       { query: "ઘરકામ", aria: "ઘરકામ help, sample offer", brand: "ઘરકામ help", title: "2 વિઝિટ પેક, ફક્ત", was: "₹245", now: "₹49/વિઝિટ", sub: "South Bopal ના Verified હેલ્પર" },
-      { query: "બાથરૂમ ક્લિનિંગ", aria: "ચકાચક બાથરૂમ, sample offer", title: "ચકાચક\nબાથરૂમ", now: "₹399", was: "₹549", sub: "Bathroom deep cleaning", photo: "ફોટો: ક્લિનિંગ મશીન" },
-      { query: "સલૂન", aria: "સલૂન, મિનિટોમાં, sample offer", title: "સલૂન,\nમિનિટોમાં", sub: "પહેલી બુકિંગ પર 25% ઓફ*", photo: "ફોટો: SOBO Centre સલૂન" },
+      { query: "બાથરૂમ ક્લિનિંગ", aria: "ચકાચક બાથરૂમ, sample offer", title: "ચકાચક\nબાથરૂમ", now: "₹399", was: "₹549", sub: "Bathroom deep cleaning" },
+      { query: "સલૂન", aria: "સલૂન, મિનિટોમાં, sample offer", title: "સલૂન,\nમિનિટોમાં", sub: "પહેલી બુકિંગ પર 25% ઓફ*" },
     ],
   },
   ps: {
@@ -170,8 +168,8 @@ const en: Copy = {
     offerOf: "Offer {i} of {n}",
     offers: [
       { query: "house help", aria: "House help, sample offer", brand: "House help", title: "2-visit pack, only", was: "₹245", now: "₹49/visit", sub: "Verified helpers from South Bopal" },
-      { query: "bathroom cleaning", aria: "Sparkling bathroom, sample offer", title: "Sparkling\nbathroom", now: "₹399", was: "₹549", sub: "Bathroom deep cleaning", photo: "Photo: cleaning machine" },
-      { query: "salon", aria: "Salon in minutes, sample offer", title: "Salon,\nin minutes", sub: "25% off your first booking*", photo: "Photo: SOBO Centre salon" },
+      { query: "bathroom cleaning", aria: "Sparkling bathroom, sample offer", title: "Sparkling\nbathroom", now: "₹399", was: "₹549", sub: "Bathroom deep cleaning" },
+      { query: "salon", aria: "Salon in minutes, sample offer", title: "Salon,\nin minutes", sub: "25% off your first booking*" },
     ],
   },
   ps: {
@@ -255,8 +253,8 @@ const hi: Copy = {
     offerOf: "ऑफ़र {i} / {n}",
     offers: [
       { query: "घर का काम", aria: "घर के काम में मदद, sample offer", brand: "घर के काम में मदद", title: "2 विज़िट पैक, सिर्फ़", was: "₹245", now: "₹49/विज़िट", sub: "South Bopal के वेरिफ़ाइड हेल्पर" },
-      { query: "बाथरूम क्लीनिंग", aria: "चमचमाता बाथरूम, sample offer", title: "चमचमाता\nबाथरूम", now: "₹399", was: "₹549", sub: "Bathroom deep cleaning", photo: "फ़ोटो: क्लीनिंग मशीन" },
-      { query: "सैलून", aria: "सैलून, मिनटों में, sample offer", title: "सैलून,\nमिनटों में", sub: "पहली बुकिंग पर 25% छूट*", photo: "फ़ोटो: SOBO Centre सैलून" },
+      { query: "बाथरूम क्लीनिंग", aria: "चमचमाता बाथरूम, sample offer", title: "चमचमाता\nबाथरूम", now: "₹399", was: "₹549", sub: "Bathroom deep cleaning" },
+      { query: "सैलून", aria: "सैलून, मिनटों में, sample offer", title: "सैलून,\nमिनटों में", sub: "पहली बुकिंग पर 25% छूट*" },
     ],
   },
   ps: {

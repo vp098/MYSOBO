@@ -17,7 +17,8 @@
   --art-fill: #FFFFFF; --head-bg: rgba(252, 254, 251, .92);
   --trace-1: #2E3A8C; --trace-2: #2B7A4B;
   --foot: #111613;
-  --sans: "Hind Vadodara", Hind, "Noto Sans Gujarati", system-ui, sans-serif;
+  /* Manrope draws Latin letters and digits; Gujarati and Hindi glyphs fall through to Hind Vadodara / Hind. */
+  --sans: Manrope, "Hind Vadodara", Hind, "Noto Sans Gujarati", system-ui, sans-serif;
   --mono: ui-monospace, "Cascadia Mono", Consolas, monospace;
   --wrap: min(1200px, 100% - 40px);
   background: var(--bg); color: var(--ink); font-family: var(--sans); font-size: 16.5px; line-height: 1.6;
@@ -42,7 +43,7 @@
   --trace-1: #9AA6F0; --trace-2: #5BAF7C;
   --foot: #0A0E0C;
 }
-.ms.lang-en, .ms.lang-hi { --sans: Hind, "Hind Vadodara", "Noto Sans Devanagari", system-ui, sans-serif; }
+.ms.lang-hi { --sans: Manrope, Hind, "Noto Sans Devanagari", "Hind Vadodara", system-ui, sans-serif; }
 .ms *, .ms *::before, .ms *::after { box-sizing: border-box; }
 .ms a { color: inherit; text-decoration: none; }
 .ms img, .ms svg { display: block; max-width: 100%; }
@@ -73,7 +74,7 @@
 .msAnnounce button:hover { color: var(--leaf); }
 .msNav { position: sticky; top: 0; z-index: 30; border-bottom: 1px solid var(--line); background: var(--head-bg); backdrop-filter: saturate(1.4) blur(8px); -webkit-backdrop-filter: saturate(1.4) blur(8px); }
 .msNavInner { display: flex; align-items: center; gap: 20px; width: var(--wrap); min-height: 68px; margin-inline: auto; }
-.msBrand { display: inline-flex; flex: none; align-items: center; gap: 9px; color: var(--leaf); font-family: Hind, var(--sans); font-size: 17px; font-weight: 700; letter-spacing: .14em; }
+.msBrand { display: inline-flex; flex: none; align-items: center; gap: 9px; color: var(--leaf); font-family: var(--sans); font-size: 17px; font-weight: 800; letter-spacing: .12em; }
 .msBrand.light { color: #EEF5EF; }
 .msLinks { display: flex; gap: 2px; margin-left: auto; }
 .msLinks a { padding: 8px 10px; border-radius: 8px; color: var(--muted); font-size: 15px; font-weight: 500; white-space: nowrap; }
@@ -81,7 +82,7 @@
 .msNavEnd { display: flex; align-items: center; gap: 10px; }
 .msNavLogin { border-color: transparent !important; background: transparent !important; }
 .msLang { display: inline-flex; padding: 3px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); }
-.msLang button { min-height: 30px; padding: 0 10px; border: 0; border-radius: 6px; background: none; color: var(--muted); font-family: Hind, "Hind Vadodara", sans-serif; font-size: 13.5px; font-weight: 600; }
+.msLang button { min-height: 30px; padding: 0 10px; border: 0; border-radius: 6px; background: none; color: var(--muted); font-family: Manrope, Hind, "Hind Vadodara", sans-serif; font-size: 13px; font-weight: 600; }
 .msLang button.on { background: var(--ink); color: var(--bg); }
 .msBurger { display: none; place-items: center; width: 42px; height: 42px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); }
 .msSheet { position: fixed; inset: 0; z-index: 40; display: flex; flex-direction: column; padding: 14px clamp(18px, 5vw, 32px) calc(24px + env(safe-area-inset-bottom)); background: var(--bg); color: var(--ink); transform: translateY(-100%); transition: transform .35s cubic-bezier(.2, .7, .1, 1); }
@@ -152,23 +153,30 @@
 .msFill { position: absolute !important; inset: 0; border-radius: 8px; }
 .msPhoto { position: relative; overflow: hidden; }
 .msPhoto img { width: 100%; height: 100%; object-fit: cover; }
-.msSlot { position: absolute; inset: 0; display: grid; place-items: end start; border: 1px dashed currentColor; border-radius: 8px; opacity: .85; }
-.msSlot span { margin: 10px; padding: 2px 8px; border-radius: 4px; background: rgba(255, 255, 255, .92); color: #4A544C; font-size: 12px; font-weight: 600; }
 .msPrice { position: absolute; top: 14%; left: -38px; z-index: 2; display: grid; place-content: center; width: 84px; height: 84px; border-radius: 50%; background: var(--price); color: #fff; text-align: center; font-size: 19px; font-weight: 700; line-height: 1.1; }
 .msPrice s { display: block; font-size: 12px; font-weight: 600; opacity: .7; }
 .msSlide.s1 { background: var(--haldi); color: var(--on-haldi); }
 .msSlide.s2 { background: var(--deep); color: #fff; }
 .msSlide.s2 .msSlideBig { color: var(--marigold); }
 .msSlide.s3 { background: var(--indigo); color: #fff; }
-.msChores { display: block; width: 100%; height: 100%; }
-.msChores .f { fill: var(--art-fill); }
-.msChores .c { fill: currentColor; }
-.msChores .m { stroke: var(--marigold); }
-.msChores .mf { fill: var(--marigold); }
-.msChores .wave { transform-box: view-box; transform-origin: 180px 108px; animation: msWave 2.4s ease-in-out infinite; }
-.msChores .ring { transform-box: view-box; transform-origin: 42px 74px; animation: msRing 3s ease-in-out infinite; }
+.msArt { display: block; width: 100%; height: 100%; }
+.msArt .f { fill: var(--art-fill); }
+.msArt .c { fill: currentColor; }
+.msArt .m { stroke: var(--marigold); }
+.msArt .mf { fill: var(--marigold); }
+.msArt .g { stroke-opacity: .35; }
+.msArt .water { stroke-opacity: .7; stroke-dasharray: 4 4; }
+.msSlide.s2 .msArt, .msSlide.s3 .msArt { --art-fill: rgba(255, 255, 255, .1); }
+.msArt .wave { transform-box: view-box; transform-origin: 180px 108px; animation: msWave 2.4s ease-in-out infinite; }
+.msArt .ring { transform-box: view-box; transform-origin: 42px 74px; animation: msRing 3s ease-in-out infinite; }
+.msArt .snip { transform-box: view-box; transform-origin: 172px 109px; animation: msSnip 1.6s ease-in-out infinite; }
+.msArt .spark { transform-box: view-box; animation: msSpark 2.4s ease-in-out infinite; }
+.msArt .water { animation: msWater 1.2s linear infinite; }
 @keyframes msWave { 0%, 60%, 100% { transform: rotate(0); } 15%, 45% { transform: rotate(10deg); } 30% { transform: rotate(-6deg); } }
 @keyframes msRing { 0%, 70%, 100% { transform: rotate(0); } 75%, 85% { transform: rotate(-8deg); } 80%, 90% { transform: rotate(8deg); } }
+@keyframes msSnip { 0%, 50%, 100% { transform: rotate(0); } 25%, 75% { transform: rotate(-9deg); } }
+@keyframes msSpark { 0%, 100% { transform: scale(1); opacity: 1; } 50% { transform: scale(.55); opacity: .5; } }
+@keyframes msWater { to { stroke-dashoffset: -16; } }
 .msBars { position: absolute; right: 16px; bottom: 14px; z-index: 3; display: flex; gap: 6px; color: #fff; }
 .msBars.onHaldi { color: var(--on-haldi); }
 .msBars button { position: relative; width: 22px; height: 4px; padding: 0; border: 0; border-radius: 2px; background: color-mix(in srgb, currentColor 30%, transparent); overflow: hidden; }
@@ -324,5 +332,22 @@ a.msItemName:hover { color: var(--leaf); }
 @media (prefers-reduced-motion: reduce) {
   .msSlide, .msSlide.on, .msTile, .msSheet, .msFaq summary svg, .msBtn { transition: none; }
   .msBars i.run { animation: none; transform: scaleX(1); }
-  .msChores .wave, .msChores .ring { animation: none; }
+  .msArt .wave, .msArt .ring, .msArt .snip, .msArt .spark, .msArt .water { animation: none; }
 }
+
+/* ---------- Manrope refinements (Dec 2026) ----------
+   Negative tracking only on Latin-only text (English page, the transliterated
+   slogan, prices). Gujarati and Hindi headings keep 0 tracking and 1.25+ leading. */
+.msHero h1 { font-weight: 800; }
+.ms.lang-en .msHero h1, .ms.lang-en .msSecHead h2, .ms.lang-en .msUpdates h2 { letter-spacing: -.02em; }
+.ms.lang-en .msHero h1 { line-height: 1.12; }
+.msSloganBig { font-weight: 800; letter-spacing: -.03em; }
+.msPrice, .msSlideCopy b, .msClock time { font-variant-numeric: tabular-nums; }
+.msPrice { font-weight: 800; letter-spacing: -.02em; }
+.msSlideBrand { letter-spacing: .01em; }
+.msLinks a, .msChips a, .msSide a { font-weight: 500; }
+.msKicker { font-size: 13.5px; }
+.msLabel { font-size: 13.5px; letter-spacing: .01em; }
+.msClock time { font-family: var(--sans); font-weight: 700; letter-spacing: .02em; }
+.msSloganBig { font-size: clamp(26px, 6.2vw, 88px); }
+.msCat { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto 1fr; justify-items: stretch; align-content: start; min-width: 0; }

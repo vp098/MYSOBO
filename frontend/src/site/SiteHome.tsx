@@ -24,7 +24,7 @@ import "./site.css";
  *
  * Images: each <Photo name="…"> shows /site/photos/<name>.webp once the name
  * is listed in /site/photos/photos.json. Until then it shows its fallback:
- * the hand-drawn line illustration, or a clearly labelled empty photo slot.
+ * the hand-drawn line illustration (girl, bathroom, salon).
  * Slots on this page: offer-help, offer-bathroom, offer-salon, help-girl.
  */
 
@@ -63,9 +63,99 @@ function Photo({ name, alt, fallback, className = "" }: { name: string; alt: str
   );
 }
 
-/** Empty photo slot, labelled so nobody mistakes it for a finished image. */
-function Slot({ label }: { label: string }) {
-  return <div className="msSlot"><span>{label}</span></div>;
+/** Shared attributes for the hand-drawn line illustrations (same stroke, same classes, every theme). */
+const artProps = (label?: string) => ({
+  className: "msArt", viewBox: "0 0 320 240", fill: "none", stroke: "currentColor", strokeWidth: 2.2,
+  strokeLinecap: "round" as const, strokeLinejoin: "round" as const,
+  role: label ? "img" : undefined, "aria-label": label, "aria-hidden": label ? undefined : true,
+});
+
+/** Four-point sparkle, marigold. Twinkles unless reduced motion is on. */
+const Spark = ({ x, y, s = 1, d = 0 }: { x: number; y: number; s?: number; d?: number }) => (
+  <path className="mf spark" style={{ animationDelay: `${d}s`, transformOrigin: `${x}px ${y}px` }} strokeWidth={1.2}
+    d={`M${x} ${y - 7 * s} Q${x + 1.2 * s} ${y - 1.2 * s} ${x + 7 * s} ${y} Q${x + 1.2 * s} ${y + 1.2 * s} ${x} ${y + 7 * s} Q${x - 1.2 * s} ${y + 1.2 * s} ${x - 7 * s} ${y} Q${x - 1.2 * s} ${y - 1.2 * s} ${x} ${y - 7 * s} Z`} />
+);
+
+/** Salon: a stylist trimming a relaxed client's hair in front of a mirror. The scissors snip. */
+function SalonArt({ label }: { label?: string }) {
+  return (
+    <svg {...artProps(label)}>
+      <path d="M8 226 H312" />
+      {/* mirror and shelf */}
+      <path className="f" d="M160 140 V70 Q160 34 200 34 Q240 34 240 70 V140" />
+      <path className="m" d="M178 62 L192 48 M178 78 L204 52" strokeWidth={1.6} />
+      <path d="M146 146 H168 M232 146 H254" />
+      <rect className="f" x="150" y="128" width="10" height="18" rx="2" strokeWidth={1.6} />
+      <rect className="mf" x="242" y="124" width="9" height="22" rx="2" strokeWidth={1.6} />
+      {/* hair dryer on the wall */}
+      <circle className="f" cx="284" cy="64" r="12" /><path className="f" d="M272 58 H258 V70 H272" /><path d="M284 76 V98" />
+      <path d="M284 98 Q292 116 280 128 Q270 140 284 152" strokeWidth={1.4} />
+      {/* client in the chair, eyes closed */}
+      <path className="f" d="M176 130 Q200 120 224 130 L238 192 H162 Z" />
+      <path d="M186 150 L182 160 M214 150 L218 160" strokeWidth={1.3} />
+      <circle className="f" cx="200" cy="106" r="16" />
+      <path className="c" d="M184 104 Q184 86 200 86 Q217 86 216 104 Q210 96 200 96 Q190 96 184 104 Z" />
+      <path d="M193 108 Q195 110 197 108 M203 108 Q205 110 207 108" strokeWidth={1.4} />
+      <path d="M195 115 Q200 118 205 115" strokeWidth={1.4} />
+      <path d="M156 192 H244 M156 192 V174 M244 192 V174" />
+      <path d="M200 196 V214" /><path d="M176 222 H224" /><path className="mf" d="M186 214 H214 V222 H186 Z" />
+      {/* falling hair */}
+      <path d="M228 128 l-2 6 M234 140 l-1 6 M224 146 l-2 5" strokeWidth={1.2} />
+      {/* stylist */}
+      <circle className="f" cx="108" cy="76" r="15" />
+      <path className="c" d="M93 76 Q92 58 108 58 Q124 58 123 74 Q117 66 108 66 Q99 66 93 76 Z" />
+      <circle className="c" cx="96" cy="62" r="7" />
+      <circle className="c" cx="103" cy="78" r="1.4" stroke="none" /><circle className="c" cx="113" cy="78" r="1.4" stroke="none" />
+      <path d="M103 84 Q108 88 113 84" strokeWidth={1.5} />
+      <path d="M108 91 V98" />
+      <path className="f" d="M88 100 Q108 92 128 100 L138 180 H78 Z" />
+      <path className="m" d="M96 104 H120 L124 150 H92 Z" strokeWidth={1.8} />
+      <path d="M98 180 V220 M118 180 V220" /><path d="M90 222 H102 M114 222 H126" />
+      <path d="M90 106 L74 140" /><rect className="mf" x="64" y="140" width="20" height="6" rx="1.5" strokeWidth={1.4} />
+      <path d="M126 106 L150 118 L168 108" />
+      <g className="snip">
+        <circle cx="166" cy="112" r="3.2" strokeWidth={1.6} /><circle cx="170" cy="104" r="3.2" strokeWidth={1.6} />
+        <path d="M172 109 L188 100 M172 109 L186 112" strokeWidth={1.8} />
+      </g>
+      {/* plant */}
+      <path className="mf" d="M20 196 H48 L44 224 H24 Z" />
+      <path d="M34 196 Q30 172 18 164 M34 196 Q36 168 50 158 M34 196 Q34 176 34 160" strokeWidth={1.6} />
+      <Spark x={252} y={102} d={0} /><Spark x={146} y={40} s={0.8} d={0.8} />
+    </svg>
+  );
+}
+
+/** Bathroom deep cleaning: a tiled wall, a sparkling basin, a floor scrubber and a foamy bucket. */
+function BathroomArt({ label }: { label?: string }) {
+  return (
+    <svg {...artProps(label)}>
+      {/* tiled wall */}
+      <path className="g" d="M14 26 H306 V200 H14 Z M14 70 H306 M14 114 H306 M14 158 H306 M72 26 V200 M130 26 V200 M188 26 V200 M246 26 V200" strokeWidth={1} />
+      <path d="M8 226 H312" />
+      {/* mirror and basin */}
+      <rect className="f" x="40" y="40" width="58" height="66" rx="8" />
+      <path className="m" d="M52 60 L64 48 M52 74 L74 52" strokeWidth={1.6} />
+      <path className="f" d="M28 122 H110 Q108 144 69 146 Q30 144 28 122 Z" />
+      <path d="M69 112 V122 M62 112 H76" />
+      <path className="f" d="M60 146 L64 206 H74 L78 146" />
+      {/* shower */}
+      <path d="M286 26 V48 Q286 56 278 58 L262 62" />
+      <path className="f" d="M244 58 L268 52 L272 66 L248 72 Z" />
+      <path className="water" d="M250 80 l-4 14 M258 78 l-4 14 M266 76 l-4 14 M254 102 l-3 10 M262 100 l-3 10" strokeWidth={1.4} />
+      {/* floor scrubber */}
+      <path d="M212 176 L246 104" /><path d="M240 98 L258 108" strokeWidth={4} />
+      <path d="M246 104 Q270 130 262 170 Q258 196 282 206" strokeWidth={1.4} />
+      <rect className="f" x="150" y="170" width="72" height="40" rx="9" />
+      <path d="M164 184 H196" strokeWidth={1.4} />
+      <circle className="mf" cx="208" cy="186" r="4" strokeWidth={1.2} />
+      <ellipse className="mf" cx="186" cy="218" rx="42" ry="7" />
+      <circle cx="136" cy="214" r="5" strokeWidth={1.3} /><circle cx="128" cy="202" r="3" strokeWidth={1.2} /><circle cx="238" cy="216" r="4" strokeWidth={1.3} />
+      {/* bucket with foam */}
+      <path className="f" d="M266 190 H306 L300 226 H272 Z" /><path d="M270 190 Q286 170 302 190" />
+      <path className="f" d="M268 190 Q272 180 280 184 Q286 174 294 182 Q302 178 304 190 Z" strokeWidth={1.4} />
+      <Spark x={118} y={118} d={0} /><Spark x={104} y={60} s={0.8} d={0.6} /><Spark x={140} y={170} s={0.9} d={1.2} /><Spark x={230} y={150} s={0.7} d={0.3} />
+    </svg>
+  );
 }
 
 /**
@@ -76,8 +166,7 @@ function Slot({ label }: { label: string }) {
  */
 function ChoresArt({ label }: { label?: string }) {
   return (
-    <svg className="msChores" viewBox="0 0 320 240" fill="none" stroke="currentColor" strokeWidth={2.2} strokeLinecap="round" strokeLinejoin="round"
-      role={label ? "img" : undefined} aria-label={label} aria-hidden={label ? undefined : true}>
+    <svg {...artProps(label)}>
       <path d="M8 226 H312" />
       <g className="ring"><rect className="f" x="30" y="54" width="24" height="40" rx="4" /><path d="M38 86 H46" strokeWidth={1.6} /><path className="m" d="M24 62 Q19 74 24 86 M60 62 Q65 74 60 86" strokeWidth={1.6} /></g>
       <rect className="f" x="252" y="34" width="44" height="56" rx="4" /><path className="mf" d="M264 30 H284 V40 H264 Z" />
@@ -274,11 +363,11 @@ function Offers() {
         </Link>
         <Link to={discover(bath.query)} aria-label={bath.aria} {...slideProps(1)}>
           <div className="msSlideCopy"><span className="msSlideBig">{bath.title}</span><small>{bath.sub}</small></div>
-          <div className="msSlideArt"><span className="msPrice">{bath.now}<s>{bath.was}</s></span><Photo name="offer-bathroom" alt="" className="msFill" fallback={<Slot label={bath.photo!} />} /></div>
+          <div className="msSlideArt"><span className="msPrice">{bath.now}<s>{bath.was}</s></span><Photo name="offer-bathroom" alt="" className="msFill" fallback={<BathroomArt />} /></div>
         </Link>
         <Link to={discover(salon.query)} aria-label={salon.aria} {...slideProps(2)}>
           <div className="msSlideCopy"><b className="msSlideTitle">{salon.title}</b><small><Star size={15} aria-hidden="true" />{salon.sub}</small></div>
-          <div className="msSlideArt"><Photo name="offer-salon" alt="" className="msFill" fallback={<Slot label={salon.photo!} />} /></div>
+          <div className="msSlideArt"><Photo name="offer-salon" alt="" className="msFill" fallback={<SalonArt />} /></div>
         </Link>
         <span className="msSampleTag">{c.sampleOffer}</span>
         <div className={`msBars ${at === 0 ? "onHaldi" : ""}`}>
