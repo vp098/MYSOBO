@@ -136,7 +136,10 @@ schema changes short.
 
 Timeouts are set with transaction-local `set_config`, the same way as the
 row-level-security user context, so they never leak between requests through
-the pooler. Management commands and migrations are not limited.
+the pooler. Management commands and migrations are not limited. Postgres JIT
+is turned off for API requests the same way: the smart search builds one large
+query, and compiling it can take longer than running it. CI raises
+`DB_STATEMENT_TIMEOUT_MS` to `30000` so a slow shared runner cannot fail a test.
 
 **Errors.** API errors always come back as JSON, `{"detail": "...", "code": "..."}`:
 `conflict` (409) for duplicates, `invalid` (400) for bad input, `timeout` or

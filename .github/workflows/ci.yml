@@ -50,6 +50,10 @@ jobs:
       DATABASE_URL: "postgresql://mysobo:mysobo-ci-password@localhost:5432/mysobo"
       # The CI Postgres service has no SSL; production keeps SSL required.
       DB_SSL_REQUIRED: "false"
+      # Shared CI runners can stall for seconds. Production keeps its 5s
+      # per-request limit; tests only need a generous ceiling so a slow
+      # runner cannot fail a search test with a statement timeout.
+      DB_STATEMENT_TIMEOUT_MS: "30000"
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
