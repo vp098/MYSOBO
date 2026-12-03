@@ -842,6 +842,8 @@ class AdminPostsView(APIView):
             "title": post.title,
             "body": post.body,
             "status": post.status,
+            "starts_on": post.starts_on,
+            "expires_on": post.expires_on,
             "created_at": post.created_at,
         } for post in posts])
 

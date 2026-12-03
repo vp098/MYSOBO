@@ -7,20 +7,19 @@
    ===================================================================== */
 
 .ms {
-  --paper: #FAF9F5; --paper-2: #F2F0E9; --white: #FFFFFF; --ink: #111915; --muted: #59645D; --faint: #8A948D;
+  --paper: #FFFFFF; --paper-2: #F5F6F5; --white: #FFFFFF; --ink: #111915; --muted: #59645D; --faint: #8A948D;
   --line: rgba(17, 25, 21, .1); --line-strong: rgba(17, 25, 21, .18);
   --forest: #0F2E1E; --forest-2: #17402A; --leaf: #2B7A4B; --mint: #E6F2EA; --marigold: #E39A2D;
   --r-sm: 8px; --r: 12px; --r-lg: 18px;
-  --serif: Rasa, "Noto Serif Gujarati", Georgia, serif;
-  --sans: "Hind Vadodara", Hind, "Noto Sans Gujarati", system-ui, sans-serif;
-  --mono: "DM Mono", ui-monospace, monospace;
+  --sans: Manrope, "Hind Vadodara", Hind, "Noto Sans Gujarati", "Noto Sans Devanagari", system-ui, sans-serif;
+  --serif: var(--sans);
+  --mono: var(--sans);
   --ease: cubic-bezier(.2, .7, .1, 1);
   --wrap: min(1200px, 100% - clamp(32px, 6vw, 96px));
   background: var(--paper); color: var(--ink); font-family: var(--sans); font-size: 17px; line-height: 1.6;
   overflow-x: clip; -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibility;
 }
-.ms.lang-en { --serif: "Playfair Display", Georgia, serif; --sans: Hind, system-ui, sans-serif; }
-.ms.lang-hi { --serif: Martel, "Noto Serif Devanagari", Georgia, serif; --sans: Hind, "Noto Sans Devanagari", sans-serif; }
+.ms.lang-hi { --sans: Manrope, Hind, "Noto Sans Devanagari", system-ui, sans-serif; }
 .ms *, .ms *::before, .ms *::after { box-sizing: border-box; }
 .ms a { color: inherit; text-decoration: none; }
 .ms img, .ms svg { display: block; max-width: 100%; }

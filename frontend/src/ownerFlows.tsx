@@ -476,10 +476,11 @@ export function OffersManager({ owned, posts, perform }: DashData) {
             <ul className="odOffers">
               {shown.map((post) => (
                 <li key={post.id}>
-                  <div className="odOfferTop"><p className="odEyebrow">{nameOf(post.business)}</p><OfferBadge post={post} /></div>
-                  <h3>{post.title}</h3>
-                  {post.body && <p>{post.body}</p>}
-                  <p className="odRowMeta">
+                  <div className="odOfferTop"><h3>{post.title}</h3><OfferBadge post={post} /></div>
+                  <p className="odOfferBiz">{nameOf(post.business)}</p>
+                  {post.body && <p className="odOfferBody">{post.body}</p>}
+                  <p className="odOfferValid">
+                    <Icon name="clock" size={14} />
                     {post.starts_on ? t("of.from", { date: date(post.starts_on) }) : t("od.submittedOn", { date: date(post.created_at) })}
                     {post.expires_on ? ` · ${t("r3.until", { date: date(post.expires_on) })}` : ""}
                   </p>

@@ -169,7 +169,6 @@ function Hero() {
   return (
     <section className="msHero" aria-labelledby="ms-hero-title">
       <div className="msHeroCopy">
-        <p className="msEyebrow">{c.eyebrow}</p>
         <h1 id="ms-hero-title" className="msHeroTitle">{seo.h1}</h1>
         <p className="msHeroSub">{seo.sub}</p>
         <form className="msHeroSearch" role="search" onSubmit={submit}>
@@ -204,10 +203,9 @@ const CAT_ICON: Record<CategoryKey, typeof Store> = {
 };
 const CAT_ORDER: CategoryKey[] = ["food", "health", "grocery", "home", "education", "fitness", "events", "beauty", "shopping", "property", "transport", "community"];
 
-function SectionHead({ eyebrow, title, sub, light = false, index }: { eyebrow: string; title: ReactNode; sub?: string; light?: boolean; index?: string }) {
+function SectionHead({ title, sub, light = false }: { eyebrow?: string; title: ReactNode; sub?: string; light?: boolean; index?: string }) {
   return (
     <header className={`msHead ${light ? "light" : ""}`}>
-      <p className="msEyebrow">{index && <span className="msIdx">{index}</span>}{eyebrow}</p>
       <h2>{title}</h2>
       {sub && <p className="msHeadSub">{sub}</p>}
     </header>

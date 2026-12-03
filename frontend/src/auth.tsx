@@ -227,7 +227,6 @@ export function AuthPage({ mode }: { mode: "signup" | "login" }) {
 
       <aside className="auAside" aria-hidden="true">
         <div className="auAsideInner">
-          <p className="auAsideKicker">{t("au.kicker")}</p>
           <h2>{t("au.asideTitle")}</h2>
           <ul>
             <li><BadgeCheck size={18} />{t("au.perk5")}</li>

@@ -634,7 +634,7 @@ const messages = {
   "od.nav.plans": ["Plans & billing", "પ્લાન અને બિલિંગ", "प्लान और बिलिंग"],
   "od.nav.profile": ["Profile & settings", "પ્રોફાઇલ અને સેટિંગ્સ", "प्रोफ़ाइल और सेटिंग्स"],
   "od.nav.help": ["Help & support", "મદદ અને સહાય", "मदद और सहायता"],
-  "od.status.pending": ["Pending", "બાકી", "लंबित"],
+  "od.status.pending": ["Pending", "પેન્ડિંગ", "लंबित"],
   "od.status.approved": ["Approved", "મંજૂર", "स्वीकृत"],
   "od.status.rejected": ["Rejected", "નામંજૂર", "अस्वीकृत"],
   "od.plan.free": ["Free", "ફ્રી", "फ़्री"],
@@ -934,6 +934,7 @@ const messages = {
   "cd.noOffers": ["No offers yet. Use + Create to post one.", "હજી કોઈ ઓફર નથી. + બનાવો થી ઓફર મૂકો.", "अभी कोई ऑफ़र नहीं। + बनाएँ से ऑफ़र डालें।"],
   // Verified / listing requests
   "vf.verified": ["Verified", "ચકાસાયેલ", "सत्यापित"],
+  "vf.notYet": ["Not verified yet", "હજી વેરિફાઇડ નથી", "अभी सत्यापित नहीं"],
   "vf.requested": ["Listing requested", "લિસ્ટિંગ વિનંતી મોકલી", "लिस्टिंग अनुरोधित"],
   "vf.nav": ["Verify listing page", "લિસ્ટિંગ ચકાસણી", "लिस्टिंग सत्यापन"],
   "vf.title": ["Verify your listing", "તમારું લિસ્ટિંગ ચકાસો", "अपनी लिस्टिंग सत्यापित करें"],
@@ -958,8 +959,8 @@ const messages = {
   // Round 3: offers, plans, hours, settings, areas
   "r3.expiry": ["Valid until (optional)", "ક્યાં સુધી માન્ય (વૈકલ્પિક)", "कब तक मान्य (वैकल्पिक)"],
   "r3.until": ["until {date}", "{date} સુધી", "{date} तक"],
-  "r3.live": ["Live & published", "લાઇવ અને પ્રકાશિત", "लाइव और प्रकाशित"],
-  "r3.review": ["Under review", "ચકાસણી હેઠળ", "समीक्षा में"],
+  "r3.live": ["Active", "એક્ટિવ", "सक्रिय"],
+  "r3.review": ["Pending", "પેન્ડિંગ", "लंबित"],
   "r3.expired": ["Expired", "સમય પૂરો", "समाप्त"],
   "r3.f.free1": ["3 photos", "3 ફોટા", "3 फ़ोटो"],
   "r3.f.free2": ["1 offer a month", "મહિને 1 ઓફર", "महीने में 1 ऑफ़र"],
