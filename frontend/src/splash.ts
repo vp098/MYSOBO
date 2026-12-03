@@ -1,11 +1,20 @@
 /*
  * Launch splash (markup and styles are inline in index.html so it shows before
  * the bundle loads). It fades out once the app has rendered its first screen.
- * In the installed app and on phones it stays at least MIN_MS so the logo is
- * seen rather than flashed; on desktop browsers it goes as soon as the app is ready.
+ * In the installed app and on phones it stays at least MIN_MS on the first open of a
+ * session so the logo is seen rather than flashed; reloads and desktop browsers
+ * drop it as soon as the app is ready.
  * MAX_MS is a safety net so a slow request can never trap anyone behind it.
  */
-const MIN_MS = 900;
+const MIN_MS = 600;
+const SEEN_KEY = "mysobo-splash-seen";
+const firstOpen = (() => {
+  try {
+    if (sessionStorage.getItem(SEEN_KEY)) return false;
+    sessionStorage.setItem(SEEN_KEY, "1");
+  } catch { /* private mode: treat as first open */ }
+  return true;
+})();
 const MAX_MS = 6000;
 const started = performance.now();
 
@@ -20,7 +29,7 @@ export function hideSplash() {
   const splash = document.getElementById("splash");
   if (hidden || !splash) return;
   hidden = true;
-  const wait = isAppLike() ? Math.max(0, MIN_MS - (performance.now() - started)) : 0;
+  const wait = firstOpen && isAppLike() ? Math.max(0, MIN_MS - (performance.now() - started)) : 0;
   window.setTimeout(() => {
     splash.classList.add("done");
     splash.setAttribute("aria-hidden", "true");
