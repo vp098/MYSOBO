@@ -65,10 +65,10 @@ def request_number(today):
 
 @transaction.atomic
 def create_invoice(business, plan, period_start, actor=None):
-    """Idempotent: returns the existing open/paid invoice for this business and period if there is one."""
+    """Idempotent: returns the existing open/paid invoice for this business, plan and period if there is one."""
     if plan not in PAID_PLANS:
         raise BillingError("Only Pro and Premium are billed.")
-    existing = Invoice.objects.filter(business=business, period_start=period_start).exclude(
+    existing = Invoice.objects.filter(business=business, plan=plan, period_start=period_start).exclude(
         status=Invoice.Status.CANCELLED
     ).first()
     if existing:

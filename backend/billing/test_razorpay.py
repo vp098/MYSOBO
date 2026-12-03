@@ -272,8 +272,8 @@ class RazorpayTests(TestCase):
         # The admin approving afterwards does not bill again.
         self.assertEqual(self.verify(order_id, self.payment(order_id)).json()["outcome"], "already_settled")
 
-    def test_upgrade_on_the_day_a_plan_started_never_reopens_the_paid_bill(self):
-        """Pro paid today, Premium requested today: no checkout for the paid Pro bill."""
+    def test_upgrade_on_the_day_a_plan_started_gets_its_own_bill(self):
+        """Pro paid today, Premium requested today: a new Premium bill to pay; the paid Pro bill is never reopened."""
         PlanPrice.objects.update_or_create(plan="premium", defaults={"monthly_price": 1999})
         self.invoice.status = "cancelled"
         self.invoice.save(update_fields=["status"])
@@ -282,7 +282,23 @@ class RazorpayTests(TestCase):
         order_id = self.checkout().json()["order_id"]
         self.assertEqual(self.verify(order_id, self.payment(order_id)).json()["outcome"], "settled")
 
+        pro_bill = self.invoice
+
         upgrade = self.client.post("/api/owner/plans/", {"business_id": str(self.business.id), "plan": "premium"}, format="json")
         self.assertEqual(upgrade.status_code, 201, upgrade.content)
-        self.assertIsNone(upgrade.json()["invoice_id"])  # the team bills the upgrade by hand
+        self.assertNotEqual(upgrade.json()["invoice_id"], str(pro_bill.id))
+        self.invoice = Invoice.objects.get(pk=upgrade.json()["invoice_id"])
+        self.assertEqual((self.invoice.plan, self.invoice.status), ("premium", "pending"))
+        self.assertEqual(self.invoice.period_start, pro_bill.period_start)
+        pro_bill.refresh_from_db()
+        self.assertEqual(pro_bill.status, "paid")
+
+        # The Premium bill can be paid, and only then does the plan change.
+        self.business.refresh_from_db()
+        self.assertEqual(self.business.plan, "pro")
+        order_id = self.checkout().json()["order_id"]
+        paid = self.verify(order_id, self.payment(order_id, id="pay_T2", amount=self.invoice.total_paise))
+        self.assertEqual(paid.json()["outcome"], "settled", paid.content)
+        self.business.refresh_from_db()
+        self.assertEqual(self.business.plan, "premium")
         self.assertTrue(self.client.get("/api/owner/plans/").json()["online_payments"])

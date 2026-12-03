@@ -112,9 +112,10 @@ class Invoice(models.Model):
     class Meta:
         constraints = [
             models.UniqueConstraint(
-                fields=("business", "period_start"),
+                # One bill per plan per start date: an upgrade on the day another plan was paid gets its own bill.
+                fields=("business", "plan", "period_start"),
                 condition=~models.Q(status="cancelled"),
-                name="one_open_invoice_per_business_period",
+                name="one_open_invoice_per_business_plan_period",
             ),
         ]
         indexes = [models.Index(fields=["status", "due_on"], name="invoice_status_due_idx")]
