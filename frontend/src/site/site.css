@@ -17,9 +17,9 @@
   --art-fill: #FFFFFF; --head-bg: rgba(252, 254, 251, .92);
   --trace-1: #2E3A8C; --trace-2: #2B7A4B;
   --foot: #111613;
-  /* Manrope draws Latin letters and digits; Gujarati and Hindi glyphs fall through to Hind Vadodara / Hind. */
-  --sans: Manrope, "Hind Vadodara", Hind, "Noto Sans Gujarati", system-ui, sans-serif;
-  --mono: ui-monospace, "Cascadia Mono", Consolas, monospace;
+  --serif: Rasa, "Noto Serif Gujarati", Georgia, serif;
+  --sans: "Hind Vadodara", Hind, "Noto Sans Gujarati", system-ui, sans-serif;
+  --mono: "DM Mono", ui-monospace, monospace;
   --wrap: min(1200px, 100% - 40px);
   background: var(--bg); color: var(--ink); font-family: var(--sans); font-size: 16.5px; line-height: 1.6;
   overflow-x: clip; -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibility;
@@ -43,12 +43,13 @@
   --trace-1: #9AA6F0; --trace-2: #5BAF7C;
   --foot: #0A0E0C;
 }
-.ms.lang-hi { --sans: Manrope, Hind, "Noto Sans Devanagari", "Hind Vadodara", system-ui, sans-serif; }
+.ms.lang-en { --serif: "Playfair Display", Georgia, serif; --sans: Hind, system-ui, sans-serif; }
+.ms.lang-hi { --serif: Martel, "Noto Serif Devanagari", Georgia, serif; --sans: Hind, "Noto Sans Devanagari", sans-serif; }
 .ms *, .ms *::before, .ms *::after { box-sizing: border-box; }
 .ms a { color: inherit; text-decoration: none; }
 .ms img, .ms svg { display: block; max-width: 100%; }
 .ms button { font: inherit; color: inherit; cursor: pointer; }
-.ms h1, .ms h2, .ms h3 { margin: 0; font-family: var(--sans); font-weight: 700; line-height: 1.3; letter-spacing: 0; text-wrap: balance; }
+.ms h1, .ms h2, .ms h3 { margin: 0; font-family: var(--serif); font-weight: 600; line-height: 1.3; letter-spacing: 0; text-wrap: balance; }
 .ms p { margin: 0; }
 .ms :focus-visible { outline: 2px solid var(--leaf); outline-offset: 2px; border-radius: 4px; }
 .msWrap { width: var(--wrap); margin-inline: auto; }
@@ -82,7 +83,7 @@
 .msNavEnd { display: flex; align-items: center; gap: 10px; }
 .msNavLogin { border-color: transparent !important; background: transparent !important; }
 .msLang { display: inline-flex; padding: 3px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); }
-.msLang button { min-height: 30px; padding: 0 10px; border: 0; border-radius: 6px; background: none; color: var(--muted); font-family: Manrope, Hind, "Hind Vadodara", sans-serif; font-size: 13px; font-weight: 600; }
+.msLang button { min-height: 30px; padding: 0 10px; border: 0; border-radius: 6px; background: none; color: var(--muted); font-family: Hind, "Hind Vadodara", sans-serif; font-size: 13px; font-weight: 600; }
 .msLang button.on { background: var(--ink); color: var(--bg); }
 .msBurger { display: none; place-items: center; width: 42px; height: 42px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); }
 .msSheet { position: fixed; inset: 0; z-index: 40; display: flex; flex-direction: column; padding: 14px clamp(18px, 5vw, 32px) calc(24px + env(safe-area-inset-bottom)); background: var(--bg); color: var(--ink); transform: translateY(-100%); transition: transform .35s cubic-bezier(.2, .7, .1, 1); }
@@ -335,13 +336,13 @@ a.msItemName:hover { color: var(--leaf); }
   .msArt .wave, .msArt .ring, .msArt .snip, .msArt .spark, .msArt .water { animation: none; }
 }
 
-/* ---------- Manrope refinements (Dec 2026) ----------
+/* ---------- Type refinements (Dec 2026) ----------
    Negative tracking only on Latin-only text (English page, the transliterated
    slogan, prices). Gujarati and Hindi headings keep 0 tracking and 1.25+ leading. */
-.msHero h1 { font-weight: 800; }
+.msHero h1 { font-weight: 600; }
 .ms.lang-en .msHero h1, .ms.lang-en .msSecHead h2, .ms.lang-en .msUpdates h2 { letter-spacing: -.02em; }
 .ms.lang-en .msHero h1 { line-height: 1.12; }
-.msSloganBig { font-weight: 800; letter-spacing: -.03em; }
+.msSloganBig { font-weight: 600; letter-spacing: -.02em; }
 .msPrice, .msSlideCopy b, .msClock time { font-variant-numeric: tabular-nums; }
 .msPrice { font-weight: 800; letter-spacing: -.02em; }
 .msSlideBrand { letter-spacing: .01em; }
