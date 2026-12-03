@@ -5,6 +5,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { CircleCheck, FileText, MessageCircle, Paperclip, Send, X } from "lucide-react";
 import { apiGet, apiPost, apiUpload, type Business, type PortalUser } from "./services/api";
 import { useT, type MessageKey } from "./i18n";
+import { DraftNote, useFormDraft } from "./formDraft";
 
 /*
  * Support: a floating chat that opens tickets (it first asks which plan the
@@ -349,6 +350,7 @@ export function TicketForm({ onCreated, compact = false }: { onCreated?: (ticket
   const [created, setCreated] = useState<Ticket | null>(null);
   const [formKey, setFormKey] = useState(0);
   const [file, setFile] = useState<File | null>(null);
+  const draft = useFormDraft(compact ? "mysobo-draft-ticket-chat" : "mysobo-draft-ticket");
   const sending = useRef(false); // blocks a fast second click before the disabled state renders
   const navigate = useNavigate();
   const location = useLocation();
@@ -371,6 +373,7 @@ export function TicketForm({ onCreated, compact = false }: { onCreated?: (ticket
       setCreated(ticket);
       setState("done");
       setFile(null);
+      draft.clear();
       setFormKey((key) => key + 1);
       onCreated?.(ticket);
     } catch (cause) {
@@ -397,7 +400,8 @@ export function TicketForm({ onCreated, compact = false }: { onCreated?: (ticket
           </div>
         </div>
       )}
-      <form key={formKey} className="spForm tkForm" onSubmit={submit}>
+      <form ref={draft.bind} key={formKey} className="spForm tkForm" onSubmit={submit}>
+        <DraftNote show={draft.restored} onDiscard={draft.discard} />
         <label>{t("sp.askPlan")}
           <select name="plan" required defaultValue="">
             <option value="" disabled>{t("tk.choose")}</option>

@@ -43,6 +43,8 @@ export function PayInvoiceButton({ invoiceId, total, onNote, autoStart = false }
   const { t } = useT();
   const queryClient = useQueryClient();
   const [phase, setPhase] = useState<Phase>("idle");
+  // After a failed, closed or interrupted attempt the button reads "Try again".
+  const [retry, setRetry] = useState(false);
   const settled = useRef(false);
   const failed = useRef(false);
   const setNote = (note: Note | null | ((current: Note | null) => Note | null)) =>
@@ -69,6 +71,7 @@ export function PayInvoiceButton({ invoiceId, total, onNote, autoStart = false }
   async function pay() {
     if (phase !== "idle") return;
     setNote(null);
+    setRetry(false);
     settled.current = false;
     failed.current = false;
     setPhase("opening");
@@ -77,13 +80,14 @@ export function PayInvoiceButton({ invoiceId, total, onNote, autoStart = false }
       [order] = await Promise.all([apiPost<CheckoutOrder>(`/invoices/${invoiceId}/checkout/`), loadCheckout()]);
     } catch (cause) {
       setPhase("idle");
+      setRetry(true);
       if (cause instanceof ApiError && cause.status === 503) setNote({ tone: "info", key: "pay.off" });
       else if (cause instanceof ApiError && cause.status === 409) { setNote({ tone: "info", key: "pay.alreadyPaid" }); void refresh(); }
       else if (cause instanceof Error && cause.message === "checkout") setNote({ tone: "bad", key: "pay.network" });
       else setNote({ tone: "bad", key: "pay.error", vars: { detail: cause instanceof Error ? cause.message : "" } });
       return;
     }
-    if (!window.Razorpay) { setPhase("idle"); setNote({ tone: "bad", key: "pay.network" }); return; }
+    if (!window.Razorpay) { setPhase("idle"); setRetry(true); setNote({ tone: "bad", key: "pay.network" }); return; }
     const checkout = new window.Razorpay({
       key: order.key_id,
       order_id: order.order_id,
@@ -95,12 +99,16 @@ export function PayInvoiceButton({ invoiceId, total, onNote, autoStart = false }
       prefill: order.prefill,
       notes: { invoice: order.invoice },
       theme: { color: "#287A4B" },
+      // Card, UPI and netbanking details, bank OTP and 3-D Secure are handled inside
+      // Razorpay's window; MYSOBO never sees or stores them. Let people retry there too.
+      retry: { enabled: true },
       handler: (result: RazorpaySuccess) => void verify(result),
       modal: {
         confirm_close: true,
         ondismiss: () => {
           if (settled.current) return;
           setPhase("idle");
+          setRetry(true);
           if (!failed.current) setNote({ tone: "info", key: "pay.closed" });
         },
       },
@@ -108,12 +116,13 @@ export function PayInvoiceButton({ invoiceId, total, onNote, autoStart = false }
     checkout.on("payment.failed", (response) => {
       const error = response.error ?? {};
       failed.current = true;
+      setRetry(true);
       setNote({ tone: "bad", key: "pay.failed", vars: { detail: error.description || error.reason || "" } });
       // "Order is already paid" arrives here too, when an earlier attempt went through:
       // the server checks with Razorpay and settles it, then the screen shows the truth.
       void apiPost<{ status: string }>("/payments/razorpay/failed/", { razorpay_order_id: order.order_id, code: error.code ?? "", description: error.description ?? "" })
         .then((row) => {
-          if (row.status === "paid") { settled.current = true; setNote({ tone: "ok", key: "pay.verified" }); }
+          if (row.status === "paid") { settled.current = true; setRetry(false); setNote({ tone: "ok", key: "pay.verified" }); }
           return refresh();
         })
         .catch(() => undefined);
@@ -131,7 +140,7 @@ export function PayInvoiceButton({ invoiceId, total, onNote, autoStart = false }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [autoStart]);
 
-  const label = phase === "opening" ? t("pay.opening") : phase === "verifying" ? t("pay.verifying") : phase === "open" ? t("pay.inProgress") : t("pay.now", { total: rupees(total) });
+  const label = phase === "opening" ? t("pay.opening") : phase === "verifying" ? t("pay.verifying") : phase === "open" ? t("pay.inProgress") : retry ? t("pay.retry", { total: rupees(total) }) : t("pay.now", { total: rupees(total) });
   return (
     <button type="button" className="odBtn small" onClick={() => void pay()} disabled={phase !== "idle"} aria-busy={phase !== "idle"}>{label}</button>
   );

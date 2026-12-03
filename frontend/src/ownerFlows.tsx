@@ -7,6 +7,7 @@ import { BusinessForm, categoryDataFromForm, type BusinessFormDefaults, type Own
 import { clearDraftPhotos, loadDraftPhotos, saveDraftPhotos } from "./draftPhotos";
 import { Icon, OfferBadge, PageHead, StateBadge, listingState, useDate, type DashData, type OwnerPost, type PlanKey } from "./owner";
 import { ME_KEY, ROUTES } from "./session";
+import { DraftNote, useFormDraft } from "./formDraft";
 import { OwnerPayments, PayInvoiceButton, PayNoteBanner, type PayNote } from "./payments";
 
 /*
@@ -418,6 +419,8 @@ export function OffersManager({ owned, posts, perform }: DashData) {
   const [editing, setEditing] = useState<OwnerPost | null>(null);
   const [filter, setFilter] = useState<OfferFilter>("all");
   const [formKey, setFormKey] = useState(0);
+  // A new offer survives a refresh; editing an existing one starts from the saved offer.
+  const offerDraft = useFormDraft(editing ? null : "mysobo-draft-offer");
   const today = new Date().toISOString().slice(0, 10);
   const nameOf = (id: string) => owned.find((item) => item.id === id)?.name ?? "";
   const shown = posts.filter((post) => filter === "all" || offerState(post) === filter)
@@ -437,7 +440,7 @@ export function OffersManager({ owned, posts, perform }: DashData) {
         if (cause instanceof ApiError && cause.status === 409) throw new Error(t("of.limitReached"));
         throw cause;
       }), t("owner.offerSent"));
-    if (ok !== null) { setEditing(null); setFormKey((key) => key + 1); }
+    if (ok !== null) { if (!editing) offerDraft.clear(); setEditing(null); setFormKey((key) => key + 1); }
   }
 
   return (
@@ -447,7 +450,8 @@ export function OffersManager({ owned, posts, perform }: DashData) {
         <section className="odCard">
           <h2>{editing ? t("of.edit") : t("owner.postOffer")}</h2>
           {owned.length ? (
-            <form key={`${formKey}-${editing?.id ?? "new"}`} className="stackForm" onSubmit={submit}>
+            <form ref={offerDraft.bind} key={`${formKey}-${editing?.id ?? "new"}`} className="stackForm" onSubmit={submit}>
+              {!editing && <DraftNote show={offerDraft.restored} onDiscard={offerDraft.discard} />}
               {!editing && <label>{t("owner.business")} *<select name="business_id" required defaultValue={owned.length === 1 ? owned[0].id : ""}><option value="">{t("owner.chooseListing")}</option>{owned.map((item) => <option value={item.id} key={item.id}>{item.name}</option>)}</select></label>}
               <label>{t("owner.offerTitle")} *<input name="title" required maxLength={200} defaultValue={editing?.title} placeholder={t("od.offerTitlePh")} /></label>
               <label>{t("owner.details")} *<textarea name="body" required rows={4} defaultValue={editing?.body} placeholder={t("od.offerBodyPh")} /></label>
