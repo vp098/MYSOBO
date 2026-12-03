@@ -548,6 +548,18 @@ else:
 PASSWORD_RESET_EMAIL = bool(EMAIL_HOST) or DEBUG
 PASSWORD_RESET_TIMEOUT = 60 * 60
 
+# Supabase Realtime for live notifications (accounts/realtime.py). The anon key
+# is public; the JWT secret never leaves the server. Leave empty to rely on the
+# bell's regular check only.
+SUPABASE_URL = env("SUPABASE_URL", "").rstrip("/")
+SUPABASE_ANON_KEY = env("SUPABASE_ANON_KEY", "")
+SUPABASE_JWT_SECRET = env("SUPABASE_JWT_SECRET", "")
+
+# Notification retention, run by the daily cron: read ones go after 90 days,
+# everything after 365 days.
+NOTIFICATION_KEEP_READ_DAYS = 90
+NOTIFICATION_KEEP_DAYS = 365
+
 # Initial Super Admin(s): Google accounts (verified email) that become Super
 # Admin when they sign in. Server-side only; comma separated.
 SUPERADMIN_EMAILS = {

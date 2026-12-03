@@ -1025,6 +1025,12 @@ const PLAN_FEATURES: Record<PlanKey, MessageKey[]> = {
 
 function Plans({ owned, plans, perform }: DashData) {
   const { t } = useT();
+  const navigate = useNavigate();
+  // With online payment on, the server opens a payment request at once: go straight to Razorpay checkout.
+  async function requestPlan(businessId: string, plan: PlanKey) {
+    const made = await perform(() => apiPost<{ invoice_id: string | null }>("/owner/plans/", { business_id: businessId, plan }), t("owner.planSubmitted"));
+    if (made?.invoice_id) navigate(`/sobo/business-owner/invoices?invoice=${made.invoice_id}&pay=1`);
+  }
   const date = useDate();
   const [selected, setSelected] = useState("");
   const business = owned.find((item) => item.id === selected) ?? owned[0];
@@ -1073,7 +1079,7 @@ function Plans({ owned, plans, perform }: DashData) {
                       type="button"
                       className={`odBtn odFull ${plan === "premium" ? "add" : ""}`}
                       disabled={price === undefined || Boolean(pendingFor)}
-                      onClick={() => business && perform(() => apiPost("/owner/plans/", { business_id: business.id, plan }), t("owner.planSubmitted"))}
+                      onClick={() => business && void requestPlan(business.id, plan)}
                     >{t("od.requestPlan", { plan: t(`od.plan.${plan}` as MessageKey) })}</button>}
             </article>
           );

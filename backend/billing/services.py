@@ -16,7 +16,7 @@ from django.utils import timezone
 
 from directory.models import AuditLog, Business
 
-from .models import GST_PERCENT, AppSetting, Invoice, Payment, PlanPrice, Subscription
+from .models import GST_PERCENT, AppSetting, Invoice, Payment, PlanPrice, Subscription, SubscriptionRequest
 
 PAID_PLANS = ("pro", "premium")
 PAYMENT_METHODS = ("upi", "cash")  # recorded by an admin; "razorpay" is verified by the server
@@ -206,7 +206,17 @@ def settle_invoice(invoice, method, gateway_ref, admin):
                "total_paise": invoice.total_paise, "method": method},
     )
     store_pdf(invoice)
-    from accounts.notify import OWNER_INVOICES, business_owners, notify, rupees
+    # The upgrade request this payment answers is now settled.
+    SubscriptionRequest.objects.filter(
+        business=business, requested_plan=invoice.plan, status=SubscriptionRequest.Status.PENDING,
+    ).update(status=SubscriptionRequest.Status.APPROVED, reviewed_by=admin)
+    from accounts.notify import OWNER_INVOICES, business_owners, notify, rupees, super_admins
+    notify(
+        super_admins(), "plan_paid", f"plan-paid:{invoice.id}",
+        f"Paid: {business.name} is now on {invoice.get_plan_display()}",
+        f"{rupees(invoice.total_paise)} received ({method}). Tax invoice {invoice.number} issued.",
+        "/sobo/admin/invoices",
+    )
     notify(
         business_owners(business), "invoice_paid", f"invoice-paid:{invoice.id}",
         f"Payment received for {invoice.number}",

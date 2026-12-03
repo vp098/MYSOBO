@@ -1,4 +1,4 @@
-# 2. Frontend
+# Frontend architecture
 
 React 19, TypeScript, Vite 7. Data through TanStack Query; routing through
 React Router 7; icons from lucide-react; framer-motion for a few transitions.
@@ -15,8 +15,9 @@ React Router 7; icons from lucide-react; framer-motion for a few transitions.
 | `theme.tsx` | Themes on `<html data-theme>`: warm, neutral, light, dark. Stored as `mysobo-theme` |
 | `i18n.tsx` | Messages `[en, gu, hi]`, `useT()`, `LanguageSwitch`. Language stored as `mysobo-lang` and synced to the profile (`langSync.tsx`) |
 | `splash.ts`, `pwa.tsx` | Launch splash, install prompt, service worker registration |
-| `accountMenu.tsx` | Avatar menu in the top bar (dashboard, sign out) |
-| `notifications.tsx` | Bell with inbox, approval popup with Pay now |
+| `accountMenu.tsx` | Avatar menu in the top bar: Dashboard, Settings, Log out (`settingsPathFor`) |
+| `notifications.tsx` | Bell with inbox, approval popup with Pay now, new-notification popup, Supabase Realtime subscription |
+| `passwordReset.tsx` | Forgot-password and new-password pages |
 
 ## Pages
 
@@ -25,6 +26,7 @@ React Router 7; icons from lucide-react; framer-motion for a few transitions.
 | `/sobo` | `SiteHome` | `site/SiteHome.tsx` |
 | `/sobo/classic` | `Landing` | `landing.tsx` |
 | `/signup`, `/login` | `AuthPage` | `auth.tsx` (+ `google.tsx` for the Google button) |
+| `/forgot-password`, `/reset-password` | `ForgotPasswordPage`, `ResetPasswordPage` | `passwordReset.tsx` |
 | `/mysobo` | `Residents` (Explore) | `App.tsx` |
 | `/business/:slug` | `ListingPage` | `listing.tsx` |
 | `/services`, `/products`, `/categories/:slug` | `BrowseKind`, `CategoryPage` | `browse.tsx`, `App.tsx` |
@@ -68,18 +70,33 @@ audit, settings.
 each marked "Sample"), `seo.ts` (titles, descriptions, FAQPage JSON-LD) and its
 own stylesheet `site.css`.
 
-## Styling
+## How the frontend talks to the backend
 
-- One stylesheet for the app, `styles.css`, built up in layers; later layers
-  override earlier ones (the "editorial" layer from Dec 2026 is near the end).
-- Fonts (loaded in `index.html`): Newsreader / Rasa / Martel for serif headings,
-  Hanken Grotesk + Hind Vadodara + Hind for text, DM Mono for small labels and codes.
-- Rules: see `AGENTS.md` (ink on white, one green for actions, 1px borders,
-  8–12px corners, no gradients, no emoji, every theme, 320–1440px).
+- Every call goes through `services/api.ts` to the relative path `/api/...`.
+  Locally Vite proxies it to `127.0.0.1:8000`; in production Vercel rewrites it to the backend.
+- `credentials: "same-origin"` sends the `mysobo_session` cookie; unsafe methods add `X-CSRFToken`.
+- Errors become `ApiError(message, status, code, field)` so forms can put a message under the right field.
+- Server data is cached by TanStack Query (keys like `["me"]`, `["owner-plans"]`, `["notifications"]`);
+  after a change the app invalidates the relevant keys. Payment, plan and permission data is
+  always re-read from the server after a change, never assumed.
+- Uploads use `apiUploadWithProgress` (XMLHttpRequest) to show progress.
 
-## State that survives a refresh (today)
+## Styling and fonts (two separate systems)
 
-- Route and query string (section, `?invoice=`, `?ticket=`, `?edit=`).
+- **App** (`styles.css`, everything under `/mysobo`, `/sobo/resident`, `/sobo/business-owner`, `/sobo/admin`, sign-in):
+  Hind Vadodara (Gujarati) and Hind (English/Hindi), loaded in `index.html`. Unchanged by the website work.
+- **Website** (`site/site.css`, scoped to `.ms`, only `/sobo`): Manrope, the font anedya.io uses (checked on the live site),
+  for Latin text and headings, falling back to Hind Vadodara / Hind for Gujarati and Hindi letters.
+  Manrope is injected by `useSiteFont()` in `SiteHome.tsx` only while the website is open, so the app never loads it.
+- Themes on `<html data-theme>`: warm, neutral, light, dark. Rules in `AGENTS.md`
+  (ink on white, one green for actions, 1px borders, 8–12px corners, no gradients, 320–1440px).
+
+## State that survives a refresh
+
+- Route and query string (dashboard section, `?invoice=`, `?ticket=`, `?edit=`, `?pay=1`).
+- The signed-in session (cookie, 30 days), so a refresh never logs anyone out.
 - Language, theme, dismissed hints in `localStorage`.
-- The add-business wizard keeps a server draft (`/api/owner/draft/`) and photo drafts in IndexedDB (`draftPhotos.ts`).
-- Other forms (offers, catalog, tickets, profile) lose typed text on refresh.
+- Add-business wizard: server draft (`/api/owner/draft/`) and photos in IndexedDB (`draftPhotos.ts`).
+- New-offer and support-ticket drafts in `sessionStorage` (`formDraft.tsx`), this tab only,
+  never passwords, OTPs, card data or files.
+- Payment state is never restored from the browser: it is always re-read from the server.

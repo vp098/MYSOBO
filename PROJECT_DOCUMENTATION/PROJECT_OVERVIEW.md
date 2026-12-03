@@ -1,4 +1,4 @@
-# 1. Overview
+# Project overview
 
 ## Product
 
@@ -8,7 +8,7 @@
 | Explore | `/mysobo` | Everyone | Search and browse verified businesses, offers, categories |
 | Listing page | `/business/:slug` | Everyone | One business: details, hours, photos, services/products, offers |
 | Category pages | `/services`, `/products`, `/categories/:slug` | Everyone | Browse by category and subcategory |
-| Sign up / log in | `/signup`, `/login` | Everyone | Google sign-in (production). Email + password only where `ALLOW_PASSWORD_LOGIN` is on (test/preview) |
+| Sign up / log in | `/signup`, `/login`, `/forgot-password`, `/reset-password` | Everyone | Google sign-in (production). Email + password and password reset only where `ALLOW_PASSWORD_LOGIN` is on |
 | Resident dashboard | `/sobo/resident/*` | Signed-in residents | Home, search, saved businesses, offers, activity, profile, support |
 | Owner dashboard | `/sobo/business-owner/*` | Business owners | Listings, approvals, services & products, photos, verify page, offers, plans, invoices, profile, help |
 | Super-admin | `/sobo/admin/*` | MySobo team | Verification, businesses, people, categories, catalog, offers, plan requests, pricing, payments & invoices, support, audit, settings |
@@ -37,23 +37,16 @@ Server notifications are written in English (some support notices are localised 
 - Database: Supabase Postgres (transaction pooler in production). Media: Supabase Storage (S3 API).
 - Production: `https://mysobo.vercel.app`. Every PR gets Vercel previews.
 
-## Repository layout
+## Technologies and why
 
-```
-AGENTS.md / CLAUDE.md     rules for contributors and agents
-backend/                  Django 6 + DRF
-  accounts/               users, profiles, OTP, Google login, notifications, admin roles
-  directory/              categories, businesses, members, claims, photos, posts (offers), events, audit
-  billing/                plans, subscriptions, invoices, payments, Razorpay
-  support/                tickets and ticket events
-  mysobo/                 settings, urls, middleware
-frontend/                 React 19 + TypeScript + Vite
-  src/App.tsx             routes, shell, Explore, listing cards
-  src/owner.tsx           owner dashboard
-  src/ownerFlows.tsx      onboarding wizard, approvals, offers, invoices, catalog
-  src/superadmin.tsx      admin dashboard
-  src/site/               public website
-  public/                 icons, splash, service worker, offline page
-docs/                     reports, roadmaps, this documentation
-design-exports/           design mock-ups and sticker art (not used by the app)
-```
+| Part | Technology | Why |
+|---|---|---|
+| Website and app | React 19, TypeScript, Vite, TanStack Query, React Router | One codebase for the public site and three dashboards; typed API calls; fast builds; cached server data |
+| API | Django 6 + Django REST Framework | Built-in auth, sessions, CSRF, ORM and migrations; mature and well understood |
+| Database | Supabase Postgres | Managed Postgres with row-level security and backups we control (free plan) |
+| Files | Supabase Storage (private bucket, S3 API) | Same provider as the database, private by default |
+| Payments | Razorpay Checkout + server verification + webhooks | Indian cards, UPI, netbanking; bank OTP handled by Razorpay |
+| Live notifications | Supabase Realtime (optional) | Works on Vercel's free plan, which cannot hold WebSocket connections |
+| Hosting | Vercel (two projects: `frontend/`, `backend/`) | Free tier, preview deploys for every PR |
+
+Folder-by-folder layout: [PROJECT_STRUCTURE.md](PROJECT_STRUCTURE.md).

@@ -122,7 +122,7 @@ class BillingTests(TestCase):
         self.assertEqual(anonymous.get("/api/cron/billing/", HTTP_AUTHORIZATION="Bearer wrong").status_code, 401)
         ok = anonymous.get("/api/cron/billing/", HTTP_AUTHORIZATION="Bearer test-cron-secret")
         self.assertEqual(ok.status_code, 200)
-        self.assertEqual(set(ok.json()), {"created", "overdue", "expired"})
+        self.assertEqual(set(ok.json()), {"created", "overdue", "expired", "notifications_removed"})
 
     @override_settings(CRON_SECRET="")
     def test_cron_endpoint_off_without_secret(self):

@@ -121,7 +121,10 @@ class BillingCronView(APIView):
         sent = request.headers.get("Authorization", "")
         if not hmac.compare_digest(sent.encode(), f"Bearer {secret}".encode()):
             return Response({"detail": "Not allowed."}, status=status.HTTP_401_UNAUTHORIZED)
-        return Response(run_billing())
+        summary = run_billing()
+        from accounts.notification_views import prune_notifications
+        summary["notifications_removed"] = prune_notifications()
+        return Response(summary)
 
     def get(self, request):
         return self._run(request)

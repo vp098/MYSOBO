@@ -232,3 +232,42 @@ class RazorpayTests(TestCase):
         self.assertEqual(admin["summary"]["paid_paise"], 58882)
         self.assertEqual(admin["mode"], "test")
         self.assertNotIn(KEY_SECRET, json.dumps(admin))
+
+    def test_request_notifies_admin_then_verified_payment_activates_plan(self):
+        """Free -> Pro: the request alerts admins at once, payment is verified, then the plan and tax invoice."""
+        from accounts.models import Notification
+        from .models import Invoice, SubscriptionRequest
+
+        self.invoice.status = "cancelled"  # start without the bill setUp made
+        self.invoice.save(update_fields=["status"])
+
+        made = self.client.post("/api/owner/plans/", {"business_id": str(self.business.id), "plan": "pro"}, format="json")
+        self.assertEqual(made.status_code, 201, made.content)
+        self.assertTrue(Notification.objects.filter(user=self.admin, kind="plan_requested").exists())
+        self.invoice = Invoice.objects.get(pk=made.json()["invoice_id"])
+        self.assertIsNone(self.invoice.seq)  # a payment request, not a tax invoice
+        self.business.refresh_from_db()
+        self.assertEqual(self.business.plan, "free")
+
+        # A failed try tells the owner and changes nothing.
+        order_id = self.checkout().json()["order_id"]
+        failed = self.client.post("/api/payments/razorpay/failed/", {"razorpay_order_id": order_id, "code": "BAD_REQUEST_ERROR", "description": "Card declined"}, format="json")
+        self.assertEqual(failed.status_code, 200, failed.content)
+        self.assertTrue(Notification.objects.filter(user=self.owner, kind="payment_failed").exists())
+        self.business.refresh_from_db()
+        self.assertEqual(self.business.plan, "free")
+
+        # Retry, verified by the server.
+        order_id = self.checkout().json()["order_id"]
+        self.assertEqual(self.verify(order_id, self.payment(order_id)).json()["outcome"], "settled")
+        self.invoice.refresh_from_db()
+        self.business.refresh_from_db()
+        self.assertEqual(self.business.plan, "pro")
+        self.assertIsNotNone(self.invoice.seq)
+        self.assertEqual(SubscriptionRequest.objects.get(pk=made.json()["id"]).status, "approved")
+        self.assertTrue(Notification.objects.filter(user=self.admin, kind="plan_paid").exists())
+        self.assertTrue(Notification.objects.filter(user=self.owner, kind="invoice_paid").exists())
+        self.assertEqual(Invoice.objects.filter(business=self.business).exclude(status="cancelled").count(), 1)
+
+        # The admin approving afterwards does not bill again.
+        self.assertEqual(self.verify(order_id, self.payment(order_id)).json()["outcome"], "already_settled")

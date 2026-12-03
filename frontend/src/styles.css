@@ -3714,3 +3714,14 @@ a.auSubmit { display: flex; align-items: center; justify-content: center; text-d
 .auForgot:hover { text-decoration: underline; }
 .auNotice { display: flex; gap: 10px; align-items: flex-start; margin: 0; padding: 12px 14px; border: 1px solid var(--outline-variant); border-radius: 8px; color: var(--on-surface); font-size: 14.5px; line-height: 1.5; }
 .auNotice svg { flex: none; color: var(--primary); }
+
+/* New-notification popup (top right; full width on phones). */
+.ntToast { position: fixed; right: 16px; top: calc(var(--topbar-h, 64px) + 8px); z-index: 59; display: flex; align-items: flex-start; gap: 10px; width: min(380px, calc(100vw - 24px)); padding: 14px 40px 14px 14px; border: 1px solid var(--outline-variant); border-radius: 8px; background: var(--card); color: var(--on-surface); animation: apIn .2s ease-out; }
+.ntToast > svg { flex: none; margin-top: 2px; color: var(--primary); }
+.ntToastText { display: grid; gap: 2px; min-width: 0; flex: 1; font-size: 14px; line-height: 1.4; }
+.ntToastText span { color: var(--on-surface-variant); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.ntToast .odBtn { flex: none; align-self: center; }
+.ntToastClose { position: absolute; top: 8px; right: 8px; display: grid; place-items: center; width: 28px; height: 28px; border: 0; border-radius: 6px; background: transparent; color: var(--on-surface-variant); cursor: pointer; }
+.ntToastClose:hover { background: var(--surface-container, rgba(0,0,0,.05)); }
+@media (max-width: 720px) { .ntToast { left: 12px; right: 12px; width: auto; } }
+@media (prefers-reduced-motion: reduce) { .ntToast { animation: none; } }

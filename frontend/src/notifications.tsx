@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import type { RealtimeChannel, SupabaseClient } from "@supabase/supabase-js";
 import { useNavigate } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Bell, CheckCheck, X } from "lucide-react";
@@ -37,6 +38,7 @@ export function NotificationBell() {
   });
   const unread = data?.unread ?? 0;
   const notes = data?.results ?? [];
+  useRealtimeNotes();
 
   useEffect(() => {
     if (!open) return;
@@ -65,6 +67,7 @@ export function NotificationBell() {
   return (
     <>
     <ApprovalPopup notes={notes} onRead={(id) => void mark({ ids: [id] })} />
+    <NewNoteToast notes={notes} onOpen={openNote} />
     <div className="ntWrap" ref={root}>
       <button type="button" className="ntBell" aria-label={unread ? t("nt.labelUnread", { n: unread }) : t("nt.label")} aria-expanded={open} onClick={() => setOpen((value) => !value)}>
         <Bell size={20} aria-hidden="true" />
@@ -154,6 +157,11 @@ function ApprovalPopup({ notes, onRead }: { notes: Note[]; onRead: (id: string) 
   useEffect(() => {
     if (shown) return;
     const done = new Set(popped());
+    // Already on the way to checkout (?pay=1): don't cover it with a "Pay now" popup.
+    if (new URLSearchParams(window.location.search).get("pay") === "1") {
+      notes.forEach((note) => { if (POP_KINDS.has(note.kind) && !done.has(note.id)) remember(note.id); });
+      return;
+    }
     const due = notes.filter((note) => !note.read && POP_KINDS.has(note.kind) && !done.has(note.id)
       && Date.now() - new Date(note.created_at).getTime() < POP_WINDOW_MS);
     if (!due.length) return;
@@ -195,6 +203,94 @@ function ApprovalPopup({ notes, onRead }: { notes: Note[]; onRead: (id: string) 
         <button type="button" className="odBtn small outline" onClick={() => setShown(null)}>{t("ap.later")}</button>
         <button type="button" className="odBtn small" ref={button} onClick={go}>{approved && !openInvoice ? t("ap.choosePlan") : t("nt.payNow")}</button>
       </div>
+    </div>
+  );
+}
+
+/* Live delivery. The bell's query above is the source of truth (stored on the
+   server, so nothing is lost offline). When Supabase Realtime is configured,
+   a new row for this person triggers an immediate refetch instead of waiting
+   for the next 30-second check. The token is short-lived and only lets this
+   person see their own rows (see backend accounts/realtime.py). */
+type RealtimeConfig = { enabled: false } | { enabled: true; url: string; key: string; token: string; expires_at: number; user_id: string; table: string };
+
+function useRealtimeNotes() {
+  const queryClient = useQueryClient();
+  const { data: config } = useQuery({
+    queryKey: ["notifications-realtime"],
+    queryFn: () => apiGet<RealtimeConfig>("/me/notifications/realtime-token/"),
+    staleTime: 45 * 60_000, // tokens last an hour; refetch well before that
+    refetchInterval: 45 * 60_000,
+    retry: false,
+  });
+  const client = useRef<SupabaseClient | null>(null);
+  const channel = useRef<RealtimeChannel | null>(null);
+
+  useEffect(() => {
+    if (!config?.enabled) return;
+    let cancelled = false;
+    void (async () => {
+      try {
+        const { createClient } = await import("@supabase/supabase-js");
+        if (cancelled) return;
+        if (!client.current) {
+          client.current = createClient(config.url, config.key, { auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false } });
+        }
+        await client.current.realtime.setAuth(config.token);
+        if (channel.current || cancelled) return;
+        channel.current = client.current
+          .channel(`notes-${config.user_id}`)
+          .on("postgres_changes", { event: "INSERT", schema: "public", table: config.table, filter: `user_id=eq.${config.user_id}` },
+            () => { void queryClient.invalidateQueries({ queryKey: NOTES_KEY }); })
+          .subscribe((status) => {
+            // Back online after a drop: catch up on anything missed meanwhile.
+            if (status === "SUBSCRIBED") void queryClient.invalidateQueries({ queryKey: NOTES_KEY });
+          });
+      } catch {
+        /* Realtime is a bonus; the regular check keeps working */
+      }
+    })();
+    return () => { cancelled = true; };
+  }, [config, queryClient]);
+
+  useEffect(() => () => {
+    if (channel.current && client.current) void client.current.removeChannel(channel.current);
+    channel.current = null;
+    client.current = null;
+  }, []);
+}
+
+/* A short popup for anything new that arrives while the app is open (the
+   approval and payment popups above handle their own kinds). Notes that were
+   already there when the page loaded never pop. */
+const TOAST_MS = 8000;
+
+function NewNoteToast({ notes, onOpen }: { notes: Note[]; onOpen: (note: Note) => void }) {
+  const { t } = useT();
+  const known = useRef<Set<string> | null>(null);
+  const [toast, setToast] = useState<Note | null>(null);
+
+  useEffect(() => {
+    if (!notes.length && known.current === null) return;
+    if (known.current === null) { known.current = new Set(notes.map((note) => note.id)); return; }
+    const fresh = notes.filter((note) => !note.read && !known.current!.has(note.id) && !POP_KINDS.has(note.kind));
+    notes.forEach((note) => known.current!.add(note.id));
+    if (fresh.length) { setToast(fresh[0]); chime(); }
+  }, [notes]);
+
+  useEffect(() => {
+    if (!toast) return;
+    const timer = window.setTimeout(() => setToast(null), TOAST_MS);
+    return () => window.clearTimeout(timer);
+  }, [toast]);
+
+  if (!toast) return null;
+  return (
+    <div className="ntToast" role="status" aria-live="polite">
+      <Bell size={18} aria-hidden="true" />
+      <div className="ntToastText"><b>{toast.title}</b>{toast.body && <span>{toast.body}</span>}</div>
+      {toast.link && <button type="button" className="odBtn small" onClick={() => { onOpen(toast); setToast(null); }}>{t("nt.open")}</button>}
+      <button type="button" className="ntToastClose" aria-label={t("close")} onClick={() => setToast(null)}><X size={16} /></button>
     </div>
   );
 }

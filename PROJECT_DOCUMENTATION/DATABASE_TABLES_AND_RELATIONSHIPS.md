@@ -1,4 +1,6 @@
-# 4. Data model
+# Database tables and relationships
+
+Django model `App.Model` is stored in table `app_model` (e.g. `directory.Business` → `directory_business`). All ids are UUIDs unless noted.
 
 ## accounts
 
@@ -36,7 +38,7 @@
 |---|---|
 | `PlanPrice` | free / pro / premium monthly price, limits (photos, active offers) |
 | `Subscription` | business, plan, period, status |
-| `SubscriptionRequest` | Owner asks for a plan; admin approves → payment request |
+| `SubscriptionRequest` | Owner asks for a plan (one pending per business). With online payment on, a payment request is opened at once; the request becomes approved when the payment is verified (or when an admin approves it) |
 | `Invoice` | seq (null until paid), number (REQ-… unpaid, MS-YYYY-NNNNN paid), amounts in paise, GST, status pending/paid/overdue/cancelled, period, due_on, paid_on, payment |
 | `Payment` | method (upi, cash, razorpay), reference, amount, admin who recorded it |
 | `RazorpayOrder` | Razorpay order per invoice attempt, status, payment id, refund info |
@@ -49,3 +51,30 @@
 |---|---|
 | `Ticket` | code (T-00001), user, business, plan, category, subject, description, status, attachment |
 | `TicketEvent` | Replies and status changes, by user or team |
+
+## How the tables connect
+
+```
+accounts_user ─1:1─ accounts_profile ──> accounts_society
+      │  └─< accounts_adminrole, accounts_socialidentity, accounts_notification
+      │
+      └─< directory_businessmember >─ directory_business ──> directory_category ─< directory_subcategory
+                                         │                                   └─< directory_categoryfield
+                                         ├─< directory_businessphoto, directory_businesshour
+                                         ├─< directory_businessproduct, directory_businessservice
+                                         ├─< directory_businesspost (offers), directory_review, directory_report
+                                         ├─< directory_claim, directory_savedbusiness (user ↔ business)
+                                         ├─< directory_event, directory_eventdaily (stats)
+                                         ├─< billing_subscriptionrequest
+                                         ├─< billing_subscription ─< billing_payment ─1:1─ billing_invoice
+                                         ├─< billing_invoice ─< billing_razorpayorder
+                                         └─< support_ticket ─< support_ticketevent
+```
+
+- `─<` one-to-many, `─1:1─` one-to-one, `──>` many-to-one.
+- Deleting a user cascades to their profile, notifications and memberships;
+  businesses are soft-deleted (`deleted_at`) so invoices and history stay.
+- Invoices keep a copy of the business's name, address, phone, email and GST
+  at the time of billing (`business_*` columns), so later edits never change a tax invoice.
+- `directory_auditlog` records who did what (actor, action, target, before/after) for admin actions and payments.
+- `billing_razorpaywebhookevent.event_id` is the primary key, which makes webhook retries harmless.

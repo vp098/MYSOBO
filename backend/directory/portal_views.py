@@ -390,10 +390,42 @@ class OwnerPlansView(APIView):
                 )
         except IntegrityError:
             return Response({"detail": "A plan request is already awaiting review.", "code": "conflict"}, status=status.HTTP_409_CONFLICT)
+
+        # With online payments on, the owner can pay straight away: open a payment request
+        # (not a tax invoice; that is issued only when the payment is verified). The plan
+        # itself changes only after the server confirms the payment.
+        invoice = None
+        from billing import razorpay
+        if razorpay.enabled() and plan != Business.Plan.FREE:
+            from billing.services import BillingError, create_invoice
+
+            with transaction.atomic():
+                Invoice.objects.filter(
+                    business=business, status__in=(Invoice.Status.PENDING, Invoice.Status.OVERDUE), payment__isnull=True,
+                ).exclude(plan=plan).update(status=Invoice.Status.CANCELLED)
+                invoice = Invoice.objects.filter(
+                    business=business, plan=plan, status__in=(Invoice.Status.PENDING, Invoice.Status.OVERDUE), payment__isnull=True,
+                ).order_by("-created_at").first()
+                if invoice is None:
+                    try:
+                        invoice, _ = create_invoice(business, plan, timezone.localdate(), request.user)
+                    except BillingError:
+                        invoice = None  # the admin can still approve and bill by hand
+
+        from accounts.notify import notify, super_admins
+        notify(
+            super_admins(), "plan_requested", f"plan-request:{plan_request.id}",
+            f"Upgrade request: {business.name} wants {plan_request.get_requested_plan_display()}",
+            f"Requested by {display_name(request.user)}. "
+            + ("A payment link is open for the owner; the plan starts when the payment is verified."
+               if invoice else "Approve it to send the owner a payment request."),
+            "/sobo/admin/plans",
+        )
         return Response({
             "id": str(plan_request.id),
             "status": plan_request.status,
             "requested_plan": plan_request.requested_plan,
+            "invoice_id": str(invoice.id) if invoice else None,
         }, status=status.HTTP_201_CREATED)
 
 
@@ -753,15 +785,19 @@ class AdminPlanRequestsView(APIView):
             # The plan does not change yet: it starts when an admin records the payment for this invoice.
             from billing.services import BillingError, create_invoice
 
-            Invoice.objects.filter(
+            open_bills = Invoice.objects.filter(
                 business=plan_request.business, status__in=(Invoice.Status.PENDING, Invoice.Status.OVERDUE),
                 payment__isnull=True,
-            ).update(status=Invoice.Status.CANCELLED)
-            try:
-                invoice, _ = create_invoice(plan_request.business, plan_request.requested_plan, timezone.localdate(), request.user)
-            except BillingError as error:
-                transaction.set_rollback(True)
-                return Response({"detail": str(error)}, status=status.HTTP_400_BAD_REQUEST)
+            )
+            # Keep a payment request the owner already has for this plan (they may be paying it right now).
+            invoice = open_bills.filter(plan=plan_request.requested_plan).order_by("-created_at").first()
+            open_bills.exclude(pk=invoice.pk if invoice else None).update(status=Invoice.Status.CANCELLED)
+            if invoice is None:
+                try:
+                    invoice, _ = create_invoice(plan_request.business, plan_request.requested_plan, timezone.localdate(), request.user)
+                except BillingError as error:
+                    transaction.set_rollback(True)
+                    return Response({"detail": str(error)}, status=status.HTTP_400_BAD_REQUEST)
         AuditLog.objects.create(
             actor=request.user, action=f"plan_request_{decision}", target_type="Business",
             target_id=str(plan_request.business_id),

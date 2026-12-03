@@ -1,9 +1,9 @@
-# 3. Backend and API
+# API documentation
 
 Django 6.1, Django REST Framework, drf-spectacular (schema at `/api/schema/`,
 Swagger at `/api/docs/`). Session auth with CSRF for the web app.
 
-## Apps
+## Apps (details in BACKEND_ARCHITECTURE.md)
 
 | App | Owns |
 |---|---|
@@ -18,6 +18,7 @@ Swagger at `/api/docs/`). Session auth with CSRF for the web app.
 - `POST /api/auth/email/register/`, `/email/login/`: only when `ALLOW_PASSWORD_LOGIN` (off in production).
 - `POST /api/auth/demo-email/`: only when `DEMO_EMAIL_LOGIN` (test/preview).
 - `POST /api/auth/otp/request/`, `/otp/verify/`: phone OTP (Twilio; mock in tests).
+- `POST /api/auth/password/reset/` `{email}` → always `{ok, detail}`; `POST /api/auth/password/reset/confirm/` `{uid, token, password}` → `{ok}` or `invalid_link` / field `password`.
 - `GET /api/auth/me/`, `/auth/csrf/`, `/auth/config/`; `POST /api/auth/logout/`.
 
 ## Endpoints by audience
@@ -25,7 +26,7 @@ Swagger at `/api/docs/`). Session auth with CSRF for the web app.
 **Public:** `health/`, `plans/`, `search/suggest/`, `offers/`, `auth/config/`, `media/<path>`, plus the directory routes under `api/` (businesses, categories).
 
 **Signed-in user:** `me/saved/`, `me/avatar/`, `me/activity/`, `me/profile/`,
-`me/preferences/`, `me/notifications/`, `me/notifications/read/`,
+`me/preferences/`, `me/notifications/`, `me/notifications/read/`, `me/notifications/realtime-token/`,
 `support/tickets/` (+ detail, reply, attachment).
 
 **Owner:** `owner/businesses/` (+ request-approval, hours, photos, photo order/role),
@@ -43,7 +44,36 @@ Swagger at `/api/docs/`). Session auth with CSRF for the web app.
 `admin/plans/`, `admin/payments/`, `admin/posts/`, `admin/reports/`, `admin/audit/`,
 `admin/settings/`, `admin/inbox/`, `admin/owner-categories/`.
 
-**Cron:** `cron/billing/` (needs `CRON_SECRET`): overdue invoices and renewals.
+**Cron:** `cron/billing/` (needs `CRON_SECRET`): renewals, overdue invoices, plan expiry, notification retention.
+
+## Examples
+
+Request a plan (owner):
+
+```
+POST /api/owner/plans/            {"business_id": "<uuid>", "plan": "pro"}
+201 {"id": "<request id>", "status": "pending", "requested_plan": "pro", "invoice_id": "<uuid or null>"}
+409 {"detail": "A plan request is already awaiting review.", "code": "conflict"}
+```
+
+`invoice_id` is set when online payment is on: the app then opens `/sobo/business-owner/invoices?invoice=<id>&pay=1`.
+
+Start and verify a payment:
+
+```
+POST /api/invoices/<id>/checkout/      → {"order_id", "amount", "currency", "key_id", ...}   (key id only, never the secret)
+POST /api/payments/razorpay/verify/    {"razorpay_order_id", "razorpay_payment_id", "razorpay_signature"}
+                                       → {"outcome": "settled" | "already_settled" | ...}
+POST /api/payments/razorpay/failed/    {"razorpay_order_id", "code", "description"} → {"status": "failed" | "paid"}
+```
+
+Update a business (owner), e.g. GST:
+
+```
+PATCH /api/businesses/<id>/            {"gst_number": "24 abcde-1234 f1z5"}
+200 {... "gst_number": "24ABCDE1234F1Z5" ...}     (spaces and dashes removed, capitals)
+400 {"gst_number": ["Enter a valid 15-character GST number, like 24ABCDE1234F1Z5."]}
+```
 
 ## Errors
 
@@ -53,11 +83,7 @@ JSON 503 with `code: "unavailable"`.
 
 ## Notifications
 
-`accounts.notify.notify(users, kind, key, title, body, link)` creates one
-`Notification` per user per `key` (unique), so an event never notifies twice.
-Kinds include `application_submitted`, `application_received`,
-`application_approved`, `application_changes`, `invoice_created`,
-`payment_received`, `ticket_*`, `category_added`.
+See [NOTIFICATION_SYSTEM.md](NOTIFICATION_SYSTEM.md).
 
 ## Management commands
 

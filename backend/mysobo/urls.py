@@ -8,6 +8,7 @@ from directory.workflow_views import AdminInboxView, OwnerDraftView, OwnerSugges
 from directory.category_views import AdminOwnerCategoriesView, OwnerCategoryCreateView
 from accounts.password_reset import PasswordResetConfirmView, PasswordResetRequestView
 from accounts.notification_views import NotificationsReadView, NotificationsView
+from accounts.realtime import RealtimeTokenView
 from drf_spectacular.views import SpectacularAPIView, SpectacularSwaggerView
 from rest_framework.authtoken.views import obtain_auth_token
 from accounts.views import AuthConfigView, DemoEmailLoginView, EmailLoginView, EmailRegisterView, GoogleLoginView, OTPRequestView, OTPVerifyView
@@ -134,6 +135,7 @@ urlpatterns = [
     path("api/admin/owner-categories/", AdminOwnerCategoriesView.as_view(), name="admin-owner-categories"),
     path("api/me/notifications/", NotificationsView.as_view(), name="me-notifications"),
     path("api/me/notifications/read/", NotificationsReadView.as_view(), name="me-notifications-read"),
+    path("api/me/notifications/realtime-token/", RealtimeTokenView.as_view(), name="notifications-realtime-token"),
     path("api/", include("directory.urls")),
 ]
 

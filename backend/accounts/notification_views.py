@@ -45,3 +45,17 @@ class NotificationsReadView(APIView):
             unread = unread.filter(id__in=ids)
         marked = unread.update(read_at=timezone.now())
         return Response({"marked": marked, "unread": Notification.objects.filter(user=request.user, read_at__isnull=True).count()})
+
+
+def prune_notifications(now=None):
+    """Retention: drop read notifications after NOTIFICATION_KEEP_READ_DAYS and all after NOTIFICATION_KEEP_DAYS."""
+    from datetime import timedelta
+
+    from django.conf import settings
+
+    now = now or timezone.now()
+    read_cutoff = now - timedelta(days=settings.NOTIFICATION_KEEP_READ_DAYS)
+    all_cutoff = now - timedelta(days=settings.NOTIFICATION_KEEP_DAYS)
+    old_read, _ = Notification.objects.filter(read_at__isnull=False, created_at__lt=read_cutoff).delete()
+    old_any, _ = Notification.objects.filter(created_at__lt=all_cutoff).delete()
+    return old_read + old_any

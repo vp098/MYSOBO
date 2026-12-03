@@ -65,6 +65,7 @@ const messages = {
   "nt.title": ["Notifications", "સૂચનાઓ", "सूचनाएँ"],
   "nt.readAll": ["Mark all read", "બધી વાંચી", "सब पढ़ी गईं"],
   "nt.new": ["New", "નવું", "नया"],
+  "nt.open": ["Open", "ખોલો", "खोलें"],
   "nt.empty": ["No notifications yet. New invoices and application updates appear here.", "હજી કોઈ સૂચના નથી. નવા ઇન્વૉઇસ અને અરજીના અપડેટ અહીં દેખાશે.", "अभी कोई सूचना नहीं। नए इनवॉइस और आवेदन अपडेट यहाँ दिखेंगे।"],
   "nt.viewInvoice": ["View invoice", "ઇન્વૉઇસ જુઓ", "इनवॉइस देखें"],
   "nt.payNow": ["Pay now", "હમણાં ચૂકવો", "अभी भुगतान करें"],
@@ -586,7 +587,7 @@ const messages = {
   "owner.details": ["Details", "ડિટેલ્સ", "विवरण"],
   "owner.submitOffer": ["Submit offer", "ઓફર મોકલો", "ऑफ़र भेजें"],
   "owner.offerSent": ["Offer sent for review.", "ઓફર રિવ્યૂ માટે મોકલાઈ.", "ऑफ़र समीक्षा के लिए भेजा गया।"],
-  "owner.planSubmitted": ["Plan request submitted for approval.", "પ્લાન રિક્વેસ્ટ મંજૂરી માટે મોકલાઈ.", "प्लान अनुरोध मंज़ूरी के लिए भेजा गया।"],
+  "owner.planSubmitted": ["Plan request sent. The plan starts once your payment is confirmed.", "પ્લાન રિક્વેસ્ટ મોકલાઈ. પેમેન્ટ કન્ફર્મ થાય પછી પ્લાન શરૂ થશે.", "प्लान रिक्वेस्ट भेजी गई। पेमेंट कन्फ़र्म होने के बाद प्लान शुरू होगा।"],
   "owner.updated": ["Listing details updated.", "લિસ્ટિંગની ડિટેલ્સ અપડેટ થઈ.", "लिस्टिंग का विवरण अपडेट हुआ।"],
 
   // Listing forms
