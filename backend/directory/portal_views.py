@@ -367,7 +367,11 @@ class OwnerPlansView(APIView):
         requests = list(SubscriptionRequest.objects.filter(
             business__in=businesses
         ).values("id", "business_id", "requested_plan", "status", "created_at"))
-        return Response({"plans": prices, "subscriptions": subscriptions, "requests": requests})
+        from billing import razorpay
+
+        # online_payments: the owner pays when choosing a plan (Razorpay); otherwise the team bills by hand.
+        return Response({"plans": prices, "subscriptions": subscriptions, "requests": requests,
+                         "online_payments": razorpay.enabled()})
 
     def post(self, request):
         business = get_object_or_404(
@@ -411,6 +415,10 @@ class OwnerPlansView(APIView):
                         invoice, _ = create_invoice(business, plan, timezone.localdate(), request.user)
                     except BillingError:
                         invoice = None  # the admin can still approve and bill by hand
+                # One bill per listing per start date: an upgrade on the day another plan started
+                # finds that bill. Never send the owner to pay a bill that is paid or for another plan.
+                if invoice is not None and (invoice.plan != plan or invoice.status not in (Invoice.Status.PENDING, Invoice.Status.OVERDUE)):
+                    invoice = None
 
         from accounts.notify import notify, super_admins
         notify(
