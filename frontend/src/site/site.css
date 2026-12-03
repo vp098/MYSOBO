@@ -346,7 +346,8 @@ a.msItemName:hover { color: var(--leaf); }
 .msHero h1 { font-weight: 600; }
 .ms.lang-en .msHero h1, .ms.lang-en .msSecHead h2, .ms.lang-en .msUpdates h2 { letter-spacing: -.02em; }
 .ms.lang-en .msHero h1 { line-height: 1.12; }
-.msSloganBig { font-weight: 600; letter-spacing: -.02em; }
+.msSloganBig { font-weight: 600; }
+.ms.lang-en .msSloganBig { letter-spacing: -.02em; }
 .msPrice, .msSlideCopy b, .msClock time { font-variant-numeric: tabular-nums; }
 .msPrice { font-weight: 800; letter-spacing: -.02em; }
 .msSlideBrand { letter-spacing: .01em; }

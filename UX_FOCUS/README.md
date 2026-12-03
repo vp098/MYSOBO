@@ -1,14 +1,22 @@
 # UX focus
 
 What is wrong, what breaks, and what to change in MYSOBO, sorted by priority.
-Written on 3 Dec 2026 from a walk-through of the app on a throwaway copy of the
-database: Explore, the resident and owner dashboards, the super-admin and the `/sobo` website.
+Written 3 Dec 2026 from a walk-through on a throwaway database copy (Explore,
+resident, owner and admin dashboards, the `/sobo` website) and from reading the code.
 
-| File | Priority | What's in it |
-|---|---|---|
-| [P0-breaking.md](P0-breaking.md) | P0 | Things that lose data, money or trust. Fix first. |
-| [P1-wrong.md](P1-wrong.md) | P1 | Things that work but are confusing or inconsistent. |
-| [P2-improvements.md](P2-improvements.md) | P2 | Polish: type, spacing, dropdowns, cards. |
-| [P3-recommended.md](P3-recommended.md) | P3 | Larger UX changes for later. |
+Priority order (from the brief): critical functionality and security → payment
+and business workflows → navigation and usability → design and typography →
+performance → minor visual refinements.
 
-Each item ends with its status: **Done** (in branch `feat/ux-overhaul`), **Open**, or **Needs decision**.
+| File | What's in it |
+|---|---|
+| [CRITICAL_ISSUES.md](CRITICAL_ISSUES.md) | Security and data-loss risks |
+| [BROKEN_FUNCTIONALITIES.md](BROKEN_FUNCTIONALITIES.md) | Features that fail today |
+| [UI_UX_IMPROVEMENTS.md](UI_UX_IMPROVEMENTS.md) | Confusing or inconsistent screens |
+| [MOBILE_EXPERIENCE.md](MOBILE_EXPERIENCE.md) | Phone-specific issues |
+| [NAVIGATION_IMPROVEMENTS.md](NAVIGATION_IMPROVEMENTS.md) | Menus, tab bars, account menu |
+| [PERFORMANCE_ISSUES.md](PERFORMANCE_ISSUES.md) | Speed |
+| [DESIGN_SYSTEM_IMPROVEMENTS.md](DESIGN_SYSTEM_IMPROVEMENTS.md) | Type, statuses, components |
+| [PRIORITY_IMPLEMENTATION_PLAN.md](PRIORITY_IMPLEMENTATION_PLAN.md) | Everything in order, with status |
+
+Status words: **Done** (on `feat/platform-upgrade` or already merged), **Open**, **Needs decision**, **Needs your setup** (a setting only the owner can change).

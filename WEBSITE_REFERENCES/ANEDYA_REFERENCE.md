@@ -33,3 +33,12 @@ call to action → footer.
 
 The dark hero with glowing gradients, the rotating headline word and the code
 panel. They suit a developer product, not a neighbourhood directory.
+
+## Re-checked on 3 Dec 2026 and applied
+
+Re-checked with the browser's computed styles: headings (h2/h3) and the nav use
+**Manrope** (weights 300–800 loaded); `body` and some small paragraphs use
+**Urbanist**. Manrope is the face that gives Anedya its look, so the MySobo
+**website only** (`/sobo`, `frontend/src/site/`) now uses Manrope for Latin text
+and headings, with Hind Vadodara / Hind for Gujarati and Hindi letters. The app
+keeps its own Hind fonts. Manrope is free (SIL Open Font License, Google Fonts).

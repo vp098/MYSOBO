@@ -5,15 +5,13 @@ Read on 3 Dec 2026. All are tech products, so take **layout patterns**, not
 their content, code panels or colours. MYSOBO keeps its own rules (AGENTS.md):
 ink on white, one green for actions, real South Bopal photos, Gujarati first.
 
-| # | Site | Why it is here | File |
-|---|---|---|---|
-| 0 | [anedya.io](https://anedya.io/) | The starting reference | [00-anedya.md](00-anedya.md) |
-| 1 | [golioth.io](https://www.golioth.io/) | One primary action per hero, quiet proof points | [01-golioth.md](01-golioth.md) |
-| 2 | [blues.com](https://blues.com/) | "Why choose" grid and category cards | [02-blues.md](02-blues.md) |
-| 3 | [particle.io](https://www.particle.io/) | Small status tags, stat rows | [03-particle.md](03-particle.md) |
-| 4 | [resend.com](https://resend.com/) | Plain, scannable structure; FAQ with real numbers | [04-resend.md](04-resend.md) |
-| 5 | [linear.app](https://linear.app/) | Real product UI as the hero, editorial details | [05-linear.md](05-linear.md) |
-| 6 | [supabase.com](https://supabase.com/) | "What do you want to do?" start-here block | [06-supabase.md](06-supabase.md) |
+| File | Site | Used for |
+|---|---|---|
+| [ANEDYA_REFERENCE.md](ANEDYA_REFERENCE.md) | anedya.io | Primary website reference: Manrope type, layout |
+| [LOCALFORGE_REFERENCE.md](LOCALFORGE_REFERENCE.md) | localforge.in | Business-focused presentation, plain-statement headings, real data |
+| [STRIPE_REFERENCE.md](STRIPE_REFERENCE.md) | stripe.com | Clean sections, spacing, card grids |
+| [CALENDLY_REFERENCE.md](CALENDLY_REFERENCE.md) | calendly.com | Sign-up and log-in pages |
+| [ADDITIONAL_WEBSITE_REFERENCES.md](ADDITIONAL_WEBSITE_REFERENCES.md) | golioth.io, blues.com, particle.io, resend.com, linear.app, supabase.com | Further layout ideas |
 
 ## What MYSOBO should take from all of them
 
@@ -30,4 +28,4 @@ ink on white, one green for actions, real South Bopal photos, Gujarati first.
 - Dense mega-menus and long link dumps in the footer.
 - Stacked review badges and logos of companies that are not partners.
 - Stats or testimonials that are not real.
-- Dark full-bleed heroes with glow effects (anedya's style) — MYSOBO stays ink on white.
+- Dark full-bleed heroes with glow effects (anedya's style): MYSOBO stays ink on white.
