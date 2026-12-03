@@ -17,6 +17,12 @@ export type DashItem = { path: string; label: string; icon: string; badge?: numb
 /** Scrolls the dashboard's own main area (and the window, on phones) to the top when the section changes. */
 export function useScrollMainToTop(key: string) {
   useEffect(() => {
+    // A link to a part of the page (e.g. profile#settings) lands on that part instead of the top.
+    const id = decodeURIComponent(window.location.hash.slice(1));
+    if (id) {
+      const timer = window.setTimeout(() => document.getElementById(id)?.scrollIntoView({ block: "start" }), 120);
+      return () => window.clearTimeout(timer);
+    }
     document.querySelector(".app.dash .odMain")?.scrollTo({ top: 0 });
     window.scrollTo({ top: 0 });
   }, [key]);

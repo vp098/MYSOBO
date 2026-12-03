@@ -84,7 +84,9 @@ own stylesheet `site.css`.
 ## Styling and fonts (two separate systems)
 
 - **App** (`styles.css`, everything under `/mysobo`, `/sobo/resident`, `/sobo/business-owner`, `/sobo/admin`, sign-in):
-  Hind Vadodara (Gujarati) and Hind (English/Hindi), loaded in `index.html`. Unchanged by the website work.
+  Hanken Grotesk for text and Newsreader for headings (Latin), with Hind Vadodara / Rasa (Gujarati) and
+  Hind / Martel (Hindi) as fallbacks; tokens `--font-body` / `--font-display` in the last "editorial" layer of
+  `styles.css` (about line 3420), fonts loaded in `index.html`. Unchanged by the website work.
 - **Website** (`site/site.css`, scoped to `.ms`, only `/sobo`): Manrope, the font anedya.io uses (checked on the live site),
   for Latin text and headings, falling back to Hind Vadodara / Hind for Gujarati and Hindi letters.
   Manrope is injected by `useSiteFont()` in `SiteHome.tsx` only while the website is open, so the app never loads it.

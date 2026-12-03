@@ -1,7 +1,7 @@
 # Design system improvements
 
 1. **Two type systems, kept apart.**
-   - App: Hind Vadodara / Hind (unchanged).
+   - App: Hanken Grotesk text and Newsreader headings, with Hind Vadodara / Rasa for Gujarati (unchanged).
    - Website: Manrope (Anedya's face) for Latin, falling back to Hind for Gujarati/Hindi. Loaded only on `/sobo`.
    **Status:** Done.
 2. **Dropdowns** share the input font, height, border and a quiet chevron in every theme. **Status:** Done (PR #37).

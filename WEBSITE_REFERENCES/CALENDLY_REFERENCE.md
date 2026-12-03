@@ -17,4 +17,4 @@
 - One title, one short line, then the sign-in options; Google first, email under an "or" divider.
 - Tabs for Sign up / Log in, a role choice (Resident / Business owner) on sign-up.
 - Inline field errors with `aria-describedby`, a show/hide password button, "Forgot password?" on log-in.
-- MySobo colours (Leaf Green actions, ink on white), the app's Hind fonts, 8px corners (AGENTS.md), never Calendly's blue.
+- MySobo colours (Leaf Green actions, ink on white), the app's own fonts (Hanken Grotesk, Hind Vadodara), 8px corners (AGENTS.md), never Calendly's blue.

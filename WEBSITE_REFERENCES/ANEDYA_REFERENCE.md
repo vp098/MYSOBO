@@ -41,4 +41,4 @@ Re-checked with the browser's computed styles: headings (h2/h3) and the nav use
 **Urbanist**. Manrope is the face that gives Anedya its look, so the MySobo
 **website only** (`/sobo`, `frontend/src/site/`) now uses Manrope for Latin text
 and headings, with Hind Vadodara / Hind for Gujarati and Hindi letters. The app
-keeps its own Hind fonts. Manrope is free (SIL Open Font License, Google Fonts).
+keeps its own fonts (Hanken Grotesk, Newsreader, Hind Vadodara). Manrope is free (SIL Open Font License, Google Fonts).
