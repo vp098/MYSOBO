@@ -284,55 +284,97 @@ a.msItemName:hover { color: var(--leaf); }
 .msFootCols span[title] { color: #8A938B; }
 .msCopy { margin-top: 56px !important; color: #8A938B; font-size: 13.5px; }
 
-/* ---------- responsive ---------- */
+/* ---------- responsive ----------
+   1100: nav collapses to the menu button.
+    900: tablet. One column per section, the grid guides go, decorative art goes.
+    640: phone. One-line notice, search box without the area field, chips in one swipeable row.
+    560: small phone. Tighter spacing, compact rows. */
 @media (max-width: 1100px) {
   .msLinks, .msNavLogin { display: none; }
   .msBurger { display: grid; }
   .msNavEnd { margin-left: auto; }
+  .msFour h3 { font-size: 16px; }
 }
 @media (max-width: 900px) {
-  .msGuides i:nth-child(2), .msGuides i:nth-child(3), .msGuides i:nth-child(4) { display: none; }
-  .msSecHead, .msFaqGrid, .msUpdates { grid-template-columns: minmax(0, 1fr); }
-  .msSecHead > div, .msFaqGrid .msSecHead, .msFaq, .msUpdates h2, .msUpdatesEnd { grid-column: 1 / -1; padding-right: 0; }
+  .msGuides { display: none; }
+  .msSec { padding: 52px 0; }
+  .msSecHead { grid-template-columns: minmax(0, 1fr); margin-bottom: 24px; }
+  .msSecHead > div { grid-column: 1 / -1; padding-right: 0; }
+  .msHero { padding: 52px 0 48px; }
+  /* categories above the offers, tiles a fixed short height instead of near-square */
   .msUcGrid, .msListGrid, .msPs { grid-template-columns: minmax(0, 1fr); gap: 28px; }
-  .msPsArt, .msPsRows, .msCats, .msOffers, .msList { grid-column: auto; padding-right: 0; margin-right: 0; }
-  .msPsArt { min-height: 300px; }
-  .msFour { grid-template-columns: repeat(2, minmax(0, 1fr)); row-gap: 28px; }
-  .msFour > div, .msFour > div + div { padding: 0 16px 0 0; }
-  .msBigSearch { grid-template-columns: minmax(0, 1fr); }
-  .msBigSearch label + label { border-left: 0; border-top: 1px solid var(--line); }
-  .msFootCols { grid-template-columns: 1fr 1fr; }
-  .msFootCols > div:first-child { grid-column: 1 / -1; }
+  .msCats, .msOffers, .msList, .msPsRows { grid-column: auto; padding-right: 0; margin-right: 0; }
+  .msCats { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px 10px; }
+  .msTile { aspect-ratio: auto; height: 76px; }
+  .msPsArt { display: none; }
+  .msFour { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px 28px; }
+  .msFour > div, .msFour > div + div { display: grid; grid-template-columns: 44px minmax(0, 1fr); column-gap: 14px; align-content: start; padding: 0; }
+  .msFour .msIco { grid-row: span 2; }
+  .msFour h3 { margin: 0 0 4px; }
+  .msSide { grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 24px; }
+  .msFaqGrid, .msUpdates { grid-template-columns: minmax(0, 1fr); }
+  .msFaqGrid .msSecHead, .msFaq, .msUpdates h2, .msUpdatesEnd { grid-column: 1 / -1; padding-right: 0; }
+  .msUpdates { gap: 14px; }
+  .msFootIn { padding-top: 56px; }
   .msSlogan { grid-template-columns: minmax(0, 1fr); }
   .msPinMark { display: none; }
-  .msUpdates { gap: 16px; }
-  .msSec { padding: 56px 0; }
-  .msHero { padding: 56px 0; }
+  .msFootCols { grid-template-columns: repeat(3, minmax(0, 1fr)); margin-top: 48px; }
+  .msFootCols > div:first-child { grid-column: 1 / -1; }
+  .msCopy { margin-top: 40px !important; }
 }
 @media (max-width: 640px) {
+  .ms { --wrap: calc(100% - 32px); }
   .msNavInner { min-height: 60px; gap: 10px; }
   .msNavEnd .msLang, .msNavList { display: none; }
+  /* notice bar: one line */
+  .msAnnounce { flex-wrap: nowrap; justify-content: flex-start; min-height: 40px; padding: 6px 16px; font-size: 13px; text-align: left; }
+  .msAnnounce > span:not(.msDot) { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .msAnnounce button { flex: none; margin-left: auto; }
+  /* hero */
+  .msHero { padding: 36px 0 36px; }
+  .msKicker { display: none; }
+  .msHeroSub { margin-top: 12px !important; font-size: 15.5px; }
+  .msBigSearch { grid-template-columns: minmax(0, 1fr); margin-top: 22px; }
+  .msBigSearch label:first-child { display: none; }
+  .msBigSearch label { min-height: 54px; }
+  .msBigSearch .msBtn { margin: 0 7px 7px; }
+  .msChips { flex-wrap: nowrap; justify-content: flex-start; margin: 14px -16px 0; padding: 0 16px 4px; overflow-x: auto; scrollbar-width: none; overscroll-behavior-x: contain; }
+  .msChips::-webkit-scrollbar { display: none; }
+  .msChips a { flex: none; white-space: nowrap; }
+  .msSide { grid-template-columns: minmax(0, 1fr); }
+  .msFootCols { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 @media (max-width: 560px) {
-  .msTrack { aspect-ratio: auto; height: 320px; }
+  .msSec { padding: 40px 0; }
+  .msSecHead { margin-bottom: 20px; }
+  .msSecSub { font-size: 15.5px; }
+  .msCats { gap: 12px 8px; }
+  .msTile { height: 62px; border-radius: 8px; }
+  .msTile svg { width: 24px; height: 24px; }
+  .msCat { gap: 6px; font-size: 12.5px; }
+  .msTrack { aspect-ratio: auto; height: 300px; }
   .msSlide { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); }
-  .msSlideCopy { padding: 20px 20px 12px; }
+  .msSlideCopy { padding: 20px 20px 8px; }
   .msSlideArt { margin: 0 12px 36px; }
   .msPrice { left: auto; right: 10px; top: -30px; width: 70px; height: 70px; font-size: 16px; }
-  .msFour { grid-template-columns: minmax(0, 1fr); }
-  .msItem { grid-template-columns: 44px minmax(0, 1fr); }
+  .msPsRow { grid-template-columns: minmax(0, 1fr); gap: 6px; padding: 16px 0; }
+  .msPsRow .to { display: none; }
+  .msFour { grid-template-columns: minmax(0, 1fr); gap: 20px; }
+  .msItem { grid-template-columns: 44px minmax(0, 1fr) auto; gap: 12px; padding: 14px; }
   .msThumb { width: 44px; height: 44px; }
-  .msItem > .msBtn { grid-column: 1 / -1; }
-  .msPsRow { grid-template-columns: minmax(0, 1fr); gap: 8px; }
-  .msPsRow .to { transform: rotate(90deg); }
-  .msPsArt { min-height: 260px; }
-  .msKicker { font-size: 12.5px; }
-  .msCats { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-  .msCat { font-size: 13px; }
-  .msFootCols { grid-template-columns: minmax(0, 1fr); }
+  .msItem > .msBtn { min-height: 36px; padding: 0 12px; }
+  .msFaq summary { padding: 16px 0; }
+  .msUpdates { padding-top: 32px; }
+  .msFootIn { padding: 44px 0 28px; }
+  .msFootCols { gap: 20px 16px; margin-top: 36px; }
+  .msCopy { margin-top: 32px !important; }
 }
 @media (max-width: 360px) {
-  .msCats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .msCats { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px 6px; }
+  .msCat { font-size: 12px; }
+  .msItem { grid-template-columns: 40px minmax(0, 1fr); }
+  .msThumb { width: 40px; height: 40px; }
+  .msItem > .msBtn { grid-column: 2; justify-self: start; }
 }
 @media (prefers-reduced-motion: reduce) {
   .msSlide, .msSlide.on, .msTile, .msSheet, .msFaq summary svg, .msBtn { transition: none; }
