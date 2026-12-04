@@ -17,6 +17,7 @@ import { EditBusinessForm, Shell, categoryDataFromForm } from "./App";
 import { coverFor } from "./covers";
 import { BrandMark } from "./logo";
 import { ME_KEY } from "./session";
+import { Flash } from "./flash";
 
 /*
  * Business owner dashboard at /sobo/business-owner/*.
@@ -280,12 +281,8 @@ export function OwnerDashboard({ user, onAuthChange }: { user?: PortalUser; onAu
         </aside>
         <div className="odMain">
           <p className="odCrumbs"><Link to="/sobo/business-owner">{t("od.portal")}</Link><span aria-hidden="true">›</span><span>{t(active.key)}</span></p>
-          {(error || notice) && (
-            <div className="odFeedback" role="status">
-              {error && <p className="formError">{error}</p>}
-              {notice && <p className="successMessage">{notice}</p>}
-            </div>
-          )}
+          <Flash message={error} tone="bad" onDone={() => setError("")} />
+          <Flash message={notice} onDone={() => setNotice("")} />
           {active.path === "" && <Overview user={user} {...data} />}
           {active.path === "businesses" && <MyBusinesses {...data} />}
           {active.path === "add" && <OnboardingWizard {...data} />}
@@ -824,7 +821,7 @@ function VerifyListing() {
   return (
     <>
       <PageHead title={t("vf.title")} copy={t("vf.copy")} />
-      {message && <p className="successMessage">{message}</p>}
+      <Flash message={message} onDone={() => setMessage("")} />
       <div className="odSplit wideLeft">
         <section className="odCard">
           <label className="cdSearch vfSearch"><Icon name="search" size={18} /><input value={search} onChange={(event) => setSearch(event.target.value)} placeholder={t("vf.searchPh")} aria-label={t("vf.searchPh")} /></label>

@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { apiGet, apiPatch } from "./services/api";
 import { BadgeIndianRupee, Flag, History, LifeBuoy, MousePointerClick, ReceiptText, ShieldCheck, Store, Tags, Users, type LucideIcon } from "lucide-react";
+import { Flash } from "./flash";
 
 /*
  * Admin home: ten cards, every number counted from the database when the
@@ -120,8 +121,8 @@ export function AdminUsers({ me }: { me?: string }) {
           <button className="odBtn small" type="submit">Search</button>
         </form>
         <p className="odRowMeta">{isFetching ? "Loading…" : `${rows.length} ${rows.length === 1 ? "person" : "people"}${rows.length === 200 ? " (first 200)" : ""}`}</p>
-        {message && <p className="successMessage" role="status">{message}</p>}
-        {error && <p className="formError" role="alert">{error}</p>}
+        <Flash message={message} onDone={() => setMessage("")} />
+        <Flash message={error} tone="bad" onDone={() => setError("")} />
         <div className="odTableWrap">
           <table className="odTable">
             <thead><tr><th>Name</th><th>Email / mobile</th><th>Type</th><th>Listings</th><th>Open tickets</th><th>Joined</th><th>Last login</th><th>Actions</th></tr></thead>

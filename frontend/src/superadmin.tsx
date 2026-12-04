@@ -13,6 +13,7 @@ import { AdminInbox } from "./adminInbox";
 import { OwnerAddedCategories } from "./categoryPicker";
 import { DashTabbar, useScrollMainToTop } from "./dashboard";
 import { ThemePicker } from "./theme";
+import { Flash } from "./flash";
 
 /*
  * Super Admin operations centre at /sobo/admin/*.
@@ -165,7 +166,8 @@ export function SuperAdminDashboard({ user, onAuthChange }: { user?: PortalUser;
           </nav>
         </aside>
         <div className="odMain">
-          {(error || notice) && <div className="odFeedback" role="status">{error && <p className="formError">{error}</p>}{notice && <p className="successMessage">{notice}</p>}</div>}
+          <Flash message={error} tone="bad" onDone={() => setError("")} />
+          <Flash message={notice} onDone={() => setNotice("")} />
 
           {active.path === "" && (
             <>

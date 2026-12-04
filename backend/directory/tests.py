@@ -1209,6 +1209,16 @@ class PhaseCOwnerTests(TestCase):
         self.assertEqual(cleared.status_code, 200, cleared.content)
         bad = self.client.patch(f"/api/businesses/{self.business.slug}/", {"gst_number": "123"}, format="json")
         self.assertEqual(bad.status_code, 400)
+        # Phone keyboards and copy-paste add dots, slashes and odd spaces: they are dropped.
+        pasted = self.client.patch(f"/api/businesses/{self.business.id}/", {"gst_number": "24.abcde.1234/F1Z5 "}, format="json")
+        self.assertEqual(pasted.status_code, 200, pasted.content)
+        self.business.refresh_from_db()
+        self.assertEqual(self.business.gst_number, "24ABCDE1234F1Z5")
+        # The 14th character is not always Z, so it is not required.
+        other = self.client.patch(f"/api/businesses/{self.business.id}/", {"gst_number": "27AAACR5055K1DA"}, format="json")
+        self.assertEqual(other.status_code, 200, other.content)
+        not_pan = self.client.patch(f"/api/businesses/{self.business.id}/", {"gst_number": "2412345ABCDF1Z5"}, format="json")
+        self.assertEqual(not_pan.status_code, 400)
         self.business.hidden = False
         self.business.save()
         public = APIClient().get(f"/api/businesses/{self.business.slug}/").json()

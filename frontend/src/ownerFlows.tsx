@@ -10,6 +10,7 @@ import { Icon, OfferBadge, PageHead, StateBadge, listingState, useDate, useListi
 import { ME_KEY, ROUTES } from "./session";
 import { DraftNote, useFormDraft } from "./formDraft";
 import { OwnerPayments, PayInvoiceButton, PayNoteBanner, type PayNote } from "./payments";
+import { Flash } from "./flash";
 
 /*
  * Phase C owner flows: the onboarding wizard (type, plan, business details,
@@ -18,10 +19,16 @@ import { OwnerPayments, PayInvoiceButton, PayNoteBanner, type PayNote } from "./
  */
 
 type PublicPlans = { gst_percent: number; plans: { plan: PlanKey; monthly_price: number; monthly_total: number; max_photos: number; max_active_offers: number }[] };
-const GSTIN = /^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z][1-9A-Z]Z[0-9A-Z]$/;
-/** "24 abcde-1234 f1z5" -> "24ABCDE1234F1Z5". */
+// State code, PAN (5 letters, 4 digits, 1 letter), then 3 letters or digits. Same rule as the server.
+const GSTIN = /^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z][0-9A-Z]{3}$/;
+/** "24 abcde-1234 f1z5" -> "24ABCDE1234F1Z5". Drops spaces, dashes, dots and anything a phone keyboard slips in. */
 export function normalizeGst(value: unknown) {
-  return String(value ?? "").replace(/[\s-]/g, "").toUpperCase();
+  return String(value ?? "").toUpperCase().replace(/[^0-9A-Z]/g, "");
+}
+/** What is wrong with a GST number, in words, or "" when it is fine or empty. */
+function gstProblem(clean: string, t: ReturnType<typeof useT>["t"]) {
+  if (!clean || GSTIN.test(clean)) return "";
+  return clean.length !== 15 ? t("ob.gstLength", { n: String(clean.length) }) : t("ob.gstFormat");
 }
 const to = (path: string) => `${ROUTES.owner}/${path}`;
 
@@ -38,6 +45,7 @@ export function BusinessExtraFields({ business, emails = [] }: { business?: Part
   const [touched, setTouched] = useState(false);
   const clean = normalizeGst(gst);
   const gstBad = clean.length > 0 && (touched || clean.length >= 15) && !GSTIN.test(clean);
+  const problem = gstBad ? gstProblem(clean, t) : "";
   return (
     <>
       <fieldset className="obVisits">
@@ -54,9 +62,9 @@ export function BusinessExtraFields({ business, emails = [] }: { business?: Part
       {emails.length > 0 && <datalist id="own-emails">{emails.map((value) => <option key={value} value={value} />)}</datalist>}
       <label>
         {t("ob.gst")}
-        <input name="gst_number" className="gstInput" value={gst} maxLength={24} autoCapitalize="characters" autoComplete="off" autoCorrect="off" spellCheck={false}
+        <input name="gst_number" className="gstInput" value={gst} maxLength={40} autoCapitalize="characters" autoComplete="off" autoCorrect="off" spellCheck={false}
           onChange={(event) => setGst(event.target.value)} onBlur={() => setTouched(true)} aria-invalid={gstBad} />
-        <small className={gstBad ? "formError" : "odSmall"}>{t("ob.gstHint")}</small>
+        <small className={gstBad ? "formError" : "odSmall"}>{problem ? `${problem} ${t("ob.gstOptional")}` : t("ob.gstHint")}</small>
       </label>
     </>
   );
@@ -157,7 +165,14 @@ export function OnboardingWizard({ owned }: DashData) {
     event.preventDefault();
     const form = new FormData(event.currentTarget);
     const gst = normalizeGst(form.get("gst_number"));
-    if (gst && !GSTIN.test(gst)) { setError(t("ob.gstHint")); return; }
+    const gstIssue = gstProblem(gst, t);
+    if (gstIssue) {
+      // The field itself says exactly what is wrong (GST is optional, so clearing it also works): take the owner there.
+      setError("");
+      const field = event.currentTarget.elements.namedItem("gst_number");
+      if (field instanceof HTMLInputElement) { field.focus(); field.scrollIntoView({ block: "center" }); }
+      return;
+    }
     if (!form.get("category_id")) { setError(t("ob.needCategory")); return; }
     if (!String(form.get("phone") ?? "").trim() && !String(form.get("whatsapp") ?? "").trim()) { setError(t("ob.needPhone")); return; }
     setError("");
@@ -268,7 +283,7 @@ export function OnboardingWizard({ owned }: DashData) {
           <span className="wizStep">{t("wiz.step", { n: step + 1, total })}</span>
           <span className="wizBar"><span style={{ width: `${((step + 1) / total) * 100}%` }} /></span>
         </div>
-        {error && <p className="formError" role="alert">{error}</p>}
+        <Flash message={error} tone="bad" onDone={() => setError("")} />
         {resume && (
           <div className="obResume" role="status">
             <div><b>{t("ob.resumeTitle")}</b><p>{t("ob.resumeText", { date: new Date(resume.updated_at).toLocaleString() })}</p></div>
@@ -607,7 +622,7 @@ export function AvatarPicker({ user }: { user: PortalUser }) {
             </>
           )}
         </div>
-        {saved && <p className="successMessage" role="status">{saved}</p>}
+        <Flash message={saved} onDone={() => setSaved("")} />
         {error && <p className="formError" role="alert">{error}</p>}
       </div>
     </div>
@@ -636,6 +651,9 @@ export function OwnerInvoices() {
   const rupees = (paise: number) => `₹${(paise / 100).toLocaleString("en-IN", { minimumFractionDigits: paise % 100 ? 2 : 0, maximumFractionDigits: 2 })}`;
   const open = data.filter((item) => item.status === "pending" || item.status === "overdue");
   const [payNote, setPayNote] = useState<PayNote | null>(null);
+  // Online payment can be switched off on the server (no keys, or test keys on the live site): then no Pay button.
+  const { data: planInfo } = useQuery({ queryKey: ["owner-plans"], queryFn: () => apiGet<{ online_payments?: boolean }>("/owner/plans/") });
+  const online = planInfo?.online_payments === true;
   const params = new URLSearchParams(window.location.search);
   const focus = params.get("invoice") ?? "";
   const payFocus = params.get("pay") === "1";
@@ -646,8 +664,8 @@ export function OwnerInvoices() {
     <>
     <section className="odCard billCard">
       <div className="odCardHead"><h2>{t("r3.invoices")}</h2></div>
-      <PayNoteBanner note={payNote} />
-      {open.length > 0 && <p className="obNote"><Icon name="clock" size={16} />{t("inv.payNote", { n: open.length, total: rupees(open.reduce((sum, item) => sum + item.total_paise, 0)) })}</p>}
+      <PayNoteBanner note={payNote} onDone={() => setPayNote(null)} />
+      {open.length > 0 && <p className="obNote"><Icon name="clock" size={16} />{t(online || !planInfo ? "inv.payNote" : "inv.payNoteOffline", { n: open.length, total: rupees(open.reduce((sum, item) => sum + item.total_paise, 0)) })}</p>}
       {isLoading ? <p className="mutedText">{t("home.finding")}</p> : data.length ? (
         <div className="odTableWrap">
           <table className="odTable rTable billTable invTable">
@@ -662,7 +680,7 @@ export function OwnerInvoices() {
                   <td data-label={t("inv.due")}>{date(item.due_on)}</td>
                   <td data-label={t("od.status")}><span className={`odBadge ${INVOICE_BADGE[item.status].cls}`}>{t(INVOICE_BADGE[item.status].key)}</span>{item.paid_on && <><br /><small className="odRowMeta">{date(item.paid_on)}</small></>}</td>
                   <td className="invActions rActions">
-                    {(item.status === "pending" || item.status === "overdue") && <PayInvoiceButton invoiceId={item.id} total={item.total_paise} onNote={setPayNote} autoStart={payFocus && item.id === focus} />}
+                    {online && (item.status === "pending" || item.status === "overdue") && <PayInvoiceButton invoiceId={item.id} total={item.total_paise} onNote={setPayNote} autoStart={payFocus && item.id === focus} />}
                     {item.pdf_url
                       ? <a className="odBtn small outline" href={item.pdf_url}>{t("inv.pdf")}</a>
                       : <small className="odRowMeta">{t("inv.afterPay")}</small>}
@@ -673,7 +691,7 @@ export function OwnerInvoices() {
           </table>
         </div>
       ) : <p className="mutedText">{t("r3.noInvoices")}</p>}
-      {open.length > 0 && <p className="odRowMeta payHint">{t("pay.hint")} {t("pay.otp")}</p>}
+      {online && open.length > 0 && <p className="odRowMeta payHint">{t("pay.hint")} {t("pay.otp")}</p>}
     </section>
     <OwnerPayments />
     </>

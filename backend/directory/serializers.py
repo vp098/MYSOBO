@@ -350,7 +350,8 @@ def active_offers(queryset):
 
 CONTACT_FIELDS = ("phone", "whatsapp", "email")
 GUEST_DESCRIPTION_CHARS = 120
-GSTIN_RE = re.compile(r"^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z][1-9A-Z]Z[0-9A-Z]$")
+# State code, PAN (5 letters, 4 digits, 1 letter), then 3 letters or digits (same rule as the owner form).
+GSTIN_RE = re.compile(r"^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z][0-9A-Z]{3}$")
 
 
 def shorten(text, limit=GUEST_DESCRIPTION_CHARS):
@@ -516,8 +517,8 @@ class BusinessSerializer(serializers.ModelSerializer):
         return BusinessHourSerializer(instance.hours.all(), many=True).data
 
     def validate_gst_number(self, value):
-        # Accept "24 abcde-1234 f1z5": spaces and dashes are dropped before the format check.
-        value = re.sub(r"[\s-]", "", value or "").upper()
+        # Accept "24 abcde-1234 f1z5": anything but letters and digits is dropped before the format check.
+        value = re.sub(r"[^0-9A-Z]", "", (value or "").upper())
         if value and not GSTIN_RE.match(value):
             raise serializers.ValidationError("Enter a valid 15-character GST number, like 24ABCDE1234F1Z5.")
         return value
