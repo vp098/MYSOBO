@@ -95,7 +95,7 @@ export function NotificationBell() {
                   )}
                   {(note.kind === "invoice_created" || note.kind === "plan_approved") && note.link && (
                     <div className="ntActions">
-                      <button type="button" className="odBtn small outline" onClick={() => openNote(note)}>{t("nt.viewInvoice")}</button>
+                      <button type="button" className="odBtn small outline" onClick={() => openNote(note)}>{t("pay.viewRequest")}</button>
                       {online && <button type="button" className="odBtn small" onClick={() => openNote(note, `${note.link}${note.link.includes("?") ? "&" : "?"}pay=1`)}>{t("pay.proceed")}</button>}
                     </div>
                   )}
@@ -217,7 +217,7 @@ function ApprovalPopup({ notes, online, onRead }: { notes: Note[]; online: boole
       <p id="apPopBody">{approved ? (openInvoice ? t("ap.approvedBody") : t("ap.approvedLive")) : shown.kind === "plan_approved" ? shown.body : shown.title}</p>
       <div className="apActions">
         <button type="button" className="odBtn small outline" onClick={() => setShown(null)}>{t("ap.later")}</button>
-        <button type="button" className="odBtn small" ref={button} onClick={go}>{approved && !openInvoice ? t("ap.choosePlan") : t(online ? "pay.proceed" : "nt.viewInvoice")}</button>
+        <button type="button" className="odBtn small" ref={button} onClick={go}>{approved && !openInvoice ? t("ap.choosePlan") : t(online ? "pay.proceed" : "pay.howTo")}</button>
       </div>
     </div>
   );
