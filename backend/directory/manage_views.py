@@ -11,16 +11,60 @@ from rest_framework.views import APIView
 
 from accounts.models import AdminRole, Profile
 
-from .models import AuditLog, Business, BusinessProduct, BusinessService
+from .models import AuditLog, Business, BusinessProduct, BusinessService, CatalogPhoto
 from .permissions import IsSuperAdmin
 
+from billing.limits import catalog_limit, count_words  # noqa: E402
+
 User = get_user_model()
+# One product or service is described in at most this many words, on every plan.
+ITEM_DESCRIPTION_WORDS = 300
 MODELS = {"service": BusinessService, "product": BusinessProduct}
 
 
-def item_row(item, kind):
+MAX_SPECS = 20
+
+
+def clean_specs(value):
+    """[{label, value}] with at most MAX_SPECS rows; empty rows dropped."""
+    if value in (None, ""):
+        return []
+    if not isinstance(value, list):
+        raise ValueError("Specifications must be a list of label and value pairs.")
+    rows = []
+    for entry in value:
+        if not isinstance(entry, dict):
+            raise ValueError("Specifications must be a list of label and value pairs.")
+        label = " ".join(str(entry.get("label", "")).split())[:60]
+        text = " ".join(str(entry.get("value", "")).split())[:200]
+        if label or text:
+            if not label or not text:
+                raise ValueError("Give every specification both a name and a value.")
+            rows.append({"label": label, "value": text})
+    if len(rows) > MAX_SPECS:
+        raise ValueError(f"Add at most {MAX_SPECS} specifications.")
+    return rows
+
+
+def photo_urls(item, request=None):
+    photos = []
+    for photo in item.photos.all():
+        try:
+            url = photo.path.url
+        except ValueError:
+            continue
+        photos.append({"id": str(photo.id), "url": request.build_absolute_uri(url) if request else url})
+    return photos
+
+
+def catalog_count(business):
+    return BusinessService.objects.filter(business=business).count() + BusinessProduct.objects.filter(business=business).count()
+
+
+def item_row(item, kind, request=None):
     row = {
         "id": str(item.id), "type": kind, "name": item.name, "description": item.description,
+        "specs": item.specs or [], "photos": photo_urls(item, request),
         "business_id": str(item.business_id), "business": item.business.name, "business_slug": item.business.slug,
         "category": item.category.name if item.category_id else "", "category_id": str(item.category_id) if item.category_id else None,
         "active": item.active, "available": item.available, "updated_at": item.updated_at,
@@ -52,6 +96,8 @@ def _apply_changes(item, kind, data):
             if key == "name" and len(value) < 2:
                 raise ValueError("Enter a name.")
             setattr(item, key, value[:200] if key == "name" else value[:4000])
+            if key == "description" and count_words(value) > ITEM_DESCRIPTION_WORDS:
+                raise ValueError(f"Keep the description to {ITEM_DESCRIPTION_WORDS} words.")
             fields.append(key)
     for key in ("active", "available"):
         if key in data:
@@ -59,6 +105,9 @@ def _apply_changes(item, kind, data):
                 raise ValueError(f"{key} must be true or false.")
             setattr(item, key, data[key])
             fields.append(key)
+    if "specs" in data:
+        item.specs = clean_specs(data["specs"])
+        fields.append("specs")
     money_fields = ("price_min", "price_max") if kind == "service" else ("price",)
     for key in money_fields:
         if key in data:
@@ -76,8 +125,10 @@ class OwnerCatalogView(APIView):
 
     def get(self, request):
         business = get_object_or_404(Business, id=request.query_params.get("business_id"), members__user=request.user, deleted_at__isnull=True)
-        rows = [item_row(item, "service") for item in BusinessService.objects.filter(business=business).select_related("business", "category").order_by("name")]
-        rows += [item_row(item, "product") for item in BusinessProduct.objects.filter(business=business).select_related("business", "category").order_by("name")]
+        rows = [item_row(item, "service", request) for item in BusinessService.objects.filter(business=business)
+                .select_related("business", "category").prefetch_related("photos").order_by("name")]
+        rows += [item_row(item, "product", request) for item in BusinessProduct.objects.filter(business=business)
+                 .select_related("business", "category").prefetch_related("photos").order_by("name")]
         return Response(rows)
 
 
@@ -102,7 +153,7 @@ class OwnerCatalogItemView(APIView):
             return Response({"detail": str(error)}, status=status.HTTP_400_BAD_REQUEST)
         if fields:
             item.save(update_fields=[*fields, "updated_at"])
-        return Response(item_row(item, kind))
+        return Response(item_row(item, kind, request))
 
     def delete(self, request, kind, item_id):
         item = self._item(request, kind, item_id)
@@ -123,7 +174,7 @@ class AdminCatalogView(APIView):
         wanted = request.query_params.get("status")
         rows = []
         for kind in kinds:
-            items = MODELS[kind].objects.select_related("business", "category").filter(business__deleted_at__isnull=True)
+            items = MODELS[kind].objects.select_related("business", "category").prefetch_related("photos").filter(business__deleted_at__isnull=True)
             if query:
                 items = items.filter(Q(name__icontains=query) | Q(business__name__icontains=query) | Q(category__name__icontains=query))
             if wanted == "active":
@@ -195,3 +246,149 @@ class AdminUserUpdateView(APIView):
         AuditLog.objects.create(actor=request.user, action="user_updated", target_type="User", target_id=str(user.pk),
                                 after={"email": user.email, **changes})
         return Response({"id": str(user.pk), **changes})
+
+
+def invite_row(invite):
+    return {
+        "id": str(invite.id), "email": invite.email, "role": invite.role,
+        "invited_by": invite.invited_by.email if invite.invited_by_id else "",
+        "created_at": invite.created_at, "accepted_at": invite.accepted_at,
+    }
+
+
+class AdminInvitesView(APIView):
+    """Super Admins invite another person as an admin by email.
+
+    GET lists invitations. POST {email} invites: the role is given when that person signs in
+    with Google and Google confirms the address, or at once if such an account exists already."""
+
+    permission_classes = (IsSuperAdmin,)
+
+    def get(self, request):
+        from accounts.models import AdminInvite
+
+        return Response([invite_row(item) for item in AdminInvite.objects.select_related("invited_by")[:200]])
+
+    @transaction.atomic
+    def post(self, request):
+        from django.conf import settings
+        from django.core.exceptions import ValidationError
+        from django.core.validators import validate_email
+
+        from accounts.admin_bootstrap import accept_admin_invites
+        from accounts.models import AdminInvite, SocialIdentity
+
+        email = str(request.data.get("email", "")).strip().lower()
+        try:
+            validate_email(email)
+        except ValidationError:
+            return Response({"detail": "Enter a valid email address.", "code": "invalid_email"}, status=status.HTTP_400_BAD_REQUEST)
+        identity = SocialIdentity.objects.filter(email__iexact=email, email_verified=True, provider=SocialIdentity.Provider.GOOGLE).select_related("user").first()
+        if identity and AdminRole.objects.filter(user=identity.user, role=AdminRole.Role.SUPER_ADMIN).exists():
+            return Response({"detail": "This person is already an admin.", "code": "already_admin"}, status=status.HTTP_409_CONFLICT)
+        invite, created = AdminInvite.objects.get_or_create(email=email, defaults={"invited_by": request.user})
+        if not created and invite.accepted_at is None:
+            return Response({"detail": "This email is already invited.", "code": "already_invited"}, status=status.HTTP_409_CONFLICT)
+        if not created:  # accepted before, role removed since: invite again
+            invite.accepted_at = None
+            invite.accepted_user = None
+            invite.invited_by = request.user
+            invite.save(update_fields=("accepted_at", "accepted_user", "invited_by"))
+        AuditLog.objects.create(actor=request.user, action="admin_invited", target_type="AdminInvite", target_id=str(invite.id),
+                                after={"email": email})
+        if identity and identity.user.is_active:
+            accept_admin_invites(identity.user, email)
+            invite.refresh_from_db()
+            from accounts.notify import notify
+            notify([identity.user], "admin_invited", f"admin-invite:{invite.id}:{invite.accepted_at.isoformat()}",
+                   "You are now a MySobo admin", "Open the admin dashboard from the menu.", "/sobo/admin")
+        emailed = False
+        if getattr(settings, "EMAIL_HOST", ""):
+            from django.core.mail import send_mail
+
+            link = f"{settings.FRONTEND_URL.rstrip('/')}/login"
+            try:
+                send_mail(
+                    "You are invited to MySobo as an admin",
+                    f"Hello,\n\n{request.user.email or 'A MySobo admin'} invited you to help run MySobo, South Bopal.\n\n"
+                    f"Sign in with Google using this email address ({email}) to start: {link}\n\nMySobo",
+                    None, [email],
+                )
+                emailed = True
+            except Exception:
+                emailed = False
+        return Response({**invite_row(invite), "emailed": emailed}, status=status.HTTP_201_CREATED)
+
+
+class AdminInviteDetailView(APIView):
+    """DELETE an invitation that has not been accepted yet."""
+
+    permission_classes = (IsSuperAdmin,)
+
+    def delete(self, request, invite_id):
+        from accounts.models import AdminInvite
+
+        invite = get_object_or_404(AdminInvite, id=invite_id)
+        if invite.accepted_at is not None:
+            return Response({"detail": "Already accepted. Remove the admin role from the person instead.", "code": "accepted"},
+                            status=status.HTTP_409_CONFLICT)
+        AuditLog.objects.create(actor=request.user, action="admin_invite_revoked", target_type="AdminInvite", target_id=str(invite.id),
+                                after={"email": invite.email})
+        invite.delete()
+        return Response(status=status.HTTP_204_NO_CONTENT)
+
+
+class OwnerCatalogPhotosView(APIView):
+    """POST a photo (multipart "file") to one of your products or services; the plan sets how many."""
+
+    permission_classes = (permissions.IsAuthenticated,)
+
+    def post(self, request, kind, item_id):
+        from billing.limits import item_photo_limit
+        from mysobo.uploads import uploads_unavailable
+
+        from .photo_views import PhotoError, clean_image
+
+        model = MODELS.get(kind)
+        if model is None:
+            return Response({"detail": "Unknown item type."}, status=status.HTTP_404_NOT_FOUND)
+        unavailable = uploads_unavailable()
+        if unavailable:
+            return unavailable
+        with transaction.atomic():
+            item = get_object_or_404(model.objects.select_for_update().select_related("business"), id=item_id,
+                                     business__members__user=request.user, business__deleted_at__isnull=True)
+            limit = item_photo_limit(item.business.plan)
+            if item.photos.count() >= limit:
+                return Response({"detail": f"Your plan allows {limit} photo(s) for each product or service.", "code": "item_photo_limit",
+                                 "limit": limit}, status=status.HTTP_403_FORBIDDEN)
+            upload = request.FILES.get("file")
+            if upload is None:
+                return Response({"detail": "Choose a photo.", "code": "no_file"}, status=status.HTTP_400_BAD_REQUEST)
+            try:
+                content = clean_image(upload)
+            except PhotoError as error:
+                return Response({"detail": str(error), "code": "bad_image"}, status=status.HTTP_400_BAD_REQUEST)
+            photo = CatalogPhoto(**{kind: item}, sort=item.photos.count())
+            photo.path.save(content.name, content, save=False)
+            photo.save()
+        item = model.objects.select_related("business", "category").prefetch_related("photos").get(id=item.id)
+        return Response(item_row(item, kind, request), status=status.HTTP_201_CREATED)
+
+
+class OwnerCatalogPhotoView(APIView):
+    """DELETE one photo of your product or service."""
+
+    permission_classes = (permissions.IsAuthenticated,)
+
+    def delete(self, request, kind, item_id, photo_id):
+        if kind not in MODELS:
+            return Response({"detail": "Unknown item type."}, status=status.HTTP_404_NOT_FOUND)
+        photo = get_object_or_404(CatalogPhoto, id=photo_id, **{f"{kind}_id": item_id, f"{kind}__business__members__user": request.user})
+        stored = photo.path.name
+        photo.delete()
+        try:
+            photo.path.storage.delete(stored)
+        except Exception:
+            pass  # the row is gone; a leftover file is harmless
+        return Response(status=status.HTTP_204_NO_CONTENT)

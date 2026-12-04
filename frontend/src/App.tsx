@@ -32,6 +32,7 @@ import {
   type Subcategory,
 } from "./services/api";
 import { LanguageSwitch, useT, type MessageKey } from "./i18n";
+import { DescriptionField } from "./wordCount";
 import { InstallButton, InstallCard } from "./pwa";
 import { CategoryPicker } from "./categoryPicker";
 import { NotificationBell } from "./notifications";
@@ -1083,8 +1084,10 @@ function BusinessClassificationFields({
   );
 }
 
-export function EditBusinessForm({ business, onSubmit, open = false, pending = false, extra }: {
+export function EditBusinessForm({ business, onSubmit, open = false, pending = false, extra, wordLimit = false }: {
   business: Business;
+  /** Owners: count words against the plan's description limit. */
+  wordLimit?: boolean;
   extra?: ReactNode;
   onSubmit: (event: FormEvent<HTMLFormElement>) => void;
   open?: boolean;
@@ -1105,7 +1108,9 @@ export function EditBusinessForm({ business, onSubmit, open = false, pending = f
           defaultKind={business.kind}
           defaultCategoryData={business.category_data}
         />
-        <label>{t("form.description")}<textarea name="description" rows={3} defaultValue={business.description} /></label>
+        {wordLimit
+          ? <DescriptionField label={t("form.description")} rows={4} defaultValue={business.description} plan={business.plan} />
+          : <label>{t("form.description")}<textarea name="description" rows={3} defaultValue={business.description} /></label>}
         <label>{t("form.phone")}<input name="phone" defaultValue={business.phone} /></label>
         <label>{t("form.whatsapp")}<input name="whatsapp" defaultValue={business.whatsapp} /></label>
         <label>{t("form.address")}<input name="address" defaultValue={business.address ?? ""} /></label>
@@ -1120,8 +1125,10 @@ export type BusinessFormDefaults = Partial<Record<"name" | "description" | "phon
   & { category_data?: Business["category_data"] };
 export type OwnSuggestions = { addresses: string[]; phones: string[]; whatsapps: string[]; emails: string[]; gst_numbers: string[] };
 
-export function BusinessForm({ onSubmit, defaultKind = "service", pending = false, extra, submitLabel, formId, hideSubmit = false, defaults = {}, suggestions, onFormInput }: {
+export function BusinessForm({ onSubmit, defaultKind = "service", pending = false, extra, submitLabel, formId, hideSubmit = false, defaults = {}, suggestions, onFormInput, wordLimit = false }: {
   onSubmit: (event: FormEvent<HTMLFormElement>) => void;
+  /** Owners: a new listing starts on Free, so its description follows the Free word limit. */
+  wordLimit?: boolean;
   /** Values to start from (a saved draft). */
   defaults?: BusinessFormDefaults;
   /** The signed-in owner's own earlier details; never another account's. */
@@ -1148,7 +1155,9 @@ export function BusinessForm({ onSubmit, defaultKind = "service", pending = fals
       <label>{t("form.name")}<input name="name" required maxLength={200} autoComplete="off" defaultValue={defaults.name ?? ""} /></label>
       <BusinessClassificationFields categories={choices} defaultKind={defaultKind} defaultCategoryId={defaults.category_id ?? ""}
         defaultSubcategoryId={defaults.subcategory_id ?? ""} defaultCategoryData={defaults.category_data ?? {}} />
-      <label>{t("form.description")}<textarea name="description" rows={4} autoComplete="off" defaultValue={defaults.description ?? ""} /></label>
+      {wordLimit
+        ? <DescriptionField label={t("form.description")} defaultValue={defaults.description ?? ""} plan="free" />
+        : <label>{t("form.description")}<textarea name="description" rows={4} autoComplete="off" defaultValue={defaults.description ?? ""} /></label>}
       <label>{t("form.phone")}<input name="phone" inputMode="tel" autoComplete="off" list={suggestions?.phones.length ? "own-phones" : undefined} defaultValue={defaults.phone ?? ""} /></label>
       <label>{t("form.whatsapp")}<input name="whatsapp" inputMode="tel" autoComplete="off" list={suggestions?.whatsapps.length ? "own-whatsapps" : undefined} defaultValue={defaults.whatsapp ?? ""} /></label>
       <label>{t("form.address")}<input name="address" autoComplete="off" list={suggestions?.addresses.length ? "own-addresses" : undefined} defaultValue={defaults.address ?? ""} />

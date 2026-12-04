@@ -93,6 +93,23 @@ class AdminRole(models.Model):
         unique_together = ("user", "role")
 
 
+class AdminInvite(models.Model):
+    """A Super Admin invited someone by email. The role is given when that person
+    signs in with Google and Google confirms they own the address (or at once,
+    when an account with that verified Google email already exists)."""
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    email = models.EmailField(unique=True)
+    role = models.CharField(max_length=20, choices=AdminRole.Role.choices, default=AdminRole.Role.SUPER_ADMIN)
+    invited_by = models.ForeignKey(User, null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
+    created_at = models.DateTimeField(auto_now_add=True)
+    accepted_at = models.DateTimeField(null=True, blank=True)
+    accepted_user = models.ForeignKey(User, null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
+
+    class Meta:
+        ordering = ("-created_at",)
+
+
 class SocialIdentity(models.Model):
     """A sign-in provider account (Google) linked to a MySobo user.
 

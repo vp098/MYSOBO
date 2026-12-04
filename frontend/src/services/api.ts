@@ -164,6 +164,8 @@ export type Business = {
   whatsapp: string;
   address: string | null;
   hide_address: boolean;
+  lat?: number | null;
+  lng?: number | null;
   verified: boolean;
   verification_level?: number;
   plan?: "free" | "pro" | "premium";
@@ -193,7 +195,18 @@ export type Business = {
   /** Guests only: the description was shortened by the server. */
   description_locked?: boolean;
   offer?: { id: string; title: string; expires_on: string | null } | null;
+  /** Instagram, Facebook, YouTube, Google profile, X and LinkedIn links. */
+  social_links?: Partial<Record<SocialKey, string>>;
+  /** Owners and admins only: the Verified tick given by an admin, and a request waiting for it. */
+  verified_badge?: boolean;
+  badge_requested_at?: string | null;
+  badge_note?: string;
 };
+
+export const SOCIAL_KEYS = ["instagram", "facebook", "youtube", "google", "x", "linkedin"] as const;
+export type SocialKey = (typeof SOCIAL_KEYS)[number];
+export type Spec = { label: string; value: string };
+export type CatalogPhoto = { id: string; url: string };
 
 export type BusinessHour = {
   dow: number;
@@ -230,6 +243,8 @@ export type BusinessProduct = {
   active: boolean;
   image: string;
   category_data: Record<string, string | number | boolean>;
+  specs?: Spec[];
+  photos?: CatalogPhoto[];
 };
 
 export type BusinessService = {
@@ -246,6 +261,8 @@ export type BusinessService = {
   available: boolean;
   active: boolean;
   category_data: Record<string, string | number | boolean>;
+  specs?: Spec[];
+  photos?: CatalogPhoto[];
 };
 
 export type PortalUser = {

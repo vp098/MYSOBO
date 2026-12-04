@@ -5,6 +5,8 @@ from django.db.models import Q
 from django.utils import timezone
 from django.utils.text import slugify
 
+from .permissions import is_super_admin
+
 from .models import (
     Business,
     BusinessHour,
@@ -392,6 +394,14 @@ def hide_contact_details(data, user):
     return data
 
 
+def shows_verified(business):
+    """The Verified tick: given by an admin (after checking a supporting document) and shown only
+    while the business is on a Pro or Premium plan. Payment alone never shows it."""
+    from billing.limits import PAID_PLANS
+
+    return bool(business.verified_badge and business.plan in PAID_PLANS)
+
+
 class BusinessSerializer(serializers.ModelSerializer):
     category = CategorySerializer(read_only=True)
     subcategory = SubcategorySerializer(read_only=True)
@@ -413,13 +423,15 @@ class BusinessSerializer(serializers.ModelSerializer):
             "subcategory_id", "description", "category_data", "phone", "whatsapp",
             "email", "website", "home_visit", "onsite_visit", "gst_number", "logo", "cover_image", "address",
             "hide_address", "lat", "lng", "society", "specialties", "photos", "hours",
-            "average_rating", "review_count", "verified", "offer",
+            "average_rating", "review_count", "verified", "offer", "social_links",
             "verification_level", "source", "hidden", "plan", "plan_expires_on",
-            "approval_requested_at", "deleted_at", "created_at", "updated_at",
+            "approval_requested_at", "verified_badge", "badge_requested_at", "badge_note",
+            "deleted_at", "created_at", "updated_at",
         )
         read_only_fields = (
             "id", "verification_level", "source", "hidden", "plan",
-            "plan_expires_on", "approval_requested_at", "deleted_at", "created_at", "updated_at",
+            "plan_expires_on", "approval_requested_at", "verified_badge", "badge_requested_at", "badge_note",
+            "deleted_at", "created_at", "updated_at",
         )
 
     def create(self, validated_data):
@@ -504,7 +516,54 @@ class BusinessSerializer(serializers.ModelSerializer):
             "category_data", getattr(self.instance, "category_data", {})
         )
         validate_category_data(category, subcategory, kind, category_data)
+        self._check_description_words(attrs)
         return attrs
+
+    def _check_description_words(self, attrs):
+        """Owners write as many words as their plan allows (admins are not limited). After a
+        downgrade the longer description stays on the listing, but the next save must shorten it."""
+        from billing.limits import count_words, description_word_limit
+
+        request = self.context.get("request")
+        user = getattr(request, "user", None)
+        if user is None or is_super_admin(user):
+            return
+        plan = getattr(self.instance, "plan", None) or Business.Plan.FREE
+        limit = description_word_limit(plan)
+        text = attrs.get("description", getattr(self.instance, "description", "")) or ""
+        words = count_words(text)
+        if limit and words > limit:
+            raise serializers.ValidationError({
+                "description": f"Your plan allows {limit} words in the description; it has {words}. "
+                               "Shorten it to save, or upgrade your plan.",
+            }, code="description_words")
+
+    def validate_social_links(self, value):
+        """{instagram, facebook, youtube, google, x, linkedin}: full https links only."""
+        from django.core.exceptions import ValidationError as DjangoValidationError
+        from django.core.validators import URLValidator
+
+        if value in (None, ""):
+            return {}
+        if not isinstance(value, dict):
+            raise serializers.ValidationError("Send the links as name and address pairs.")
+        allowed = ("instagram", "facebook", "youtube", "google", "x", "linkedin")
+        check = URLValidator(schemes=["https", "http"])
+        cleaned = {}
+        for key, link in value.items():
+            if key not in allowed:
+                raise serializers.ValidationError(f"Unknown link: {key}.")
+            link = str(link or "").strip()
+            if not link:
+                continue
+            if not link.lower().startswith(("http://", "https://")):
+                link = f"https://{link}"
+            try:
+                check(link)
+            except DjangoValidationError as error:
+                raise serializers.ValidationError(f"Enter a full web address for {key}.") from error
+            cleaned[key] = link[:300]
+        return cleaned
 
     def get_photos(self, instance):
         return [
@@ -534,7 +593,7 @@ class BusinessSerializer(serializers.ModelSerializer):
         return {"id": str(offer.id), "title": offer.title or offer.body[:80], "expires_on": offer.expires_on}
 
     def get_verified(self, instance):
-        return instance.verification_level >= 2
+        return shows_verified(instance)
 
     def to_representation(self, instance):
         data = super().to_representation(instance)
@@ -553,6 +612,9 @@ class BusinessSerializer(serializers.ModelSerializer):
                 "hidden",
                 "plan",
                 "plan_expires_on",
+                "verified_badge",
+                "badge_requested_at",
+                "badge_note",
                 "deleted_at",
             ):
                 data.pop(field, None)
@@ -579,7 +641,7 @@ class BusinessSummarySerializer(serializers.ModelSerializer):
         )
 
     def get_verified(self, instance):
-        return instance.verification_level >= 2
+        return shows_verified(instance)
 
     def to_representation(self, instance):
         data = super().to_representation(instance)
@@ -600,8 +662,35 @@ class BusinessSummarySerializer(serializers.ModelSerializer):
         return instance.address
 
 
-class BusinessProductSerializer(serializers.ModelSerializer):
+class CatalogExtrasMixin:
+    """Specifications and photos shared by products and services."""
+
+    def get_photos(self, instance):
+        from .manage_views import photo_urls
+
+        return photo_urls(instance, self.context.get("request"))
+
+    def validate_specs(self, value):
+        from .manage_views import clean_specs
+
+        try:
+            return clean_specs(value)
+        except ValueError as error:
+            raise serializers.ValidationError(str(error)) from error
+
+    def validate_description(self, value):
+        from billing.limits import count_words
+
+        from .manage_views import ITEM_DESCRIPTION_WORDS
+
+        if count_words(value) > ITEM_DESCRIPTION_WORDS:
+            raise serializers.ValidationError(f"Keep the description to {ITEM_DESCRIPTION_WORDS} words.")
+        return value
+
+
+class BusinessProductSerializer(CatalogExtrasMixin, serializers.ModelSerializer):
     business = BusinessSummarySerializer(read_only=True)
+    photos = serializers.SerializerMethodField()
     business_id = serializers.PrimaryKeyRelatedField(
         source="business", queryset=Business.objects.all(), write_only=True, required=False
     )
@@ -621,7 +710,7 @@ class BusinessProductSerializer(serializers.ModelSerializer):
             "id", "business", "business_id", "category", "category_id",
             "subcategory", "subcategory_id", "name", "brand", "model",
             "description", "price", "available", "active", "image",
-            "category_data", "created_at", "updated_at",
+            "category_data", "specs", "photos", "created_at", "updated_at",
         )
         read_only_fields = ("id", "created_at", "updated_at")
 
@@ -652,8 +741,9 @@ class BusinessProductSerializer(serializers.ModelSerializer):
         return attrs
 
 
-class BusinessServiceSerializer(serializers.ModelSerializer):
+class BusinessServiceSerializer(CatalogExtrasMixin, serializers.ModelSerializer):
     business = BusinessSummarySerializer(read_only=True)
+    photos = serializers.SerializerMethodField()
     business_id = serializers.PrimaryKeyRelatedField(
         source="business", queryset=Business.objects.all(), write_only=True, required=False
     )
@@ -673,7 +763,7 @@ class BusinessServiceSerializer(serializers.ModelSerializer):
             "id", "business", "business_id", "category", "category_id",
             "subcategory", "subcategory_id", "name", "description",
             "service_area", "experience_years", "price_min", "price_max",
-            "available", "active", "category_data", "created_at", "updated_at",
+            "available", "active", "category_data", "specs", "photos", "created_at", "updated_at",
         )
         read_only_fields = ("id", "created_at", "updated_at")
 

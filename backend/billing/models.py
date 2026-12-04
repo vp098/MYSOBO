@@ -12,6 +12,13 @@ class PlanPrice(models.Model):
     active = models.BooleanField(default=True)
     max_photos = models.PositiveIntegerField(default=3, db_default=3)
     max_active_offers = models.PositiveIntegerField(default=1, db_default=1)
+    # Detailed product and service listings per business, and photos on each of them.
+    max_catalog_items = models.PositiveIntegerField(default=3, db_default=3)
+    max_item_photos = models.PositiveIntegerField(default=1, db_default=1)
+    # Words allowed in the business description; 0 means no limit.
+    description_words = models.PositiveIntegerField(default=200, db_default=200)
+    # Supporting documents (GST, licences) an owner can keep on file for verification.
+    max_documents = models.PositiveIntegerField(default=3, db_default=3)
     updated_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL)
     updated_at = models.DateTimeField(auto_now=True)
 

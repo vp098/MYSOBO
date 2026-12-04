@@ -23,6 +23,12 @@ function ago(iso: string, locale: string) {
   return rtf.format(0, "minute");
 }
 
+/** The paid invoice a notification points at (its link ends in ?invoice=<id>). */
+function invoiceIdOf(link: string) {
+  const id = new URLSearchParams(link.split("?")[1] ?? "").get("invoice") ?? "";
+  return /^[0-9a-f-]{36}$/i.test(id) ? id : "";
+}
+
 export function NotificationBell() {
   const { t, lang } = useT();
   const navigate = useNavigate();
@@ -52,11 +58,20 @@ export function NotificationBell() {
   }, [open]);
 
   async function mark(body: { ids: string[] } | { all: true }) {
-    queryClient.setQueryData<Inbox>(NOTES_KEY, (old) => old && {
-      unread: "all" in body ? 0 : Math.max(0, old.unread - old.results.filter((n) => !n.read && body.ids.includes(n.id)).length),
+    // Stop any check already on its way: its older answer would put the badge back.
+    await queryClient.cancelQueries({ queryKey: NOTES_KEY });
+    const markRead = (old: Inbox | undefined, unreadLeft?: number) => old && {
+      unread: unreadLeft ?? ("all" in body ? 0 : Math.max(0, old.unread - old.results.filter((n) => !n.read && body.ids.includes(n.id)).length)),
       results: old.results.map((n) => ("all" in body || body.ids.includes(n.id) ? { ...n, read: true } : n)),
-    });
-    try { await apiPost("/me/notifications/read/", body); } finally { void queryClient.invalidateQueries({ queryKey: NOTES_KEY }); }
+    };
+    queryClient.setQueryData<Inbox>(NOTES_KEY, (old) => markRead(old));
+    try {
+      const result = await apiPost<{ marked: number; unread: number }>("/me/notifications/read/", body);
+      // The server's own count, so the badge matches what was really saved.
+      queryClient.setQueryData<Inbox>(NOTES_KEY, (old) => markRead(old, result.unread));
+    } catch {
+      void queryClient.invalidateQueries({ queryKey: NOTES_KEY });
+    }
   }
 
   function openNote(note: Note, link = note.link) {
@@ -91,6 +106,12 @@ export function NotificationBell() {
                   {note.kind.startsWith("ticket_") && note.link && (
                     <div className="ntActions">
                       <button type="button" className="odBtn small" onClick={() => openNote(note)}>{t(note.kind === "ticket_resolved" ? "nt.readResponse" : "nt.openTicket")}</button>
+                    </div>
+                  )}
+                  {note.kind === "invoice_paid" && note.link && (
+                    <div className="ntActions">
+                      <button type="button" className="odBtn small outline" onClick={() => openNote(note)}>{t("inv.view")}</button>
+                      {invoiceIdOf(note.link) && <a className="odBtn small" href={`/api/invoices/${invoiceIdOf(note.link)}/pdf/`} onClick={() => { if (!note.read) void mark({ ids: [note.id] }); }}>{t("inv.pdf")}</a>}
                     </div>
                   )}
                   {(note.kind === "invoice_created" || note.kind === "plan_approved") && note.link && (

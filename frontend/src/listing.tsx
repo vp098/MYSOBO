@@ -2,7 +2,8 @@ import { Link, useLocation, useNavigate, useParams, useSearchParams } from "reac
 import { loginPath } from "./auth";
 import { IconBadge } from "./iconBadge";
 import { Lightbox } from "./photos";
-import { SearchX } from "lucide-react";
+import { MessageSquareText, SearchX } from "lucide-react";
+import { EnquiryForm, SocialLinks } from "./listingExtras";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import {
@@ -59,6 +60,7 @@ export function ListingPage({ user, onAuthChange }: { user?: PortalUser; onAuthC
   const [message, setMessage] = useState("");
   const [rating, setRating] = useState(0);
   const [viewer, setViewer] = useState<number | null>(null);
+  const [enquiring, setEnquiring] = useState(false);
   const signedIn = Boolean(user);
   const locale = lang === "gu" ? "gu-IN" : lang === "hi" ? "hi-IN" : "en-IN";
 
@@ -104,6 +106,11 @@ export function ListingPage({ user, onAuthChange }: { user?: PortalUser; onAuthC
     navigate(loginPath(`${location.pathname}${location.search}`));
   }
 
+  /** Counts a tap for the owner's analytics; never blocks what the visitor is doing. */
+  function track(type: "website" | "directions" | "share") {
+    void apiPost(`/businesses/${encodeURIComponent(slug)}/events/`, { type }).catch(() => undefined);
+  }
+
   function contact(type: "call" | "whatsapp", href: string) {
     void apiPost(`/businesses/${encodeURIComponent(slug)}/events/`, { type }).catch(() => undefined);
     if (type === "whatsapp") window.open(href, "_blank", "noopener,noreferrer");
@@ -120,6 +127,7 @@ export function ListingPage({ user, onAuthChange }: { user?: PortalUser; onAuthC
 
   async function share() {
     const url = window.location.href;
+    track("share");
     try {
       if (navigator.share) await navigator.share({ title: business?.name, url });
       else { await navigator.clipboard.writeText(url); setMessage(t("lp.copied")); }
@@ -194,8 +202,12 @@ export function ListingPage({ user, onAuthChange }: { user?: PortalUser; onAuthC
           </div>
         </>
       ) : <p className="lvMuted">{t("lp.noPhone")}</p>}
+      <button type="button" className="lvBtn lvEnquire" onClick={() => (signedIn ? setEnquiring(true) : askLogin())}>
+        <MessageSquareText size={18} aria-hidden="true" />{signedIn ? t("en.ask") : t("en.signIn")}
+      </button>
     </section>
   ) : null;
+  const mapsHref = business ? directionsHref(business) : "";
 
   const facts = business ? (
     <section className="lvCard">
@@ -203,10 +215,12 @@ export function ListingPage({ user, onAuthChange }: { user?: PortalUser; onAuthC
       <dl className="lvFacts">
         {business.address && !business.hide_address && <div><dt>{t("form.address")}</dt><dd>{business.address}</dd></div>}
         {todayHours && <div><dt>{t("lp.today")}</dt><dd><span className={openNow ? "lvDot open" : "lvDot"} />{todayHours.closed ? t("lp.closed") : `${hm(todayHours.opens)} – ${hm(todayHours.closes)}`}</dd></div>}
-        {business.website && /^https?:\/\//i.test(business.website) && <div><dt>{t("listing.website")}</dt><dd><a className="lvLink" href={business.website} target="_blank" rel="noopener noreferrer nofollow">{business.website.replace(/^https?:\/\/(www\.)?/i, "").replace(/\/$/, "")}</a></dd></div>}
+        {mapsHref && <div><dt>{t("lv.directions")}</dt><dd><a className="lvLink" href={mapsHref} target="_blank" rel="noopener noreferrer" onClick={() => track("directions")}>{t("lv.openMaps")}</a></dd></div>}
+        {business.website && /^https?:\/\//i.test(business.website) && <div><dt>{t("listing.website")}</dt><dd><a className="lvLink" href={business.website} target="_blank" rel="noopener noreferrer nofollow" onClick={() => track("website")}>{business.website.replace(/^https?:\/\/(www\.)?/i, "").replace(/\/$/, "")}</a></dd></div>}
         <div><dt>{t("lv.type")}</dt><dd>{kindLabel}</dd></div>
         {(business.home_visit || business.onsite_visit) && <div><dt>{t("ob.visitTitle")}</dt><dd>{[business.home_visit && t("cards.homeVisit"), business.onsite_visit && t("lv.onsite")].filter(Boolean).join(" · ")}</dd></div>}
         <div><dt>{t("lv.status")}</dt><dd>{business.verified ? <span className="lvVerified">✓ {t("vf.verified")}</span> : t("lv.notVerified")}</dd></div>
+        {business.social_links && Object.keys(business.social_links).length > 0 && <div><dt>{t("so.title")}</dt><dd><SocialLinks links={business.social_links} /></dd></div>}
       </dl>
     </section>
   ) : null;
@@ -287,7 +301,7 @@ export function ListingPage({ user, onAuthChange }: { user?: PortalUser; onAuthC
                   <div className="lvNarrowOnly">{facts}</div>
                 </div>
               )}
-              {activeTab === "catalog" && <section className="lvCard"><CatalogTable items={catalog} /></section>}
+              {activeTab === "catalog" && <section className="lvCard"><CatalogTable items={catalog} full /></section>}
               {activeTab === "offers" && (
                 <ul className="lvOffers">
                   {offers.map((offer) => (
@@ -359,13 +373,31 @@ export function ListingPage({ user, onAuthChange }: { user?: PortalUser; onAuthC
             {facts}
           </aside>
           {viewer !== null && gallery[viewer] && <Lightbox urls={gallery} index={viewer} onIndex={setViewer} onClose={() => setViewer(null)} />}
+          {enquiring && (
+            <div className="modalBackdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setEnquiring(false); }}>
+              <section className="enModal" role="dialog" aria-modal="true" aria-labelledby="enquiry-title">
+                <h2 id="enquiry-title">{t("en.askTitle", { name: business.name })}</h2>
+                <EnquiryForm businessId={business.id} defaultName={user?.name}
+                  items={catalog.map((item) => ({ id: item.id, type: "price" in item ? "product" as const : "service" as const, name: item.name }))}
+                  onClose={() => setEnquiring(false)}
+                  onSent={() => { setEnquiring(false); setMessage(t("en.sent", { name: business.name })); }} />
+              </section>
+            </div>
+          )}
         </div>
       )}
     </Shell>
   );
 }
 
-function CatalogTable({ items }: { items: (BusinessService | BusinessProduct)[] }) {
+/** Google Maps directions: the saved pin, else the visible address. */
+function directionsHref(business: ListingBusiness) {
+  if (business.lat != null && business.lng != null) return `https://www.google.com/maps/dir/?api=1&destination=${business.lat},${business.lng}`;
+  if (business.address && !business.hide_address) return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${business.name}, ${business.address}`)}`;
+  return "";
+}
+
+function CatalogTable({ items, full = false }: { items: (BusinessService | BusinessProduct)[]; full?: boolean }) {
   const { t } = useT();
   return (
     <table className="lvTable">
@@ -374,9 +406,19 @@ function CatalogTable({ items }: { items: (BusinessService | BusinessProduct)[] 
           const isProduct = "price" in item;
           const price = isProduct ? money((item as BusinessProduct).price) : money((item as BusinessService).price_min);
           const detail = isProduct ? [(item as BusinessProduct).brand, (item as BusinessProduct).model].filter(Boolean).join(" · ") : item.description;
+          const photo = item.photos?.[0]?.url || (isProduct ? (item as BusinessProduct).image : "");
+          const specs = item.specs ?? [];
           return (
             <tr key={item.id}>
-              <td><b>{item.name}</b>{detail && <small>{detail}</small>}</td>
+              <td>
+                <div className="lvItem">
+                  {photo && <img className="lvItemPhoto" src={photo} alt="" loading="lazy" />}
+                  <div><b>{item.name}</b>{detail && <small>{detail}</small>}
+                    {full && isProduct && item.description && <small>{item.description}</small>}
+                    {specs.length > 0 && <dl className="lvSpecs">{(full ? specs : specs.slice(0, 3)).map((spec) => <div key={spec.label}><dt>{spec.label}</dt><dd>{spec.value}</dd></div>)}</dl>}
+                  </div>
+                </div>
+              </td>
               <td className="lvPrice">{price ? (isProduct ? price : t("lp.from", { price })) : "—"}</td>
             </tr>
           );

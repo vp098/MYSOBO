@@ -240,9 +240,10 @@ def settle_invoice(invoice, method, gateway_ref, admin):
     )
     notify(
         business_owners(business), "invoice_paid", f"invoice-paid:{invoice.id}",
-        f"Payment received for {invoice.number}",
-        f"{rupees(invoice.total_paise)} paid. {business.name} is on the {invoice.get_plan_display()} plan until {invoice.period_end:%d %b %Y}.",
-        OWNER_INVOICES,
+        f"Invoice {invoice.number} is ready",
+        f"{rupees(invoice.total_paise)} paid. {business.name} is on the {invoice.get_plan_display()} plan until "
+        f"{invoice.period_end:%d %b %Y}. View or download your invoice.",
+        f"{OWNER_INVOICES}?invoice={invoice.id}",
     )
     return invoice
 
