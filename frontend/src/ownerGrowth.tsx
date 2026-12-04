@@ -232,7 +232,7 @@ export function OwnerDocuments({ owned, perform }: DashData) {
   const date = useDate();
   const queryClient = useQueryClient();
   const listingOptions = useListingOptions(owned, { showPlan: true });
-  const [selected, setSelected] = useState("");
+  const [selected, setSelected] = useState(() => new URLSearchParams(window.location.search).get("business") ?? "");
   const business = owned.find((item) => item.id === selected) ?? owned[0];
   const key = ["owner-documents", business?.id];
   const { data, isLoading } = useQuery({ queryKey: key, queryFn: () => apiGet<DocumentState>(`/owner/documents/?business_id=${business!.id}`), enabled: Boolean(business) });

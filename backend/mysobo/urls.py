@@ -22,7 +22,7 @@ from directory.enquiry_views import (
     OwnerEnquiriesView, OwnerEnquiryView, OwnerInsightsView, OwnerUsageView, SendEnquiryView,
 )
 from directory.verification_views import (
-    AdminBadgeQueueView, AdminBadgeView, AdminDocumentReviewView, DocumentFileView, OwnerBadgeRequestView, OwnerDocumentView,
+    AdminBadgeQueueView, AdminBadgeView, AdminBusinessDocumentsView, AdminDocumentReviewView, DocumentFileView, OwnerBadgeRequestView, OwnerDocumentView,
     OwnerDocumentsView,
 )
 from directory.insights import AdminOverviewView, AdminUsersView, MyActivityView, MyProfileView, OffersFeedView
@@ -141,6 +141,7 @@ urlpatterns = [
     path("api/admin/businesses/", AdminBusinessesView.as_view(), name="admin-businesses"),
     path("api/admin/businesses/import/", AdminBusinessImportView.as_view(), name="admin-business-import"),
     path("api/admin/businesses/<uuid:business_id>/verify/", AdminBusinessVerifyView.as_view(), name="admin-business-verify"),
+    path("api/admin/businesses/<uuid:business_id>/documents/", AdminBusinessDocumentsView.as_view(), name="admin-business-documents"),
     path("api/admin/plan-requests/", AdminPlanRequestsView.as_view(), name="admin-plan-requests"),
     path("api/admin/plans/", AdminPlansView.as_view(), name="admin-plans"),
     path("api/admin/payments/", AdminPaymentsView.as_view(), name="admin-payments"),

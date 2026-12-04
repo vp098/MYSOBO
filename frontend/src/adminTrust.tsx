@@ -130,3 +130,44 @@ export function AdminInvites({ run }: { run: Run }) {
     </section>
   );
 }
+
+type ListingDocs = { plan: string; paid: boolean; requested_plan: string; verified: boolean; documents: AdminDocument[] };
+
+/** The documents an owner sent with a listing, inside the approval queue: open, accept or reject
+    each one. Approving a Pro or Premium listing with an accepted document gives the Verified tick. */
+export function ListingDocuments({ businessId, run }: { businessId: string; run: Run }) {
+  const queryClient = useQueryClient();
+  const key = ["admin-listing-docs", businessId];
+  const { data } = useQuery({ queryKey: key, queryFn: () => apiGet<ListingDocs>(`/admin/businesses/${businessId}/documents/`) });
+  if (!data) return null;
+  const act = async (action: () => Promise<unknown>, success: string) => {
+    await run(action, success);
+    void queryClient.invalidateQueries({ queryKey: key });
+    void queryClient.invalidateQueries({ queryKey: ["admin-badges"] });
+  };
+  const accepted = data.documents.some((doc) => doc.status === "accepted");
+  return (
+    <div className="btListing">
+      <p className="odRowMeta"><b>Documents</b> · {data.documents.length ? `${data.documents.length} sent` : "none sent"}
+        {" · "}{!data.paid ? (data.requested_plan && data.requested_plan !== "free"
+          ? `${data.requested_plan[0].toUpperCase()}${data.requested_plan.slice(1)} asked for: the tick can be granted under Verified tick requests once it is paid`
+          : "Free plan: no Verified tick") : accepted ? "Approving also gives the Verified tick" : "Accept a document to give the Verified tick on approval"}</p>
+      {data.documents.length > 0 && (
+        <ul className="btDocs">
+          {data.documents.map((doc) => (
+            <li key={doc.id}>
+              <a className="odLink" href={doc.url} target="_blank" rel="noopener noreferrer">{doc.kind_label}</a>
+              <small className="odRowMeta">{[doc.number, `${Math.max(1, Math.round(doc.size / 1024))} KB`].filter(Boolean).join(" · ")}</small>
+              <span className={`odBadge ${DOC_CLASS[doc.status]}`}>{doc.status}</span>
+              {doc.status !== "accepted" && <button type="button" className="odBtn small" onClick={() => void act(() => apiPost(`/admin/documents/${doc.id}/`, { decision: "accept" }), "Document accepted.")}>Accept</button>}
+              {doc.status !== "rejected" && <button type="button" className="odBtn small outline" onClick={() => {
+                const reason = window.prompt("Why is this document not accepted? The owner sees this.") ?? "";
+                if (reason.trim()) void act(() => apiPost(`/admin/documents/${doc.id}/`, { decision: "reject", note: reason.trim() }), "Document not accepted.");
+              }}>Reject</button>}
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}

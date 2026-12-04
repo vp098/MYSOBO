@@ -177,6 +177,8 @@ class SubmissionAndNotificationTests(TestCase):
         self.assertEqual(staff.post("/api/me/notifications/read/", {"ids": [inbox["results"][0]["id"]]}, format="json").json()["marked"], 0)
         done = self.client.post("/api/me/notifications/read/", {"ids": [inbox["results"][0]["id"]]}, format="json").json()
         self.assertEqual((done["marked"], done["unread"]), (1, 0))
+        # Read notifications leave the bell.
+        self.assertEqual(self.client.get("/api/me/notifications/").json()["results"], [])
         self.assertIn(APIClient().get("/api/me/notifications/").status_code, (401, 403))
 
 
