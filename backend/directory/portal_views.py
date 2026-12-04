@@ -18,6 +18,7 @@ from rest_framework.views import APIView
 from mysobo.uploads import uploads_unavailable
 
 from accounts.models import AdminRole, Profile
+from accounts.realtime import realtime_enabled
 from accounts.sessions import home_for, is_super_admin, refresh_session, sign_out
 from django.utils.decorators import method_decorator
 from django.views.decorators.csrf import ensure_csrf_cookie
@@ -1144,6 +1145,8 @@ class HealthView(APIView):
             "storage_problem": getattr(django_settings, "STORAGE_PROBLEM", ""),
             "google_sign_in": bool(django_settings.GOOGLE_CLIENT_ID),
             "payments": _payments_mode(),
+            "payments_off_reason": _payments_off_reason(),
+            "realtime": realtime_enabled(),
         })
 
 
@@ -1151,6 +1154,16 @@ def _payments_mode():
     """"test", "live" or "off" for Razorpay; never a key."""
     from billing import razorpay
     return razorpay.mode() if razorpay.enabled() else "off"
+
+
+def _payments_off_reason():
+    """Why online payment is off, by setting name only: "" when it is on."""
+    from billing import razorpay
+    if razorpay.enabled():
+        return ""
+    if razorpay.test_keys_blocked():
+        return "test keys on the live site (set live keys, or RAZORPAY_ALLOW_TEST_MODE=true for test payments)"
+    return "RAZORPAY_KEY_ID / RAZORPAY_KEY_SECRET not set"
 
 
 REPLY_MAX = 1000
