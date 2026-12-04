@@ -271,6 +271,8 @@ export type Review = {
   user_name: string;
   created_at: string;
   mine?: boolean;
+  reply?: string;
+  replied_at?: string | null;
 };
 
 /** Multipart upload that reports progress (fetch cannot report upload progress). */

@@ -710,8 +710,8 @@ class ReviewSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = Review
-        fields = ("id", "rating", "body", "user_name", "mine", "created_at")
-        read_only_fields = ("id", "user_name", "mine", "created_at")
+        fields = ("id", "rating", "body", "user_name", "mine", "created_at", "reply", "replied_at")
+        read_only_fields = ("id", "user_name", "mine", "created_at", "reply", "replied_at")
 
     def get_mine(self, instance):
         request = self.context.get("request")

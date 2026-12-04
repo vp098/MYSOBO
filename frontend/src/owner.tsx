@@ -1,7 +1,9 @@
 import { useScrollMainToTop } from "./dashboard";
+import { OwnerReviews } from "./ownerReviews";
+import { SheetSelect } from "./sheetSelect";
 import { MyTickets, TicketForm } from "./support";
 import { ThemePicker } from "./theme";
-import { ApprovalRequests, AvatarPicker, BusinessExtraFields, OffersManager, OnboardingWizard, OwnerCatalog, OwnerInvoices, normalizeGst } from "./ownerFlows";
+import { ApprovalRequests, AvatarPicker, BusinessExtraFields, OffersManager, OnboardingWizard, OwnerCatalog, OwnerInvoices, normalizeGst, normalizeWebsite } from "./ownerFlows";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { IconBadge } from "./iconBadge";
 import { PhotoLibrary } from "./photos";
@@ -47,6 +49,7 @@ const GROUPS: { label?: MessageKey; items: Section[] }[] = [
   ] },
   { label: "od.group.grow", items: [
     { path: "offers", key: "od.nav.offers", icon: "tag" },
+    { path: "reviews", key: "rv.nav", icon: "star" },
     { path: "plans", key: "od.nav.plans", icon: "card" },
     { path: "invoices", key: "r3.invoices", icon: "note" },
   ] },
@@ -103,6 +106,20 @@ const planOf = (business: Business): PlanKey => business.plan ?? "free";
 export function listingState(business: Business): ListingState {
   if (!business.hidden) return "live";
   return business.approval_requested_at ? "waiting" : "draft";
+}
+
+/** Listing choices for pickers: the name, then category, status and plan, so look-alike listings can be told apart. */
+export function useListingOptions(owned: Business[], { showPlan = true } = {}) {
+  const { t } = useT();
+  return owned.map((business) => ({
+    value: business.id,
+    label: business.name,
+    sub: [
+      business.subcategory?.name || business.category?.name,
+      t(`od.state.${listingState(business)}` as MessageKey),
+      showPlan ? t(`od.plan.${planOf(business)}` as MessageKey) : "",
+    ].filter(Boolean).join(" · "),
+  }));
 }
 
 export function useDate() {
@@ -202,12 +219,12 @@ export function OwnerDashboard({ user, onAuthChange }: { user?: PortalUser; onAu
       <Link to={to("offers")} className={active.path === "offers" ? "active" : ""} aria-current={active.path === "offers" ? "page" : undefined} onClick={clear}>
         <Icon name="tag" size={22} /><span>{t("od.tab.offers")}</span>
       </Link>
-      <button type="button" className={["approvals", "catalog", "photos", "plans", "invoices", "profile", "help"].includes(active.path) ? "active" : ""} aria-expanded={moreOpen} onClick={() => setMoreOpen((open) => !open)}>
+      <button type="button" className={["approvals", "catalog", "photos", "reviews", "plans", "invoices", "profile", "help"].includes(active.path) ? "active" : ""} aria-expanded={moreOpen} onClick={() => setMoreOpen((open) => !open)}>
         <Icon name="more" size={22} /><span>{t("od.tab.more")}</span>
       </button>
       {moreOpen && (
         <div className="odSheet" role="menu">
-          {(["approvals", "catalog", "photos", "plans", "invoices", "profile"] as const).map((path) => {
+          {(["approvals", "catalog", "photos", "reviews", "plans", "invoices", "profile"] as const).map((path) => {
             const item = SECTIONS.find((entry) => entry.path === path)!;
             return <Link role="menuitem" key={path} to={to(path)} onClick={clear}><Icon name={item.icon} />{t(item.key)}</Link>;
           })}
@@ -278,6 +295,7 @@ export function OwnerDashboard({ user, onAuthChange }: { user?: PortalUser; onAu
           {active.path === "photos" && <PhotoLibrary owned={owned} />}
           {active.path === "verify" && <VerifyListing />}
           {active.path === "offers" && <OffersManager {...data} />}
+          {active.path === "reviews" && <OwnerReviews />}
           {active.path === "plans" && <Plans {...data} />}
           {active.path === "profile" && <Profile user={user} />}
           {active.path === "help" && <Help />}
@@ -868,6 +886,7 @@ function Empty({ text, to, cta }: { text: string; to: string; cta: string }) {
 
 function MyBusinesses({ owned, isLoading, perform, askApproval }: DashData) {
   const { t } = useT();
+  const sameName = (business: Business) => owned.some((other) => other.id !== business.id && other.name.trim().toLowerCase() === business.name.trim().toLowerCase());
   const [query, setQuery] = useState("");
   const [kind, setKind] = useState("");
   const [state, setState] = useState("");
@@ -889,8 +908,12 @@ function MyBusinesses({ owned, isLoading, perform, askApproval }: DashData) {
       </PageHead>
       <section className="odCard odFilters">
         <label className="odSearch"><span className="srOnly">{t("od.searchBusinesses")}</span><input value={query} onChange={(event) => setQuery(event.target.value)} placeholder={t("od.searchBusinesses")} /></label>
-        <label><span className="srOnly">{t("form.type")}</span><select value={kind} onChange={(event) => setKind(event.target.value)}><option value="">{t("od.allTypes")}</option><option value="service">{t("kind.service")}</option><option value="product">{t("kind.product")}</option><option value="both">{t("kind.both")}</option></select></label>
-        <label><span className="srOnly">{t("od.status")}</span><select value={state} onChange={(event) => setState(event.target.value)}><option value="">{t("od.allStatuses")}</option><option value="live">{t("od.state.live")}</option><option value="waiting">{t("od.state.waiting")}</option><option value="draft">{t("od.state.draft")}</option></select></label>
+        <SheetSelect label={t("form.type")} value={kind} onChange={setKind} options={[
+          { value: "", label: t("od.allTypes") }, { value: "service", label: t("kind.service") }, { value: "product", label: t("kind.product") }, { value: "both", label: t("kind.both") },
+        ]} />
+        <SheetSelect label={t("od.status")} value={state} onChange={setState} options={[
+          { value: "", label: t("od.allStatuses") }, { value: "live", label: t("od.state.live") }, { value: "waiting", label: t("od.state.waiting") }, { value: "draft", label: t("od.state.draft") },
+        ]} />
       </section>
 
       {editingBusiness && (
@@ -916,6 +939,7 @@ function MyBusinesses({ owned, isLoading, perform, askApproval }: DashData) {
                 whatsapp: form.get("whatsapp"),
                 address: form.get("address"),
                 email: form.get("email") ?? "",
+                website: normalizeWebsite(form.get("website")),
                 gst_number: normalizeGst(form.get("gst_number")),
                 home_visit: form.get("home_visit") === "on",
                 onsite_visit: form.get("onsite_visit") === "on",
@@ -924,6 +948,7 @@ function MyBusinesses({ owned, isLoading, perform, askApproval }: DashData) {
               document.querySelector(".app.dash .odMain")?.scrollTo({ top: 0, behavior: "smooth" });
             }}
           />
+          <Link className="odCoverLink" to="/sobo/business-owner/photos"><Icon name="image" size={16} />{t("od.coverLink")}</Link>
           <BusinessExtras business={editingBusiness} perform={perform} />
         </section>
       )}
@@ -939,6 +964,7 @@ function MyBusinesses({ owned, isLoading, perform, askApproval }: DashData) {
                   <div className="mbHead">
                     <div className="mbBadges"><StateBadge state={current} /><PlanBadge plan={planOf(business)} /></div>
                     <h2>{business.name}</h2>
+                    {sameName(business) && <p className="mbDup">{t("od.dupBadge")}</p>}
                     <p className="mbCat">{[business.category?.name ?? t("owner.uncategorized"), business.subcategory?.name].filter(Boolean).join(" › ")}</p>
                   </div>
                 </div>
@@ -1036,6 +1062,7 @@ function Plans({ owned, plans, perform }: DashData) {
   const date = useDate();
   const [selected, setSelected] = useState("");
   const business = owned.find((item) => item.id === selected) ?? owned[0];
+  const listingOptions = useListingOptions(owned);
   const current = business ? planOf(business) : "free";
   const prices = useMemo(() => Object.fromEntries((plans?.plans ?? []).map((item) => [item.plan, item.monthly_price])), [plans]);
   const limits = useMemo(() => Object.fromEntries((plans?.plans ?? []).map((item) => [item.plan, item])), [plans]) as Partial<Record<PlanKey, { max_photos: number; max_active_offers: number }>>;
@@ -1050,9 +1077,7 @@ function Plans({ owned, plans, perform }: DashData) {
     <>
       <PageHead title={t("od.nav.plans")} copy={t("od.plansCopy")}>
         <label className="odInlineLabel">{t("od.selectListing")}
-          <select className="odSelect" value={business?.id ?? ""} onChange={(event) => setSelected(event.target.value)}>
-            {owned.map((item) => <option key={item.id} value={item.id}>{item.name} ({t(`od.plan.${planOf(item)}` as MessageKey)})</option>)}
-          </select>
+          <SheetSelect className="odPicker" value={business?.id ?? ""} onChange={setSelected} options={listingOptions} label={t("od.selectListing")} />
         </label>
       </PageHead>
       <section className="odCard odCurrent">

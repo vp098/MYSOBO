@@ -1,11 +1,12 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
+import { SheetSelect } from "./sheetSelect";
 import { Link, useNavigate } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { ApiError, apiDelete, apiGet, apiPatch, apiPost, apiPut, apiUploadWithProgress, type Business, type PortalUser } from "./services/api";
 import { useT, type MessageKey } from "./i18n";
 import { BusinessForm, categoryDataFromForm, type BusinessFormDefaults, type OwnSuggestions } from "./App";
 import { clearDraftPhotos, loadDraftPhotos, saveDraftPhotos } from "./draftPhotos";
-import { Icon, OfferBadge, PageHead, StateBadge, listingState, useDate, type DashData, type OwnerPost, type PlanKey } from "./owner";
+import { Icon, OfferBadge, PageHead, StateBadge, listingState, useDate, useListingOptions, type DashData, type OwnerPost, type PlanKey } from "./owner";
 import { ME_KEY, ROUTES } from "./session";
 import { DraftNote, useFormDraft } from "./formDraft";
 import { OwnerPayments, PayInvoiceButton, PayNoteBanner, type PayNote } from "./payments";
@@ -45,6 +46,11 @@ export function BusinessExtraFields({ business, emails = [] }: { business?: Part
         <label className="checkLabel"><input type="checkbox" name="onsite_visit" defaultChecked={business?.onsite_visit} />{t("ob.onsiteVisit")}</label>
       </fieldset>
       <label>{t("ob.email")}<input name="email" type="email" autoComplete="off" list={emails.length ? "own-emails" : undefined} defaultValue={business?.email ?? ""} /></label>
+      <label>
+        {t("ob.website")}
+        <input name="website" type="text" inputMode="url" autoComplete="url" autoCapitalize="off" spellCheck={false} placeholder="https://" defaultValue={business?.website ?? ""} />
+        <small className="odSmall">{t("ob.websiteHint")}</small>
+      </label>
       {emails.length > 0 && <datalist id="own-emails">{emails.map((value) => <option key={value} value={value} />)}</datalist>}
       <label>
         {t("ob.gst")}
@@ -54,6 +60,13 @@ export function BusinessExtraFields({ business, emails = [] }: { business?: Part
       </label>
     </>
   );
+}
+
+/** "mybiz.com" -> "https://mybiz.com"; empty stays empty. The server checks it is a real URL. */
+export function normalizeWebsite(value: FormDataEntryValue | null) {
+  const text = String(value ?? "").trim();
+  if (!text) return "";
+  return /^https?:\/\//i.test(text) ? text : `https://${text}`;
 }
 
 type Draft = Record<string, unknown>;
@@ -75,6 +88,9 @@ export function OnboardingWizard({ owned }: DashData) {
   const me = queryClient.getQueryData<{ id?: string }>(["me"]);
   const photoKey = `wizard-${me?.id ?? "me"}`;
   const [formValues, setFormValues] = useState<BusinessFormDefaults & Record<string, unknown>>({});
+  // The same listing added twice is the most common mix-up: point to the one that exists.
+  const typedName = String(formValues.name ?? "").trim().toLowerCase();
+  const dupOf = typedName ? owned.find((item) => item.name.trim().toLowerCase() === typedName) : undefined;
   const [formKey, setFormKey] = useState(0);
   const [resume, setResume] = useState<{ step: number; data: Record<string, unknown>; updated_at: string } | null>(null);
   const [draftReady, setDraftReady] = useState(false);
@@ -153,6 +169,7 @@ export function OnboardingWizard({ owned }: DashData) {
       whatsapp: form.get("whatsapp"),
       address: form.get("address"),
       email: form.get("email") || "",
+      website: normalizeWebsite(form.get("website")),
       gst_number: gst,
       home_visit: form.get("home_visit") === "on",
       onsite_visit: form.get("onsite_visit") === "on",
@@ -309,10 +326,13 @@ export function OnboardingWizard({ owned }: DashData) {
               <BusinessForm key={formKey} defaultKind={kind || "service"} onSubmit={saveDetails} formId="ob-details" hideSubmit
                 defaults={formValues} suggestions={suggestions} onFormInput={captureForm}
                 extra={<BusinessExtraFields key={formKey} emails={suggestions?.emails ?? []} business={{
-                  email: String(formValues.email ?? ""), gst_number: String(formValues.gst_number ?? ""),
+                  email: String(formValues.email ?? ""), website: String(formValues.website ?? ""), gst_number: String(formValues.gst_number ?? ""),
                   home_visit: Boolean(formValues.home_visit), onsite_visit: Boolean(formValues.onsite_visit),
                 }} />} />
             </section>
+            {dupOf && (
+              <p className="obDup" role="status">{t("ob.dupName", { name: dupOf.name })} <Link className="odLink" to="/sobo/business-owner/businesses">{t("ob.dupOpen")}</Link></p>
+            )}
             <div className="wizNav">
               <button type="button" className="odBtn outline" onClick={() => setStep(1)}>{t("wiz.back")}</button>
               <button type="submit" form="ob-details" className="odBtn">{t("wiz.next")} <Icon name="arrow" size={16} /></button>
@@ -428,6 +448,7 @@ function offerState(post: OwnerPost): OfferFilter {
 /** Offers: create, edit, delete, start and end dates, plan limits enforced by the server. */
 export function OffersManager({ owned, posts, perform }: DashData) {
   const { t } = useT();
+  const listingOptions = useListingOptions(owned, { showPlan: false });
   const date = useDate();
   const [editing, setEditing] = useState<OwnerPost | null>(null);
   const [filter, setFilter] = useState<OfferFilter>("all");
@@ -465,7 +486,7 @@ export function OffersManager({ owned, posts, perform }: DashData) {
           {owned.length ? (
             <form ref={offerDraft.bind} key={`${formKey}-${editing?.id ?? "new"}`} className="stackForm" onSubmit={submit}>
               {!editing && <DraftNote show={offerDraft.restored} onDiscard={offerDraft.discard} />}
-              {!editing && <label>{t("owner.business")} *<select name="business_id" required defaultValue={owned.length === 1 ? owned[0].id : ""}><option value="">{t("owner.chooseListing")}</option>{owned.map((item) => <option value={item.id} key={item.id}>{item.name}</option>)}</select></label>}
+              {!editing && <label>{t("owner.business")} *<SheetSelect name="business_id" required defaultValue={owned.length === 1 ? owned[0].id : ""} placeholder={t("owner.chooseListing")} options={listingOptions} /></label>}
               <label>{t("owner.offerTitle")} *<input name="title" required maxLength={200} defaultValue={editing?.title} placeholder={t("od.offerTitlePh")} /></label>
               <label>{t("owner.details")} *<textarea name="body" required rows={4} defaultValue={editing?.body} placeholder={t("od.offerBodyPh")} /></label>
               <div className="ofDates">
@@ -669,6 +690,7 @@ type CatalogItem = {
 /** Services & products of one listing: add, edit price, switch on/off, delete. */
 export function OwnerCatalog({ owned, perform }: DashData) {
   const { t } = useT();
+  const listingOptions = useListingOptions(owned, { showPlan: false });
   const [selected, setSelected] = useState("");
   const business = owned.find((item) => item.id === selected) ?? owned[0];
   const [formKey, setFormKey] = useState(0);
@@ -705,9 +727,7 @@ export function OwnerCatalog({ owned, perform }: DashData) {
       <PageHead title={t("oc.title")} copy={t("oc.copy")}>
         {owned.length > 1 && (
           <label className="odInlineLabel">{t("od.selectListing")}
-            <select className="odSelect" value={business.id} onChange={(event) => setSelected(event.target.value)}>
-              {owned.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
-            </select>
+            <SheetSelect className="odPicker" value={business.id} onChange={setSelected} options={listingOptions} label={t("od.selectListing")} />
           </label>
         )}
       </PageHead>

@@ -22,7 +22,7 @@ from accounts.sessions import home_for, is_super_admin, refresh_session, sign_ou
 from django.utils.decorators import method_decorator
 from django.views.decorators.csrf import ensure_csrf_cookie
 from billing.models import AppSetting, Invoice, Payment, PlanPrice, Subscription, SubscriptionRequest
-from .models import AuditLog, Business, BusinessHour, BusinessMember, BusinessPost, Category, Claim, Event, Report, Subcategory
+from .models import AuditLog, Business, BusinessHour, BusinessMember, BusinessPost, Category, Claim, Event, Report, Review, Subcategory
 from .permissions import IsSuperAdmin
 from .serializers import BusinessPostSerializer, BusinessSerializer
 
@@ -1151,3 +1151,52 @@ def _payments_mode():
     """"test", "live" or "off" for Razorpay; never a key."""
     from billing import razorpay
     return razorpay.mode() if razorpay.enabled() else "off"
+
+
+REPLY_MAX = 1000
+
+
+class OwnerReviewsView(APIView):
+    """Reviews on the owner's listings, newest first, with a rating summary per listing."""
+
+    permission_classes = (permissions.IsAuthenticated,)
+
+    def get(self, request):
+        from .serializers import ReviewSerializer
+
+        owned = Business.objects.filter(members__user=request.user, deleted_at__isnull=True)
+        reviews = Review.objects.filter(business__in=owned).select_related("user", "business").order_by("-created_at")[:300]
+        rows = []
+        for review in reviews:
+            row = ReviewSerializer(review, context={"request": request}).data
+            row["business_id"] = str(review.business_id)
+            row["business_name"] = review.business.name
+            rows.append(row)
+        summary = [
+            {"business_id": str(item["id"]), "name": item["name"], "average": round(item["avg"] or 0, 1), "count": item["n"],
+             "unanswered": item["open"]}
+            for item in owned.annotate(avg=Avg("reviews__rating"), n=Count("reviews"),
+                                       open=Count("reviews", filter=Q(reviews__reply=""))).values("id", "name", "avg", "n", "open")
+            if item["n"]
+        ]
+        return Response({"reviews": rows, "summary": summary})
+
+
+class OwnerReviewReplyView(APIView):
+    """POST {"reply": "..."}: set the owner's public reply. An empty reply removes it."""
+
+    permission_classes = (permissions.IsAuthenticated,)
+
+    def post(self, request, review_id):
+        from .serializers import ReviewSerializer
+
+        review = get_object_or_404(Review.objects.select_related("business", "user"), id=review_id)
+        if not BusinessMember.objects.filter(business=review.business, user=request.user).exists():
+            return Response({"detail": "Not found."}, status=status.HTTP_404_NOT_FOUND)
+        reply = str(request.data.get("reply", "")).strip()
+        if len(reply) > REPLY_MAX:
+            return Response({"detail": f"Keep the reply under {REPLY_MAX} characters.", "field": "reply"}, status=status.HTTP_400_BAD_REQUEST)
+        review.reply = reply
+        review.replied_at = timezone.now() if reply else None
+        review.save(update_fields=["reply", "replied_at"])
+        return Response(ReviewSerializer(review, context={"request": request}).data)

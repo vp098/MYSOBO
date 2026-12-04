@@ -288,6 +288,36 @@ class BusinessAuthorizationTests(TestCase):
         )
         self.assertEqual(invalid.status_code, 400)
 
+    def test_owner_sees_reviews_replies_and_is_notified(self):
+        from accounts.models import Notification
+
+        self.client.force_authenticate(self.owner_b)
+        made = self.client.post(f"/api/businesses/{self.business_a.id}/reviews/", {"rating": 4, "body": "Good clinic"}, format="json")
+        self.assertEqual(made.status_code, 201)
+        review_id = made.json()["id"]
+        self.assertTrue(Notification.objects.filter(user=self.owner_a, kind="review").exists())
+
+        # Someone who is not a member of the listing cannot see or reply.
+        self.assertEqual(self.client.get("/api/owner/reviews/").json()["reviews"], [])
+        self.assertEqual(self.client.post(f"/api/owner/reviews/{review_id}/reply/", {"reply": "Hi"}, format="json").status_code, 404)
+
+        self.client.force_authenticate(self.owner_a)
+        mine = self.client.get("/api/owner/reviews/").json()
+        self.assertEqual([row["id"] for row in mine["reviews"]], [review_id])
+        self.assertEqual(mine["summary"][0]["average"], 4.0)
+        self.assertEqual(mine["summary"][0]["unanswered"], 1)
+        replied = self.client.post(f"/api/owner/reviews/{review_id}/reply/", {"reply": "  Thank you!  "}, format="json")
+        self.assertEqual(replied.status_code, 200)
+        self.assertEqual(replied.json()["reply"], "Thank you!")
+        self.assertEqual(self.client.get("/api/owner/reviews/").json()["summary"][0]["unanswered"], 0)
+        # The reply is public on the listing.
+        self.client.force_authenticate(None)
+        public = self.client.get(f"/api/businesses/{self.business_a.id}/reviews/").json()
+        self.assertEqual(public[0]["reply"], "Thank you!")
+        self.client.force_authenticate(self.owner_a)
+        too_long = self.client.post(f"/api/owner/reviews/{review_id}/reply/", {"reply": "x" * 1001}, format="json")
+        self.assertEqual(too_long.status_code, 400)
+
     def test_token_login_current_user_and_logout(self):
         response = self.client.post(
             "/api/auth/login/",
