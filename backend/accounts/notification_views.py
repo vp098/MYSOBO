@@ -14,15 +14,19 @@ def row(item):
 
 
 class NotificationsView(APIView):
-    """GET the newest 50 notifications and the unread count."""
+    """GET the newest 50 unread notifications and the unread count.
+
+    Read notifications leave the bell: once someone has seen them they are not
+    listed again. What they pointed at stays where it lives (My invoices,
+    Support, Approval requests); the rows stay on the server for the record."""
 
     permission_classes = (permissions.IsAuthenticated,)
 
     def get(self, request):
-        mine = Notification.objects.filter(user=request.user)
+        unread = Notification.objects.filter(user=request.user, read_at__isnull=True)
         return Response({
-            "unread": mine.filter(read_at__isnull=True).count(),
-            "results": [row(item) for item in mine.order_by("-created_at")[:50]],
+            "unread": unread.count(),
+            "results": [row(item) for item in unread.order_by("-created_at")[:50]],
         })
 
 

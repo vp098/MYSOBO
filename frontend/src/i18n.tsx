@@ -66,7 +66,7 @@ const messages = {
   "nt.readAll": ["Mark all read", "બધી વાંચી", "सब पढ़ी गईं"],
   "nt.new": ["New", "નવું", "नया"],
   "nt.open": ["Open", "ખોલો", "खोलें"],
-  "nt.empty": ["No notifications yet. New invoices and application updates appear here.", "હજી કોઈ સૂચના નથી. નવા ઇન્વૉઇસ અને અરજીના અપડેટ અહીં દેખાશે.", "अभी कोई सूचना नहीं। नए इनवॉइस और आवेदन अपडेट यहाँ दिखेंगे।"],
+  "nt.empty": ["You're all caught up. New invoices, approvals and replies appear here.", "બધું જોઈ લીધું. નવા ઇન્વૉઇસ, મંજૂરીઓ અને જવાબો અહીં દેખાશે.", "सब देख लिया। नए इनवॉइस, मंज़ूरियाँ और जवाब यहाँ दिखेंगे।"],
   "nt.viewInvoice": ["View invoice", "ઇન્વૉઇસ જુઓ", "इनवॉइस देखें"],
   "nt.payNow": ["Pay now", "હમણાં ચૂકવો", "अभी भुगतान करें"],
   "nt.readResponse": ["Read full response", "આખો જવાબ વાંચો", "पूरा जवाब पढ़ें"],

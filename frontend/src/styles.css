@@ -2880,7 +2880,7 @@ a.sorbStopInner:focus-visible .sorbLabel { box-shadow: 0 0 0 2px var(--primary);
 .ntBell { position: relative; display: grid; place-items: center; width: 42px; height: 42px; border: 1px solid var(--outline-variant); border-radius: 50%; background: var(--card); color: var(--on-surface); cursor: pointer; }
 .ntBell:hover, .ntBell[aria-expanded="true"] { border-color: var(--primary); color: var(--primary); }
 .ntCount { position: absolute; top: -4px; right: -4px; display: grid; place-items: center; min-width: 20px; height: 20px; padding: 0 5px; border-radius: 999px; background: #D92D20; color: #fff; font-family: var(--font-ui); font-size: 11px; font-weight: 800; box-shadow: 0 0 0 2px var(--card); }
-.ntPanel { position: absolute; top: calc(100% + 8px); right: 0; z-index: 45; display: grid; grid-template-rows: auto minmax(0, 1fr); width: min(380px, calc(100vw - 24px)); max-height: min(520px, calc(100dvh - 90px)); overflow: hidden; border-radius: 12px; background: var(--card); box-shadow: 0 16px 40px rgba(15, 58, 34, .2), inset 0 0 0 1px var(--outline-variant); }
+.ntPanel { position: absolute; top: calc(100% + 8px); right: 0; z-index: 45; display: grid; grid-template-rows: auto minmax(0, 1fr); width: min(380px, calc(100vw - 24px)); max-height: min(520px, calc(100vh - 90px)); max-height: min(520px, calc(100dvh - 90px)); overflow: hidden; border-radius: 12px; background: var(--card); box-shadow: 0 16px 40px rgba(15, 58, 34, .2), inset 0 0 0 1px var(--outline-variant); }
 .ntHead { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 12px 14px; border-bottom: 1px solid var(--outline-variant); }
 .ntAll { display: inline-flex; align-items: center; gap: 6px; min-height: 36px; padding: 0 10px; border: 0; border-radius: 999px; background: none; color: var(--primary); font: inherit; font-size: 13px; font-weight: 700; cursor: pointer; }
 .ntList { margin: 0; padding: 6px; overflow-y: auto; overscroll-behavior: contain; list-style: none; }
@@ -2896,9 +2896,53 @@ a.sorbStopInner:focus-visible .sorbLabel { box-shadow: 0 0 0 2px var(--primary);
 .ntText .ntFull { color: var(--on-surface); white-space: pre-line; }
 .ntActions { display: flex; flex-wrap: wrap; gap: 8px; padding: 0 10px 10px 29px; }
 .ntEmpty { margin: 0; padding: 20px 16px; color: var(--on-surface-variant); font-size: 14px; }
+.ntList { -webkit-overflow-scrolling: touch; }
+.ntItem, .ntAll { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+.ntEmpty { text-align: center; }
 @media (max-width: 640px) {
-  .ntPanel { position: fixed; top: calc(var(--topbar-h, 64px) + 6px); left: 12px; right: 12px; width: auto; }
+  /* Phones (iOS and Android): a sheet under the top bar, clear of the notch, the
+     home indicator and the on-screen keyboard; it scrolls inside, never the page. */
+  .ntPanel {
+    position: fixed; top: calc(var(--topbar-h, 64px) + 6px);
+    left: max(10px, env(safe-area-inset-left)); right: max(10px, env(safe-area-inset-right)); width: auto;
+    max-height: calc(100vh - var(--topbar-h, 64px) - 24px - env(safe-area-inset-bottom));
+    max-height: calc(100dvh - var(--topbar-h, 64px) - 24px - env(safe-area-inset-bottom));
+  }
+  .ntHead { padding: 10px 12px; }
+  .ntAll { min-height: 44px; }
+  .ntItem { padding: 12px 10px; }
+  .ntText b { font-size: 15px; }
+  .ntActions { padding-left: 10px; }
+  .ntActions .odBtn { flex: 1 1 140px; min-height: 44px; justify-content: center; }
 }
+@media (max-width: 360px) {
+  .ntHead b { font-size: 15px; }
+  .ntAll { padding: 0 6px; font-size: 12.5px; }
+}
+/* While the bell is open, its panel sits above the bottom tab bar and the Help button. */
+.topbar:has(.ntPanel) { z-index: 61; }
+@media (max-width: 900px) {
+  /* Dashboards show a bottom tab bar up to 900px: end the panel above it. */
+  .hasTabbar .ntPanel {
+    max-height: min(520px, calc(100vh - var(--topbar-h, 64px) - 100px - env(safe-area-inset-bottom)));
+    max-height: min(520px, calc(100dvh - var(--topbar-h, 64px) - 100px - env(safe-area-inset-bottom)));
+  }
+}
+@media (max-width: 640px) {
+  .hasTabbar .ntPanel {
+    max-height: calc(100vh - var(--topbar-h, 64px) - 100px - env(safe-area-inset-bottom));
+    max-height: calc(100dvh - var(--topbar-h, 64px) - 100px - env(safe-area-inset-bottom));
+  }
+}
+@media (max-height: 480px) and (orientation: landscape) {
+  /* Phones held sideways: use the height between the top bar and the tab bar. */
+  .ntPanel, .hasTabbar .ntPanel {
+    max-height: calc(100vh - var(--topbar-h, 64px) - 70px - env(safe-area-inset-bottom));
+    max-height: calc(100dvh - var(--topbar-h, 64px) - 70px - env(safe-area-inset-bottom));
+  }
+  .ntItem { padding: 8px 10px; }
+}
+
 
 /* ---------- Submission success, saves, invoice focus ---------- */
 .obDone { max-width: 680px; margin: 0 auto; text-align: center; }

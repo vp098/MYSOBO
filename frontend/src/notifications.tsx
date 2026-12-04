@@ -43,7 +43,8 @@ export function NotificationBell() {
     staleTime: 20_000,
   });
   const unread = data?.unread ?? 0;
-  const notes = data?.results ?? [];
+  // The bell lists only what is still unread: once a note is read it leaves the list.
+  const notes = (data?.results ?? []).filter((note) => !note.read);
   const online = useOnlinePayments(notes.some((note) => PAY_KINDS.has(note.kind)));
   useRealtimeNotes();
 
@@ -60,9 +61,10 @@ export function NotificationBell() {
   async function mark(body: { ids: string[] } | { all: true }) {
     // Stop any check already on its way: its older answer would put the badge back.
     await queryClient.cancelQueries({ queryKey: NOTES_KEY });
+    // Read notes are dropped from the list at once, and the badge follows.
     const markRead = (old: Inbox | undefined, unreadLeft?: number) => old && {
       unread: unreadLeft ?? ("all" in body ? 0 : Math.max(0, old.unread - old.results.filter((n) => !n.read && body.ids.includes(n.id)).length)),
-      results: old.results.map((n) => ("all" in body || body.ids.includes(n.id) ? { ...n, read: true } : n)),
+      results: "all" in body ? [] : old.results.filter((n) => !body.ids.includes(n.id)),
     };
     queryClient.setQueryData<Inbox>(NOTES_KEY, (old) => markRead(old));
     try {
@@ -98,9 +100,9 @@ export function NotificationBell() {
           {notes.length ? (
             <ul className="ntList">
               {notes.map((note) => (
-                <li key={note.id} className={note.read ? "" : "unread"}>
+                <li key={note.id} className="unread">
                   <button type="button" className="ntItem" onClick={() => openNote(note)}>
-                    {!note.read && <span className="ntDot" aria-label={t("nt.new")} />}
+                    <span className="ntDot" aria-label={t("nt.new")} />
                     <span className="ntText"><b>{note.title}</b>{note.body && <span className={note.kind.startsWith("ticket_") ? "ntFull" : ""}>{note.body}</span>}<small>{ago(note.created_at, lang === "gu" ? "gu-IN" : lang === "hi" ? "hi-IN" : "en-IN")}</small></span>
                   </button>
                   {note.kind.startsWith("ticket_") && note.link && (
@@ -111,7 +113,7 @@ export function NotificationBell() {
                   {note.kind === "invoice_paid" && note.link && (
                     <div className="ntActions">
                       <button type="button" className="odBtn small outline" onClick={() => openNote(note)}>{t("inv.view")}</button>
-                      {invoiceIdOf(note.link) && <a className="odBtn small" href={`/api/invoices/${invoiceIdOf(note.link)}/pdf/`} onClick={() => { if (!note.read) void mark({ ids: [note.id] }); }}>{t("inv.pdf")}</a>}
+                      {invoiceIdOf(note.link) && <a className="odBtn small" href={`/api/invoices/${invoiceIdOf(note.link)}/pdf/`} onClick={() => { void mark({ ids: [note.id] }); setOpen(false); }}>{t("inv.pdf")}</a>}
                     </div>
                   )}
                   {(note.kind === "invoice_created" || note.kind === "plan_approved") && note.link && (
