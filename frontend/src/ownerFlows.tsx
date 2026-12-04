@@ -652,7 +652,7 @@ export function OwnerInvoices() {
           </table>
         </div>
       ) : <p className="mutedText">{t("r3.noInvoices")}</p>}
-      {open.length > 0 && <p className="odRowMeta payHint">{t("pay.hint")}</p>}
+      {open.length > 0 && <p className="odRowMeta payHint">{t("pay.hint")} {t("pay.otp")}</p>}
     </section>
     <OwnerPayments />
     </>

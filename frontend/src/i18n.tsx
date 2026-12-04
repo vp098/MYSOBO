@@ -211,6 +211,7 @@ const messages = {
   "pay.alreadyPaid": ["This invoice is already paid.", "આ ઇન્વૉઇસ પહેલેથી ચૂકવાયું છે.", "यह इनवॉइस पहले ही भुगतान हो चुका है।"],
   "pay.network": ["Could not load Razorpay. Check your connection and try again.", "Razorpay લોડ ન થયું. કનેક્શન તપાસી ફરી પ્રયત્ન કરો.", "Razorpay लोड नहीं हुआ। कनेक्शन जाँचकर फिर कोशिश करें।"],
   "pay.error": ["Could not start the payment. {detail}", "પેમેન્ટ શરૂ ન થયું. {detail}", "भुगतान शुरू नहीं हुआ। {detail}"],
+  "pay.otp": ["Enter your OTP to complete the process, and your payment will be successful.", "પ્રક્રિયા પૂરી કરવા તમારો OTP દાખલ કરો, અને તમારું પેમેન્ટ સફળ થશે.", "प्रक्रिया पूरी करने के लिए अपना OTP दर्ज करें, और आपका भुगतान सफल हो जाएगा।"],
   "pay.hint": ["Pay online with UPI, card or net banking through Razorpay. Your plan switches on as soon as the payment is confirmed.", "Razorpay દ્વારા UPI, કાર્ડ કે નેટ બેંકિંગથી ઓનલાઇન ચૂકવો. પેમેન્ટ કન્ફર્મ થતાં જ પ્લાન ચાલુ થાય છે.", "Razorpay से UPI, कार्ड या नेट बैंकिंग से ऑनलाइन भुगतान करें। पुष्टि होते ही प्लान चालू हो जाता है।"],
   "pay.history": ["Online payments", "ઓનલાઇન પેમેન્ટ", "ऑनलाइन भुगतान"],
   "pay.date": ["Date", "તારીખ", "तारीख"],

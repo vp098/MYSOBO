@@ -2,8 +2,7 @@
    MYSOBO website (/sobo). Scoped to .ms.
    Concept 11 (approved Dec 2026): search-first hero, a 4-column grid with
    dashed column guides and thin section rules, an offer carousel, a dark
-   footer with a big slogan. One sans family: Manrope (anedya.io's face) for
-   Latin text, with Hind Vadodara (Gujarati) and Hind (Hindi) for the rest; ink on
+   footer with a big slogan. Fonts follow the app's mapping by language; ink on
    paper, Leaf Green for actions, Marigold only as a small mark.
    Themes follow <html data-theme>: warm (default), neutral, light, dark.
    ===================================================================== */
@@ -18,10 +17,11 @@
   --art-fill: #FFFFFF; --head-bg: rgba(252, 254, 251, .92);
   --trace-1: #2E3A8C; --trace-2: #2B7A4B;
   --foot: #111613;
-  /* Website only. Manrope has no Gujarati or Devanagari, so those letters fall through to Hind. */
-  --sans: Manrope, "Hind Vadodara", Hind, "Noto Sans Gujarati", system-ui, sans-serif;
-  --serif: var(--sans); /* headings: same sans family, as on anedya.io */
-  --mono: "DM Mono", ui-monospace, monospace;
+  /* Same type as the app, by language (see "Typography" at the end of styles.css):
+     English Newsreader + Hanken Grotesk, Gujarati Rasa + Hind Vadodara, Hindi Martel + Hind. */
+  --sans: var(--font-body);
+  --serif: var(--font-display);
+  --mono: var(--font-body);
   --wrap: min(1200px, 100% - 40px);
   background: var(--bg); color: var(--ink); font-family: var(--sans); font-size: 16.5px; line-height: 1.6;
   overflow-x: clip; -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibility;
@@ -45,8 +45,6 @@
   --trace-1: #9AA6F0; --trace-2: #5BAF7C;
   --foot: #0A0E0C;
 }
-.ms.lang-en { --sans: Manrope, Hind, system-ui, sans-serif; }
-.ms.lang-hi { --sans: Manrope, Hind, "Noto Sans Devanagari", sans-serif; }
 .ms *, .ms *::before, .ms *::after { box-sizing: border-box; }
 .ms a { color: inherit; text-decoration: none; }
 .ms img, .ms svg { display: block; max-width: 100%; }

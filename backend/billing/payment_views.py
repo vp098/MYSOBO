@@ -170,6 +170,7 @@ class AdminOnlinePaymentsView(APIView):
         return Response({
             "mode": razorpay.mode(),
             "enabled": razorpay.enabled(),
+            "test_blocked": razorpay.test_keys_blocked(),
             "webhook": bool(getattr(settings, "RAZORPAY_WEBHOOK_SECRET", "")),
             "summary": {
                 "count": len(rows),
