@@ -1,7 +1,7 @@
 import { useScrollMainToTop } from "./dashboard";
 import { MyTickets, TicketForm } from "./support";
 import { ThemePicker } from "./theme";
-import { ApprovalRequests, AvatarPicker, BusinessExtraFields, OffersManager, OnboardingWizard, OwnerCatalog, OwnerInvoices, normalizeGst } from "./ownerFlows";
+import { ApprovalRequests, AvatarPicker, BusinessExtraFields, OffersManager, OnboardingWizard, OwnerCatalog, OwnerInvoices, normalizeGst, normalizeWebsite } from "./ownerFlows";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { IconBadge } from "./iconBadge";
 import { PhotoLibrary } from "./photos";
@@ -916,6 +916,7 @@ function MyBusinesses({ owned, isLoading, perform, askApproval }: DashData) {
                 whatsapp: form.get("whatsapp"),
                 address: form.get("address"),
                 email: form.get("email") ?? "",
+                website: normalizeWebsite(form.get("website")),
                 gst_number: normalizeGst(form.get("gst_number")),
                 home_visit: form.get("home_visit") === "on",
                 onsite_visit: form.get("onsite_visit") === "on",

@@ -45,6 +45,11 @@ export function BusinessExtraFields({ business, emails = [] }: { business?: Part
         <label className="checkLabel"><input type="checkbox" name="onsite_visit" defaultChecked={business?.onsite_visit} />{t("ob.onsiteVisit")}</label>
       </fieldset>
       <label>{t("ob.email")}<input name="email" type="email" autoComplete="off" list={emails.length ? "own-emails" : undefined} defaultValue={business?.email ?? ""} /></label>
+      <label>
+        {t("ob.website")}
+        <input name="website" type="text" inputMode="url" autoComplete="url" autoCapitalize="off" spellCheck={false} placeholder="https://" defaultValue={business?.website ?? ""} />
+        <small className="odSmall">{t("ob.websiteHint")}</small>
+      </label>
       {emails.length > 0 && <datalist id="own-emails">{emails.map((value) => <option key={value} value={value} />)}</datalist>}
       <label>
         {t("ob.gst")}
@@ -54,6 +59,13 @@ export function BusinessExtraFields({ business, emails = [] }: { business?: Part
       </label>
     </>
   );
+}
+
+/** "mybiz.com" -> "https://mybiz.com"; empty stays empty. The server checks it is a real URL. */
+export function normalizeWebsite(value: FormDataEntryValue | null) {
+  const text = String(value ?? "").trim();
+  if (!text) return "";
+  return /^https?:\/\//i.test(text) ? text : `https://${text}`;
 }
 
 type Draft = Record<string, unknown>;
@@ -153,6 +165,7 @@ export function OnboardingWizard({ owned }: DashData) {
       whatsapp: form.get("whatsapp"),
       address: form.get("address"),
       email: form.get("email") || "",
+      website: normalizeWebsite(form.get("website")),
       gst_number: gst,
       home_visit: form.get("home_visit") === "on",
       onsite_visit: form.get("onsite_visit") === "on",
@@ -309,7 +322,7 @@ export function OnboardingWizard({ owned }: DashData) {
               <BusinessForm key={formKey} defaultKind={kind || "service"} onSubmit={saveDetails} formId="ob-details" hideSubmit
                 defaults={formValues} suggestions={suggestions} onFormInput={captureForm}
                 extra={<BusinessExtraFields key={formKey} emails={suggestions?.emails ?? []} business={{
-                  email: String(formValues.email ?? ""), gst_number: String(formValues.gst_number ?? ""),
+                  email: String(formValues.email ?? ""), website: String(formValues.website ?? ""), gst_number: String(formValues.gst_number ?? ""),
                   home_visit: Boolean(formValues.home_visit), onsite_visit: Boolean(formValues.onsite_visit),
                 }} />} />
             </section>

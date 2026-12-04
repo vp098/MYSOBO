@@ -241,7 +241,9 @@ function useRealtimeNotes() {
         channel.current = client.current
           .channel(`notes-${config.user_id}`)
           .on("postgres_changes", { event: "INSERT", schema: "public", table: config.table, filter: `user_id=eq.${config.user_id}` },
-            () => { void queryClient.invalidateQueries({ queryKey: NOTES_KEY }); })
+            // A new note means something changed on the server (a listing approved, a plan
+            // paid, a request waiting): refresh what is on screen now, not just the bell.
+            () => { void queryClient.invalidateQueries({ refetchType: "active", predicate: (query) => query.queryKey[0] !== "notifications-realtime" }); })
           .subscribe((status) => {
             // Back online after a drop: catch up on anything missed meanwhile.
             if (status === "SUBSCRIBED") void queryClient.invalidateQueries({ queryKey: NOTES_KEY });

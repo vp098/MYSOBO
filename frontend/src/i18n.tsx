@@ -412,6 +412,8 @@ const messages = {
   "ob.visitTitle": ["How do you serve customers?", "તમે ગ્રાહકોને કેવી રીતે સેવા આપો છો?", "आप ग्राहकों को कैसे सेवा देते हैं?"],
   "ob.homeVisit": ["Home visit: I go to the customer", "ઘરે મુલાકાત: હું ગ્રાહક પાસે જાઉં છું", "घर पर विज़िट: मैं ग्राहक के पास जाता/जाती हूँ"],
   "ob.onsiteVisit": ["On-site visit: customers come to my shop or office", "સ્થળ પર મુલાકાત: ગ્રાહકો મારી દુકાન કે ઓફિસે આવે છે", "जगह पर विज़िट: ग्राहक मेरी दुकान या ऑफ़िस आते हैं"],
+  "ob.website": ["Website (optional)", "વેબસાઇટ (વૈકલ્પિક)", "वेबसाइट (वैकल्पिक)"],
+  "ob.websiteHint": ["Your own site or online shop, e.g. mybusiness.com. Residents see it on your listing.", "તમારી પોતાની સાઇટ કે ઓનલાઇન શોપ, જેમ કે mybusiness.com. રહેવાસીઓને તમારા લિસ્ટિંગ પર દેખાશે.", "आपकी अपनी साइट या ऑनलाइन शॉप, जैसे mybusiness.com. निवासियों को आपकी लिस्टिंग पर दिखेगी।"],
   "ob.email": ["Business email", "બિઝનેસનો ઇમેઇલ", "व्यवसाय का ईमेल"],
   "ob.gst": ["GST number (optional)", "GST નંબર (વૈકલ્પિક)", "GST नंबर (वैकल्पिक)"],
   "ob.gstShort": ["GST number", "GST નંબર", "GST नंबर"],
