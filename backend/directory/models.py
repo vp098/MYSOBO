@@ -322,6 +322,9 @@ class Review(models.Model):
     rating = models.PositiveSmallIntegerField()
     body = models.TextField(blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
+    # The owner's public reply, shown under the review on the listing.
+    reply = models.TextField(blank=True, default="", db_default="")
+    replied_at = models.DateTimeField(null=True, blank=True)
 
     class Meta:
         unique_together = ("user", "business")

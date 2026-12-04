@@ -682,6 +682,13 @@ class BusinessViewSet(viewsets.ModelViewSet):
                 review = serializer.save(business=business, user=request.user)
         except IntegrityError:
             return Response({"detail": "You have already reviewed this business.", "code": "conflict"}, status=409)
+        from accounts.notify import business_owners, notify
+
+        notify(
+            business_owners(business), "review", f"review:{review.id}",
+            f"New review: {review.rating}/5 for {business.name}",
+            (review.body or "")[:200], "/sobo/business-owner/reviews",
+        )
         return Response(ReviewSerializer(review, context={"request": request}).data, status=201)
 
     @action(detail=True, methods=["post"], permission_classes=[permissions.IsAuthenticated])

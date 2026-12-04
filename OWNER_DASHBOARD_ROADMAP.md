@@ -20,11 +20,11 @@ Written 4 Dec 2026. Compared with Google Business Profile, Justdial and Yelp for
 | H1 | **Live Razorpay keys** are not set on the live site; test keys now turn online payment off. | Owners can't pay. | You: 5 min in Vercel |
 | H2 | **Run migrations on Supabase** (`billing.0008`, `billing.0009`, `accounts.0011`). | Without them, plan requests and live notifications fail. | You: 1 command |
 | H3 | **Realtime env vars**: `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `SUPABASE_JWT_SECRET` on the backend. | Without them the bell checks only every 30 seconds. | You: 5 min |
-| H4 | **Duplicate listings**: one owner has three "Teaching coding (Free)" listings. | Confusing in the plan and offer pickers; looks broken. | Small: warn on a same-name listing; admin merge or delete |
-| H5 | **Listing pickers** show only the name. | Owners with similar listings can't tell them apart. | Small: add area and status, e.g. "Teaching coding · Bopal · Draft" |
-| H6 | **Reviews are invisible to owners.** Residents can post them, but owners can't see or reply. | Owners don't know about bad reviews. | Medium |
-| H7 | **Native select pickers** on Android use the phone's font and look plain. | Looks unfinished next to the new fonts. | Medium: a custom sheet picker for listing, plan and status |
-| H8 | **Cover image**: the field exists (`cover_image`) but owners can't upload one. | The listing header stays plain. | Small |
+| H4 | **Duplicate listings**: one owner has three "Teaching coding (Free)" listings. | Confusing in the plan and offer pickers; looks broken. | **Done:** the add-listing steps warn when the name matches a listing you already have and link to it; My businesses marks same-name listings. Merging or deleting the extra copies is still up to the owner or an admin. |
+| H5 | **Listing pickers** show only the name. | Owners with similar listings can't tell them apart. | **Done:** every owner picker shows a second line: category · status · plan. |
+| H6 | **Reviews were invisible to owners.** | Owners didn't know about bad reviews. | **Done:** a Reviews page (sidebar and More) with a rating per listing and a public reply. Owners get a notification for each new review, and the reply shows under the review on the listing. |
+| H7 | **Native select pickers** on Android used the phone's font and looked plain. | Looked unfinished next to the new fonts. | **Done** for owner screens (listing, plan, filters, offers, catalog, photos, support): a bottom sheet on phones and a dropdown on wider screens. Admin screens keep native selects. |
+| H8 | **Cover photo**: owners already can, in **Photos → Set as cover / logo**, but it was hard to find. | The listing header stayed plain. | **Done:** the listing editor links straight to Photos. |
 
 ## 2. Make the listing feel complete (next)
 
@@ -35,7 +35,7 @@ Written 4 Dec 2026. Compared with Google Business Profile, Justdial and Yelp for
 | **Map pin**: exact location and a "Directions" button | Google | `lat` and `lng` fields exist; needs a picker and the button. |
 | **Highlights / attributes**: "Women-owned", "Parking", "Card / UPI accepted", "Home delivery", "Wheelchair access" | Google attributes, Yelp highlights | Per category, as checkboxes. |
 | **FAQ**: owner writes questions and answers | Google Q&A, Justdial | Cuts repeat calls. |
-| **Reply to reviews** and a rating summary on the dashboard | Google, Yelp, Justdial | See H6. |
+| **Reply to reviews** and a rating summary on the dashboard | Google, Yelp, Justdial | **Done** (H6). |
 | **Portfolio / past work**: before-and-after photos with captions | Yelp portfolio | For salons, interiors, tutors and repairs. |
 | **Certificates and licences**: upload proof such as a FSSAI, medical or trade licence for a "Licence checked" badge | Yelp verified licence | Admin checks it, like a claim. |
 | **Year started, team size, languages spoken** | Justdial, Google | Builds trust and helps with Gujarati, Hindi and English customers. |

@@ -1,4 +1,6 @@
 import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from "react";
+import { SheetSelect } from "./sheetSelect";
+import { useListingOptions } from "./owner";
 import { useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { loginPath } from "./auth";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -355,6 +357,7 @@ export function TicketForm({ onCreated, compact = false }: { onCreated?: (ticket
   const navigate = useNavigate();
   const location = useLocation();
   const { data: owned = [] } = useQuery({ queryKey: ["owner-businesses"], queryFn: () => apiGet<Business[]>("/owner/businesses/") });
+  const listingOptions = useListingOptions(owned);
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -403,20 +406,14 @@ export function TicketForm({ onCreated, compact = false }: { onCreated?: (ticket
       <form ref={draft.bind} key={formKey} className="spForm tkForm" onSubmit={submit}>
         <DraftNote show={draft.restored} onDiscard={draft.discard} />
         <label>{t("sp.askPlan")}
-          <select name="plan" required defaultValue="">
-            <option value="" disabled>{t("tk.choose")}</option>
-            {PLANS.map((value) => <option key={value} value={value}>{t(`sp.plan.${value}` as MessageKey)}</option>)}
-          </select>
+          <SheetSelect name="plan" required placeholder={t("tk.choose")} options={PLANS.map((value) => ({ value, label: t(`sp.plan.${value}` as MessageKey) }))} />
         </label>
         <label>{t("tk.category")}
-          <select name="category" required defaultValue="">
-            <option value="" disabled>{t("tk.choose")}</option>
-            {CATEGORIES.map((value) => <option key={value} value={value}>{t(`sp.cat.${value}` as MessageKey)}</option>)}
-          </select>
+          <SheetSelect name="category" required placeholder={t("tk.choose")} options={CATEGORIES.map((value) => ({ value, label: t(`sp.cat.${value}` as MessageKey) }))} />
         </label>
         {owned.length > 0 && (
           <label className="tkWide">{t("owner.business")}
-            <select name="business_id" defaultValue={owned.length === 1 ? owned[0].id : ""}><option value="">{t("sp.noListing")}</option>{owned.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</select>
+            <SheetSelect name="business_id" defaultValue={owned.length === 1 ? owned[0].id : ""} options={[{ value: "", label: t("sp.noListing") }, ...listingOptions]} />
           </label>
         )}
         <label className="tkWide">{t("sp.subject")}<input name="subject" required minLength={4} maxLength={150} placeholder={t("tk.subjectPh")} /></label>

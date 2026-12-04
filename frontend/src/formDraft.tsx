@@ -43,7 +43,11 @@ export function useFormDraft(key: string | null) {
           if (el.type === "checkbox") el.checked = Boolean(value);
           else el.checked = el.value === value;
         } else if (typeof value === "string") {
-          if (value !== el.value) el.value = value;
+          if (value !== el.value) {
+            el.value = value;
+            // Controlled pickers (SheetSelect) follow their <select> through its change event.
+            if (el instanceof HTMLSelectElement) el.dispatchEvent(new Event("change", { bubbles: true }));
+          }
           // Typed text that differs from the form's own starting value counts as a draft.
           if (!(el instanceof HTMLSelectElement) && value !== "" && value !== el.defaultValue) any = true;
         }

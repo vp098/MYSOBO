@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type DragEvent, type ReactNode } from "react";
+import { SheetSelect } from "./sheetSelect";
+import { useListingOptions } from "./owner";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { AnimatePresence, motion } from "framer-motion";
 import {
@@ -27,6 +29,7 @@ export function formatBytes(bytes?: number | null) {
 
 export function PhotoLibrary({ owned }: { owned: Business[] }) {
   const { t } = useT();
+  const listingOptions = useListingOptions(owned, { showPlan: false });
   const queryClient = useQueryClient();
   const [businessId, setBusinessId] = useState(owned[0]?.id ?? "");
   useEffect(() => { if (!owned.some((b) => b.id === businessId)) setBusinessId(owned[0]?.id ?? ""); }, [owned, businessId]);
@@ -188,9 +191,7 @@ export function PhotoLibrary({ owned }: { owned: Business[] }) {
           {owned.length > 1 && (
             <label className="phPicker">
               <span className="srOnly">{t("ph.business")}</span>
-              <select value={businessId} onChange={(event) => { setBusinessId(event.target.value); setStaged([]); setMessage(null); }}>
-                {owned.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}
-              </select>
+              <SheetSelect value={businessId} onChange={(next) => { setBusinessId(next); setStaged([]); setMessage(null); }} options={listingOptions} label={t("ph.business")} />
             </label>
           )}
           <button type="button" className="phPrimary" onClick={() => pickRef.current?.click()} disabled={busy || room === 0}>

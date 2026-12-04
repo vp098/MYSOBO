@@ -203,6 +203,7 @@ export function ListingPage({ user, onAuthChange }: { user?: PortalUser; onAuthC
       <dl className="lvFacts">
         {business.address && !business.hide_address && <div><dt>{t("form.address")}</dt><dd>{business.address}</dd></div>}
         {todayHours && <div><dt>{t("lp.today")}</dt><dd><span className={openNow ? "lvDot open" : "lvDot"} />{todayHours.closed ? t("lp.closed") : `${hm(todayHours.opens)} – ${hm(todayHours.closes)}`}</dd></div>}
+        {business.website && /^https?:\/\//i.test(business.website) && <div><dt>{t("listing.website")}</dt><dd><a className="lvLink" href={business.website} target="_blank" rel="noopener noreferrer nofollow">{business.website.replace(/^https?:\/\/(www\.)?/i, "").replace(/\/$/, "")}</a></dd></div>}
         <div><dt>{t("lv.type")}</dt><dd>{kindLabel}</dd></div>
         {(business.home_visit || business.onsite_visit) && <div><dt>{t("ob.visitTitle")}</dt><dd>{[business.home_visit && t("cards.homeVisit"), business.onsite_visit && t("lv.onsite")].filter(Boolean).join(" · ")}</dd></div>}
         <div><dt>{t("lv.status")}</dt><dd>{business.verified ? <span className="lvVerified">✓ {t("vf.verified")}</span> : t("lv.notVerified")}</dd></div>
@@ -325,6 +326,7 @@ export function ListingPage({ user, onAuthChange }: { user?: PortalUser; onAuthC
                               <p className="lpItem">{review.user_name}</p>
                               <p className="lpReviewStars" aria-label={t("listing.stars", { n: review.rating })}>{"★".repeat(review.rating)}<span>{"★".repeat(5 - review.rating)}</span></p>
                               {review.body && <p className="lpText">{review.body}</p>}
+                              {review.reply && <p className="lpReply"><b>{t("rv.ownerReply")}</b>{review.reply}</p>}
                             </div>
                           </li>
                         ))}
