@@ -93,10 +93,10 @@ export function NotificationBell() {
                       <button type="button" className="odBtn small" onClick={() => openNote(note)}>{t(note.kind === "ticket_resolved" ? "nt.readResponse" : "nt.openTicket")}</button>
                     </div>
                   )}
-                  {note.kind === "invoice_created" && note.link && (
+                  {(note.kind === "invoice_created" || note.kind === "plan_approved") && note.link && (
                     <div className="ntActions">
                       <button type="button" className="odBtn small outline" onClick={() => openNote(note)}>{t("nt.viewInvoice")}</button>
-                      {online && <button type="button" className="odBtn small" onClick={() => openNote(note, `${note.link}${note.link.includes("?") ? "&" : "?"}pay=1`)}>{t("nt.payNow")}</button>}
+                      {online && <button type="button" className="odBtn small" onClick={() => openNote(note, `${note.link}${note.link.includes("?") ? "&" : "?"}pay=1`)}>{t("pay.proceed")}</button>}
                     </div>
                   )}
                 </li>
@@ -117,7 +117,7 @@ export function NotificationBell() {
    opened. The sound is a short chime, best effort: browsers may block it, and
    the popup works without it. */
 const POPPED_KEY = "mysobo.popped";
-const POP_KINDS = new Set(["application_approved", "invoice_created"]);
+const POP_KINDS = new Set(["application_approved", "plan_approved", "invoice_created"]);
 const POP_WINDOW_MS = 14 * 86_400_000;
 
 function popped(): string[] {
@@ -152,7 +152,7 @@ type OpenInvoice = { id: string; status: string; total_paise: number };
 /* Pay Now only makes sense when the server can take an online payment. When it
    can't (no Razorpay keys, or test keys on the live site), the buttons open the
    bill instead, where the owner reads how to pay the team by UPI or cash. */
-const PAY_KINDS = new Set(["invoice_created", "application_approved"]);
+const PAY_KINDS = new Set(["invoice_created", "plan_approved", "application_approved"]);
 function useOnlinePayments(needed: boolean) {
   const { data } = useQuery({
     queryKey: ["owner-plans"],
@@ -180,8 +180,8 @@ function ApprovalPopup({ notes, online, onRead }: { notes: Note[]; online: boole
     const due = notes.filter((note) => !note.read && POP_KINDS.has(note.kind) && !done.has(note.id)
       && Date.now() - new Date(note.created_at).getTime() < POP_WINDOW_MS);
     if (!due.length) return;
-    // One popup at a time, never a queue: the approval leads (its Pay Now finds the open bill), the rest stay in the bell.
-    const next = due.find((note) => note.kind === "application_approved") ?? due[0];
+    // One popup at a time, never a queue: the approval leads (its button finds the open bill), the rest stay in the bell.
+    const next = due.find((note) => note.kind === "application_approved") ?? due.find((note) => note.kind === "plan_approved") ?? due[0];
     due.forEach((note) => remember(note.id));
     setShown(next);
     chime();
@@ -213,11 +213,11 @@ function ApprovalPopup({ notes, online, onRead }: { notes: Note[]; online: boole
   return (
     <div className="apPop" role="alertdialog" aria-modal="false" aria-labelledby="apPopTitle" aria-describedby="apPopBody">
       <button type="button" className="apClose" aria-label={t("ap.later")} onClick={() => setShown(null)}><X size={18} /></button>
-      <b id="apPopTitle">{t(approved ? "ap.approvedTitle" : "ap.planTitle")}</b>
-      <p id="apPopBody">{approved ? t("ap.approvedBody") : shown.title}</p>
+      <b id="apPopTitle">{t(approved ? "ap.approvedTitle" : shown.kind === "plan_approved" ? "ap.planApprovedTitle" : "ap.planTitle")}</b>
+      <p id="apPopBody">{approved ? (openInvoice ? t("ap.approvedBody") : t("ap.approvedLive")) : shown.kind === "plan_approved" ? shown.body : shown.title}</p>
       <div className="apActions">
         <button type="button" className="odBtn small outline" onClick={() => setShown(null)}>{t("ap.later")}</button>
-        <button type="button" className="odBtn small" ref={button} onClick={go}>{approved && !openInvoice ? t("ap.choosePlan") : t(online ? "nt.payNow" : "nt.viewInvoice")}</button>
+        <button type="button" className="odBtn small" ref={button} onClick={go}>{approved && !openInvoice ? t("ap.choosePlan") : t(online ? "pay.proceed" : "nt.viewInvoice")}</button>
       </div>
     </div>
   );

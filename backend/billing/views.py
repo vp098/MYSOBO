@@ -10,9 +10,34 @@ from rest_framework.views import APIView
 
 from directory.permissions import IsSuperAdmin, is_super_admin
 
-from .models import Invoice
+from .models import Invoice, RazorpayOrder
 from .pdf import invoice_pdf
 from .services import BillingError, record_payment, run_billing
+
+
+def email_available():
+    """Invoices can be emailed only when outgoing mail (SMTP) is set up."""
+    return bool(getattr(settings, "EMAIL_HOST", ""))
+
+
+def payment_stage(invoice):
+    """Where this bill stands, in the owner's words:
+    payment_pending -> payment_processing -> payment_successful -> invoice_generated,
+    or payment_failed (nothing charged, try again) and cancelled.
+    (Before approval there is no bill: the plan request itself is "pending admin approval".)"""
+    if invoice.status == Invoice.Status.CANCELLED:
+        return "cancelled"
+    if invoice.status == Invoice.Status.PAID:
+        # The tax invoice number (seq) is given when the payment is settled; the PDF is built from it.
+        return "invoice_generated" if invoice.seq is not None else "payment_successful"
+    orders = sorted(invoice.razorpay_orders.all(), key=lambda order: order.created_at, reverse=True)
+    latest = orders[0] if orders else None
+    if latest is not None:
+        if latest.status == RazorpayOrder.Status.PAID or (latest.status == RazorpayOrder.Status.CREATED and latest.razorpay_payment_id):
+            return "payment_processing"  # paid at Razorpay, the server is confirming it
+        if latest.status in (RazorpayOrder.Status.FAILED, RazorpayOrder.Status.CANCELLED):
+            return "payment_failed"
+    return "payment_pending"
 
 
 def invoice_row(invoice):
@@ -36,6 +61,8 @@ def invoice_row(invoice):
         # Only a paid bill is a tax invoice; an unpaid one is a payment request with nothing to download.
         "kind": "invoice" if invoice.status == Invoice.Status.PAID else "payment_request",
         "pdf_url": f"/api/invoices/{invoice.id}/pdf/" if invoice.status == Invoice.Status.PAID else "",
+        "stage": payment_stage(invoice),
+        "can_email": invoice.status == Invoice.Status.PAID and email_available(),
     }
 
 
@@ -45,8 +72,62 @@ class OwnerInvoicesView(APIView):
     permission_classes = (permissions.IsAuthenticated,)
 
     def get(self, request):
-        invoices = Invoice.objects.filter(business__members__user=request.user).select_related("payment").distinct()
+        invoices = (Invoice.objects.filter(business__members__user=request.user)
+                    .select_related("payment").prefetch_related("razorpay_orders").distinct())
         return Response([invoice_row(invoice) for invoice in invoices.order_by("-issued_on", "-seq")])
+
+
+def invoice_pdf_bytes(invoice):
+    """The stored copy of a paid invoice, or a freshly built one."""
+    if invoice.pdf_path and invoice.status == Invoice.Status.PAID:
+        try:
+            with default_storage.open(invoice.pdf_path, "rb") as handle:
+                return handle.read()
+        except Exception:
+            pass
+    return invoice_pdf(invoice)
+
+
+class InvoiceEmailView(APIView):
+    """POST: email the paid tax invoice (PDF attached) to the signed-in owner's address."""
+
+    permission_classes = (permissions.IsAuthenticated,)
+
+    def post(self, request, invoice_id):
+        from django.core.cache import cache
+        from django.core.mail import EmailMessage
+
+        invoice = get_object_or_404(Invoice.objects.select_related("payment"), id=invoice_id)
+        if not invoice.business.members.filter(user=request.user).exists():
+            return Response({"detail": "Not found."}, status=status.HTTP_404_NOT_FOUND)
+        if invoice.status != Invoice.Status.PAID:
+            return Response({"detail": "Your invoice is available once the payment is received.", "code": "not_paid"},
+                            status=status.HTTP_403_FORBIDDEN)
+        if not email_available():
+            return Response({"detail": "Email is not set up yet. Download the PDF instead.", "code": "email_off"},
+                            status=status.HTTP_503_SERVICE_UNAVAILABLE)
+        address = (request.user.email or "").strip()
+        if not address:
+            return Response({"detail": "Add an email address to your profile first.", "code": "no_email"},
+                            status=status.HTTP_400_BAD_REQUEST)
+        # One email per invoice per person per 2 minutes: double taps never send twice.
+        if not cache.add(f"invoice-email:{invoice.id}:{request.user.pk}", 1, 120):
+            return Response({"sent": True, "email": address, "repeat": True})
+        message = EmailMessage(
+            subject=f"Your MySobo invoice {invoice.number}",
+            body=(f"Hello,\n\nThank you for your payment. Your tax invoice {invoice.number} for "
+                  f"{invoice.business_name} ({invoice.get_plan_display()} plan, {invoice.period_start:%d %b} to "
+                  f"{invoice.period_end:%d %b %Y}) is attached.\n\nMySobo, South Bopal"),
+            to=[address],
+        )
+        message.attach(f"{invoice.number}.pdf", invoice_pdf_bytes(invoice), "application/pdf")
+        try:
+            message.send()
+        except Exception:
+            cache.delete(f"invoice-email:{invoice.id}:{request.user.pk}")
+            return Response({"detail": "The email could not be sent. Try again, or download the PDF.", "code": "email_failed"},
+                            status=status.HTTP_502_BAD_GATEWAY)
+        return Response({"sent": True, "email": address})
 
 
 class InvoicePdfView(APIView):
@@ -65,15 +146,8 @@ class InvoicePdfView(APIView):
                 {"detail": "Your tax invoice is available once the payment is received.", "code": "not_paid"},
                 status=status.HTTP_403_FORBIDDEN,
             )
-        data = None
         # A stored copy is only reused for paid invoices; open ones are rebuilt so the status is current.
-        if invoice.pdf_path and invoice.status == Invoice.Status.PAID:
-            try:
-                with default_storage.open(invoice.pdf_path, "rb") as handle:
-                    data = handle.read()
-            except Exception:
-                data = None
-        data = data or invoice_pdf(invoice)
+        data = invoice_pdf_bytes(invoice)
         response = HttpResponse(data, content_type="application/pdf")
         response["Content-Disposition"] = f'attachment; filename="{invoice.number}.pdf"'
         return response

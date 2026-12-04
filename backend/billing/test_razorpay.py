@@ -242,19 +242,42 @@ class RazorpayTests(TestCase):
         self.assertEqual(admin["mode"], "test")
         self.assertNotIn(KEY_SECRET, json.dumps(admin))
 
+    def approve(self, request_id):
+        admin = APIClient()
+        admin.force_authenticate(self.admin)
+        return admin.post("/api/admin/plan-requests/", {"request_id": request_id, "decision": "approve"}, format="json")
+
+    def stage_of(self, request_id):
+        return next(item for item in self.client.get("/api/owner/plans/").json()["requests"] if item["id"] == str(request_id))
+
     def test_request_notifies_admin_then_verified_payment_activates_plan(self):
-        """Free -> Pro: the request alerts admins at once, payment is verified, then the plan and tax invoice."""
+        """Free -> Pro: request (admins alerted, nothing billed) -> admin approves (owner told to
+        proceed to payment) -> payment verified by the server -> plan on and tax invoice."""
         from accounts.models import Notification
         from .models import Invoice, SubscriptionRequest
 
         self.invoice.status = "cancelled"  # start without the bill setUp made
         self.invoice.save(update_fields=["status"])
+        Notification.objects.all().delete()
 
         made = self.client.post("/api/owner/plans/", {"business_id": str(self.business.id), "plan": "pro"}, format="json")
         self.assertEqual(made.status_code, 201, made.content)
         self.assertTrue(Notification.objects.filter(user=self.admin, kind="plan_requested").exists())
-        self.invoice = Invoice.objects.get(pk=made.json()["invoice_id"])
+        self.assertIsNone(made.json()["invoice_id"])
+        self.assertEqual(Invoice.objects.filter(business=self.business).exclude(status="cancelled").count(), 0)  # nothing billed yet
+        self.assertEqual(self.stage_of(made.json()["id"])["stage"], "pending_admin_approval")
+
+        with self.captureOnCommitCallbacks(execute=True):
+            approved = self.approve(made.json()["id"])
+        self.assertEqual(approved.status_code, 200, approved.content)
+        note = Notification.objects.get(user=self.owner, kind="plan_approved")
+        self.assertIn("Proceed to payment", note.body)
+        self.assertFalse(Notification.objects.filter(user=self.owner, kind="invoice_created").exists())
+        row = self.stage_of(made.json()["id"])
+        self.assertEqual(row["stage"], "payment_pending")
+        self.invoice = Invoice.objects.get(pk=row["invoice_id"])
         self.assertIsNone(self.invoice.seq)  # a payment request, not a tax invoice
+        self.assertEqual(self.client.get(f"/api/invoices/{self.invoice.id}/pdf/").status_code, 403)
         self.business.refresh_from_db()
         self.assertEqual(self.business.plan, "free")
 
@@ -265,6 +288,8 @@ class RazorpayTests(TestCase):
         self.assertTrue(Notification.objects.filter(user=self.owner, kind="payment_failed").exists())
         self.business.refresh_from_db()
         self.assertEqual(self.business.plan, "free")
+        self.assertEqual(self.stage_of(made.json()["id"])["stage"], "payment_failed")
+        self.assertIsNone(Invoice.objects.get(pk=self.invoice.pk).seq)  # no invoice for a failed payment
 
         # Retry, verified by the server.
         order_id = self.checkout().json()["order_id"]
@@ -277,9 +302,51 @@ class RazorpayTests(TestCase):
         self.assertTrue(Notification.objects.filter(user=self.admin, kind="plan_paid").exists())
         self.assertTrue(Notification.objects.filter(user=self.owner, kind="invoice_paid").exists())
         self.assertEqual(Invoice.objects.filter(business=self.business).exclude(status="cancelled").count(), 1)
+        self.assertEqual(self.stage_of(made.json()["id"])["stage"], "invoice_generated")
+        self.assertEqual(self.client.get(f"/api/invoices/{self.invoice.id}/pdf/").status_code, 200)
 
-        # The admin approving afterwards does not bill again.
+        # Verifying again never settles twice.
         self.assertEqual(self.verify(order_id, self.payment(order_id)).json()["outcome"], "already_settled")
+
+    def test_listing_approval_approves_its_plan_request_and_asks_for_payment(self):
+        """Approving a new listing that asked for Pro approves the plan too: one approval, then Proceed to payment."""
+        from accounts.models import Notification
+        from .models import Invoice, SubscriptionRequest
+
+        self.invoice.status = "cancelled"
+        self.invoice.save(update_fields=["status"])
+        made = self.client.post("/api/owner/plans/", {"business_id": str(self.business.id), "plan": "pro"}, format="json")
+        with self.captureOnCommitCallbacks(execute=True):
+            done = self.staff.post(f"/api/admin/businesses/{self.business.id}/verify/", {"decision": "verify"}, format="json")
+        self.assertEqual(done.status_code, 200, done.content)
+        self.assertEqual(SubscriptionRequest.objects.get(pk=made.json()["id"]).status, "approved")
+        self.assertTrue(Notification.objects.filter(user=self.owner, kind="application_approved").exists())
+        self.assertTrue(Notification.objects.filter(user=self.owner, kind="plan_approved").exists())
+        bill = Invoice.objects.get(business=self.business, status="pending")
+        self.assertIsNone(bill.seq)
+        self.business.refresh_from_db()
+        self.assertEqual(self.business.plan, "free")  # only a verified payment switches it on
+
+    def test_email_invoice_only_after_payment_and_only_when_email_is_set_up(self):
+        from django.core import mail
+
+        unpaid = self.client.post(f"/api/invoices/{self.invoice.id}/email/")
+        self.assertEqual(unpaid.status_code, 403)
+        order_id = self.checkout().json()["order_id"]
+        self.assertEqual(self.verify(order_id, self.payment(order_id)).json()["outcome"], "settled")
+        self.invoice.refresh_from_db()
+        with override_settings(EMAIL_HOST=""):
+            self.assertEqual(self.client.post(f"/api/invoices/{self.invoice.id}/email/").status_code, 503)
+            self.assertFalse(self.client.get("/api/owner/invoices/").json()[0]["can_email"])
+        self.assertEqual(self.stranger.post(f"/api/invoices/{self.invoice.id}/email/").status_code, 404)
+        with override_settings(EMAIL_HOST="smtp.example.test", EMAIL_BACKEND="django.core.mail.backends.locmem.EmailBackend"):
+            self.assertTrue(self.client.get("/api/owner/invoices/").json()[0]["can_email"])
+            sent = self.client.post(f"/api/invoices/{self.invoice.id}/email/")
+            self.assertEqual(sent.status_code, 200, sent.content)
+            self.client.post(f"/api/invoices/{self.invoice.id}/email/")  # a double tap sends once
+        self.assertEqual(len(mail.outbox), 1)
+        self.assertEqual(mail.outbox[0].to, ["o@example.test"])
+        self.assertEqual(mail.outbox[0].attachments[0][0], f"{self.invoice.number}.pdf")
 
     def test_upgrade_on_the_day_a_plan_started_gets_its_own_bill(self):
         """Pro paid today, Premium requested today: a new Premium bill to pay; the paid Pro bill is never reopened."""
@@ -287,7 +354,8 @@ class RazorpayTests(TestCase):
         self.invoice.status = "cancelled"
         self.invoice.save(update_fields=["status"])
         made = self.client.post("/api/owner/plans/", {"business_id": str(self.business.id), "plan": "pro"}, format="json")
-        self.invoice = Invoice.objects.get(pk=made.json()["invoice_id"])
+        self.approve(made.json()["id"])
+        self.invoice = Invoice.objects.get(pk=self.stage_of(made.json()["id"])["invoice_id"])
         order_id = self.checkout().json()["order_id"]
         self.assertEqual(self.verify(order_id, self.payment(order_id)).json()["outcome"], "settled")
 
@@ -295,8 +363,10 @@ class RazorpayTests(TestCase):
 
         upgrade = self.client.post("/api/owner/plans/", {"business_id": str(self.business.id), "plan": "premium"}, format="json")
         self.assertEqual(upgrade.status_code, 201, upgrade.content)
-        self.assertNotEqual(upgrade.json()["invoice_id"], str(pro_bill.id))
-        self.invoice = Invoice.objects.get(pk=upgrade.json()["invoice_id"])
+        self.assertEqual(self.approve(upgrade.json()["id"]).status_code, 200)
+        upgrade_bill = self.stage_of(upgrade.json()["id"])["invoice_id"]
+        self.assertNotEqual(upgrade_bill, str(pro_bill.id))
+        self.invoice = Invoice.objects.get(pk=upgrade_bill)
         self.assertEqual((self.invoice.plan, self.invoice.status), ("premium", "pending"))
         self.assertEqual(self.invoice.period_start, pro_bill.period_start)
         pro_bill.refresh_from_db()

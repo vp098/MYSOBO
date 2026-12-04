@@ -2,13 +2,20 @@
 
 ## Lifecycle
 
-1. **Owner chooses Pro or Premium** (Plans & billing) → `SubscriptionRequest`
-   pending, and **admins are notified at once** (`plan_requested`).
-2. **Payment request:** when Razorpay is configured, the server immediately
-   opens a payment request with `create_invoice`: number `REQ-YYYYMMDD-XXXXXX`,
-   no tax sequence, no PDF, GST 18% on top. The app goes straight to checkout
-   (`?invoice=<id>&pay=1`). Without Razorpay, an admin approves the request
-   first and the owner pays by UPI or cash. The plan does **not** change yet.
+1. **Owner chooses Pro or Premium** (Plans & billing, or the add-listing
+   wizard) → `SubscriptionRequest` pending, and **admins are notified at once**
+   (`plan_requested`). **Nothing is billed yet.** Owner status:
+   *Pending admin approval*.
+2. **Admin approves**, either under *Plan & subscription requests*, or by
+   approving the listing itself (a pending plan request is approved with it).
+   `open_payment_for()` (`directory/portal_views.py`) opens a private payment
+   request with `create_invoice(..., notify_owner=False)`: number
+   `REQ-YYYYMMDD-XXXXXX`, no tax sequence, no PDF, GST 18% on top. It is **not
+   an invoice** and is never sent as one. The owner gets one notification,
+   `plan_approved` ("Approved: Premium for …, amount to pay …, proceed to
+   payment"), a pop-up, and a **Proceed to payment** card on the dashboard home
+   and on Plans & billing. Owner status: *Approved – payment pending*. The plan
+   does **not** change yet.
 3. **Owner pays**, either:
    - **Online (Razorpay Checkout):** `POST /api/invoices/<id>/checkout/` creates
      or reuses a Razorpay order. Checkout opens in the browser; Razorpay shows
@@ -28,6 +35,27 @@
    admins (`plan_paid`) notified.
 6. **Tax invoice PDF:** `GET /api/invoices/<id>/pdf/`. Owners get 403
    (`not_paid`) before payment; admins can see the payment-request PDF.
+7. **Email the invoice:** *Email invoice* on a paid row calls
+   `POST /api/invoices/<id>/email/`, which sends the PDF to the owner's own
+   address. Only for paid invoices, only for the business's members, at most
+   once per 2 minutes per person (double taps send once). Needs `EMAIL_HOST`;
+   without it the button is hidden (`can_email: false`) and the endpoint
+   answers 503 `email_off`.
+
+## Statuses the owner sees
+
+Computed on the server (`payment_stage()` in `billing/views.py`, and per
+request in `GET /api/owner/plans/` as `stage`), never guessed in the browser:
+
+| Stage | Meaning |
+|---|---|
+| `pending_admin_approval` | Plan requested; the team has not decided |
+| `payment_pending` | Approved – payment pending; Proceed to payment |
+| `payment_processing` | Razorpay took the payment; the server is confirming it |
+| `payment_failed` | Last attempt failed or was cancelled; nothing charged, no invoice; try again |
+| `payment_successful` | Payment settled (brief: the tax number is given in the same step) |
+| `invoice_generated` | Tax invoice `MS-YYYY-NNNNN` issued; PDF and email available |
+| `rejected` / `cancelled` | Request not approved / bill withdrawn |
 
 ## Same-day upgrades
 

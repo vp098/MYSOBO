@@ -367,10 +367,31 @@ class OwnerPlansView(APIView):
         ).values("id", "business_id", "plan", "status", "expires_on"))
         requests = list(SubscriptionRequest.objects.filter(
             business__in=businesses
-        ).values("id", "business_id", "requested_plan", "status", "created_at"))
+        ).order_by("-created_at").values("id", "business_id", "business__name", "requested_plan", "status", "created_at"))
         from billing import razorpay
+        from billing.views import payment_stage
 
-        # online_payments: the owner pays when choosing a plan (Razorpay); otherwise the team bills by hand.
+        # Each request's journey: pending_admin_approval -> payment_pending (approved) ->
+        # payment_processing -> payment_successful -> invoice_generated; or rejected.
+        bills = list(Invoice.objects.filter(business__in=businesses).exclude(status=Invoice.Status.CANCELLED)
+                     .prefetch_related("razorpay_orders").order_by("created_at"))
+        for item in requests:
+            item["business"] = item.pop("business__name")
+            item["invoice_id"] = None
+            if item["status"] == SubscriptionRequest.Status.PENDING:
+                item["stage"] = "pending_admin_approval"
+            elif item["status"] == SubscriptionRequest.Status.REJECTED:
+                item["stage"] = "rejected"
+            else:
+                # The first bill for that listing and plan opened after the request is the one it led to.
+                bill = next((bill for bill in bills if bill.business_id == item["business_id"]
+                             and bill.plan == item["requested_plan"] and bill.created_at >= item["created_at"]), None)
+                item["stage"] = payment_stage(bill) if bill else "approved"
+                if bill:
+                    item["invoice_id"] = str(bill.id)
+                    item["total_paise"] = bill.total_paise
+
+        # online_payments: once the team approves a request, the owner pays online (Razorpay); otherwise by UPI or cash.
         return Response({"plans": prices, "subscriptions": subscriptions, "requests": requests,
                          "online_payments": razorpay.enabled()})
 
@@ -396,45 +417,21 @@ class OwnerPlansView(APIView):
         except IntegrityError:
             return Response({"detail": "A plan request is already awaiting review.", "code": "conflict"}, status=status.HTTP_409_CONFLICT)
 
-        # With online payments on, the owner can pay straight away: open a payment request
-        # (not a tax invoice; that is issued only when the payment is verified). The plan
-        # itself changes only after the server confirms the payment.
-        invoice = None
-        from billing import razorpay
-        if razorpay.enabled() and plan != Business.Plan.FREE:
-            from billing.services import BillingError, create_invoice
-
-            with transaction.atomic():
-                Invoice.objects.filter(
-                    business=business, status__in=(Invoice.Status.PENDING, Invoice.Status.OVERDUE), payment__isnull=True,
-                ).exclude(plan=plan).update(status=Invoice.Status.CANCELLED)
-                invoice = Invoice.objects.filter(
-                    business=business, plan=plan, status__in=(Invoice.Status.PENDING, Invoice.Status.OVERDUE), payment__isnull=True,
-                ).order_by("-created_at").first()
-                if invoice is None:
-                    try:
-                        invoice, _ = create_invoice(business, plan, timezone.localdate(), request.user)
-                    except BillingError:
-                        invoice = None  # the admin can still approve and bill by hand
-                # One bill per listing per start date: an upgrade on the day another plan started
-                # finds that bill. Never send the owner to pay a bill that is paid or for another plan.
-                if invoice is not None and (invoice.plan != plan or invoice.status not in (Invoice.Status.PENDING, Invoice.Status.OVERDUE)):
-                    invoice = None
-
+        # Nothing is billed yet: the owner pays only after the team approves the request
+        # (Pending admin approval -> Approved, payment pending -> paid -> tax invoice).
         from accounts.notify import notify, super_admins
         notify(
             super_admins(), "plan_requested", f"plan-request:{plan_request.id}",
             f"Upgrade request: {business.name} wants {plan_request.get_requested_plan_display()}",
-            f"Requested by {display_name(request.user)}. "
-            + ("A payment link is open for the owner; the plan starts when the payment is verified."
-               if invoice else "Approve it to send the owner a payment request."),
+            f"Requested by {display_name(request.user)}. Approve it and the owner can pay; "
+            "the plan starts when the payment is verified.",
             "/sobo/admin/plans",
         )
         return Response({
             "id": str(plan_request.id),
             "status": plan_request.status,
             "requested_plan": plan_request.requested_plan,
-            "invoice_id": str(invoice.id) if invoice else None,
+            "invoice_id": None,  # kept for older app versions: payment opens after approval
         }, status=status.HTTP_201_CREATED)
 
 
@@ -749,12 +746,52 @@ class AdminBusinessVerifyView(APIView):
         from accounts.notify import OWNER_APPROVALS, business_owners, notify
         stamp = timezone.now().isoformat()
         if decision == "verify":
+            # A plan chosen with the listing is approved with it, so the owner can proceed to payment at once.
+            from billing.services import BillingError
+            plan_request = SubscriptionRequest.objects.select_for_update().filter(
+                business=business, status=SubscriptionRequest.Status.PENDING).first()
+            if plan_request is not None:
+                try:
+                    with transaction.atomic():
+                        open_payment_for(plan_request, request.user)
+                        plan_request.status = SubscriptionRequest.Status.APPROVED
+                        plan_request.reviewed_by = request.user
+                        plan_request.save(update_fields=("status", "reviewed_by"))
+                        AuditLog.objects.create(
+                            actor=request.user, action="plan_request_approve", target_type="Business",
+                            target_id=str(business.id), after={"business": business.name, "plan": plan_request.requested_plan,
+                                                               "with": "listing approval"},
+                        )
+                except BillingError:
+                    pass  # stays pending for the team to look at under Plan requests
             notify(business_owners(business), "application_approved", f"review:{business.id}:{stamp}",
                    f"{business.name} is approved and live", "Your listing is now visible to residents.", OWNER_APPROVALS)
         else:
             notify(business_owners(business), "application_changes", f"review:{business.id}:{stamp}",
                    f"{business.name} needs changes", business.verification_note or "The team asked for changes. Open the listing to see what to fix.", OWNER_APPROVALS)
         return Response({"id": str(business.id), "verification_level": business.verification_level, "hidden": business.hidden})
+
+
+def open_payment_for(plan_request, admin):
+    """An approved plan request: open its payment request (no invoice number, no PDF yet)
+    and tell the owner to proceed to payment. The plan does not change here; it starts
+    when the payment is verified (Razorpay) or recorded by the team (UPI / cash), and only
+    then is the tax invoice issued. Call inside a transaction; raises BillingError."""
+    from billing.services import BillingError, create_invoice, notify_plan_approved
+
+    business = plan_request.business
+    open_bills = Invoice.objects.filter(
+        business=business, status__in=(Invoice.Status.PENDING, Invoice.Status.OVERDUE), payment__isnull=True,
+    )
+    # Keep a payment request the owner already has for this plan (they may be paying it right now).
+    invoice = open_bills.filter(plan=plan_request.requested_plan).order_by("-created_at").first()
+    open_bills.exclude(pk=invoice.pk if invoice else None).update(status=Invoice.Status.CANCELLED)
+    if invoice is None:
+        invoice, _ = create_invoice(business, plan_request.requested_plan, timezone.localdate(), admin, notify_owner=False)
+    if invoice.status == Invoice.Status.PAID:
+        raise BillingError("This plan is already paid for that period.", "already_paid")
+    transaction.on_commit(lambda: notify_plan_approved(invoice, plan_request.id))
+    return invoice
 
 
 class AdminPlanRequestsView(APIView):
@@ -791,22 +828,14 @@ class AdminPlanRequestsView(APIView):
         plan_request.save(update_fields=("status", "reviewed_by"))
         invoice = None
         if decision == "approve":
-            # The plan does not change yet: it starts when an admin records the payment for this invoice.
-            from billing.services import BillingError, create_invoice
-
-            open_bills = Invoice.objects.filter(
-                business=plan_request.business, status__in=(Invoice.Status.PENDING, Invoice.Status.OVERDUE),
-                payment__isnull=True,
-            )
-            # Keep a payment request the owner already has for this plan (they may be paying it right now).
-            invoice = open_bills.filter(plan=plan_request.requested_plan).order_by("-created_at").first()
-            open_bills.exclude(pk=invoice.pk if invoice else None).update(status=Invoice.Status.CANCELLED)
-            if invoice is None:
-                try:
-                    invoice, _ = create_invoice(plan_request.business, plan_request.requested_plan, timezone.localdate(), request.user)
-                except BillingError as error:
-                    transaction.set_rollback(True)
-                    return Response({"detail": str(error)}, status=status.HTTP_400_BAD_REQUEST)
+            from billing.services import BillingError
+            try:
+                invoice = open_payment_for(plan_request, request.user)
+            except BillingError as error:
+                transaction.set_rollback(True)
+                code = getattr(error, "code", "") or "billing"
+                return Response({"detail": str(error), "code": code},
+                                status=status.HTTP_409_CONFLICT if code == "already_paid" else status.HTTP_400_BAD_REQUEST)
         AuditLog.objects.create(
             actor=request.user, action=f"plan_request_{decision}", target_type="Business",
             target_id=str(plan_request.business_id),
