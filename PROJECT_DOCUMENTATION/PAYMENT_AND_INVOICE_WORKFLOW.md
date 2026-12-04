@@ -69,8 +69,8 @@ found the paid Pro bill and checkout never opened.
 ## When online payment is off
 
 `razorpay.enabled()` is false when the keys are missing **or** when they are test
-keys (`rzp_test_`) on the live site (`DJANGO_DEBUG=false`) without
-`RAZORPAY_ALLOW_TEST_MODE=true`. Then:
+keys (`rzp_test_`) and `RAZORPAY_ALLOW_TEST_MODE=false` (test keys are allowed by
+default while MySobo takes test payments). Then:
 
 - `GET /api/owner/plans/` returns `online_payments: false`;
 - the Plans page says "Request {plan}" and the team bills by hand;
@@ -102,7 +102,7 @@ shown only after the server's verify answer, never from the browser callback.
 
 `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET`, `RAZORPAY_WEBHOOK_SECRET` (server
 only; the key id is the only value sent to the browser), and
-`RAZORPAY_ALLOW_TEST_MODE` (staging only). Without usable keys the checkout
+`RAZORPAY_ALLOW_TEST_MODE` (default true; `false` turns test keys off). Without usable keys the checkout
 endpoint returns 503 and the page says online payment is not set up.
 Webhook URL in the Razorpay Dashboard: `https://<domain>/api/payments/razorpay/webhook/`.
 

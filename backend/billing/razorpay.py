@@ -27,7 +27,8 @@ def enabled():
 def test_keys_blocked():
     """Test keys open Razorpay's demo checkout ("make this payment succeed or fail?").
     Real customers must never reach it, so on the live site (DEBUG off) test keys
-    switch online payment off unless RAZORPAY_ALLOW_TEST_MODE=true (staging only)."""
+    switch online payment off when RAZORPAY_ALLOW_TEST_MODE=false (default: allowed,
+    while MySobo takes test payments only)."""
     return mode() == "test" and not getattr(settings, "RAZORPAY_ALLOW_TEST_MODE", False)
 
 

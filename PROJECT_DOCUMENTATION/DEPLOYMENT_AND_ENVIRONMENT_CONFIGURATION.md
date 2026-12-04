@@ -21,8 +21,9 @@ Vercel, see [`docs/SELF_HOSTING.md`](../docs/SELF_HOSTING.md).
 | Frontend (public, build time) | `VITE_GOOGLE_CLIENT_ID` (optional fallback; the backend sends the client id) |
 | Set by Vercel itself | `VERCEL_URL`, `VERCEL_BRANCH_URL`, `VERCEL_PROJECT_PRODUCTION_URL` (added to allowed hosts) |
 
-**Razorpay test keys on the live site:** with `rzp_test_` keys and `DJANGO_DEBUG=false`,
-online payment is switched off unless `RAZORPAY_ALLOW_TEST_MODE=true`. Put live keys in
+**Razorpay test keys on the live site:** the live site takes **test payments** for now
+(`rzp_test_` keys, Razorpay's test checkout, no real money). That is allowed by default;
+`RAZORPAY_ALLOW_TEST_MODE=false` switches online payment off while the keys are test keys. Put live keys in
 the backend project's variables and redeploy to take real payments.
 
 ## Before every commit (from AGENTS.md)

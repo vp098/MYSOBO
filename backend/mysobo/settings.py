@@ -572,9 +572,10 @@ RAZORPAY_KEY_ID = (env("RAZORPAY_KEY_ID", "") or "").strip()
 RAZORPAY_KEY_SECRET = (env("RAZORPAY_KEY_SECRET", "") or "").strip()
 RAZORPAY_WEBHOOK_SECRET = (env("RAZORPAY_WEBHOOK_SECRET", "") or "").strip()
 RAZORPAY_ENABLED = bool(RAZORPAY_KEY_ID and RAZORPAY_KEY_SECRET)
-# rzp_test_ keys show Razorpay's demo checkout. Allowed locally (DEBUG) or on a
-# staging deploy that sets this; on the live site they turn online payment off.
-RAZORPAY_ALLOW_TEST_MODE = env_bool("RAZORPAY_ALLOW_TEST_MODE", DEBUG)
+# rzp_test_ keys show Razorpay's test checkout (no real money). The live site takes
+# test payments for now, so they are allowed by default; RAZORPAY_ALLOW_TEST_MODE=false
+# switches online payment off while the keys are test keys.
+RAZORPAY_ALLOW_TEST_MODE = env_bool("RAZORPAY_ALLOW_TEST_MODE", True)
 
 # Seller details printed on invoices. Without a GSTIN the PDF says "INVOICE", not "TAX INVOICE".
 INVOICE_SELLER_NAME = env("INVOICE_SELLER_NAME", "MySobo") or "MySobo"
