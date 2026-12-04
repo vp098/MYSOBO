@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { ApiError, apiGet, apiPost } from "./services/api";
 import { useT, type MessageKey } from "./i18n";
+import { Flash } from "./flash";
 
 /* Razorpay Checkout for invoices. The server creates the order and decides
    whether a payment counts: this file never marks anything paid itself. */
@@ -162,10 +163,9 @@ const PAY_BADGE: Record<PaymentRow["status"], { cls: string; key: MessageKey }> 
 
 const stamp = (value: string | null) => (value ? new Date(value).toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short" }) : "—");
 
-export function PayNoteBanner({ note }: { note: PayNote | null }) {
+export function PayNoteBanner({ note, onDone }: { note: PayNote | null; onDone?: () => void }) {
   const { t } = useT();
-  if (!note) return null;
-  return <p className={`payBanner ${note.tone}`} role={note.tone === "bad" ? "alert" : "status"}>{t(note.key, note.vars)}</p>;
+  return <Flash message={note ? t(note.key, note.vars) : ""} tone={note?.tone ?? "info"} onDone={onDone} />;
 }
 
 /** Online payment attempts for the owner's own businesses. */

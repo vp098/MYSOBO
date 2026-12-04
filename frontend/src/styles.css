@@ -3777,3 +3777,20 @@ input, textarea, select, button, optgroup, option { font-family: inherit; }
 .mbDup { margin: 2px 0 4px; color: var(--marigold-40); font-size: 13px; font-weight: 600; }
 :root[data-theme="dark"] .mbDup { color: var(--marigold-60); }
 .rvReply .odLink { padding: 0; border: 0; background: none; font: inherit; font-weight: 600; cursor: pointer; }
+
+/* Flash messages (Dec 2026): slide in under the top bar, hide by themselves, close by hand. */
+.flash { position: fixed; z-index: 70; top: calc(var(--topbar-h, 64px) + 10px); left: 50%; width: min(460px, calc(100vw - 24px)); transform: translateX(-50%);
+  display: flex; align-items: flex-start; gap: 10px; padding: 12px 8px 12px 14px; border: 1px solid var(--outline-variant); border-left-width: 4px; border-radius: 10px;
+  background: var(--card, var(--surface)); color: var(--on-surface); font-size: 14.5px; line-height: 1.45; animation: flashIn .24s ease-out both; }
+.flash p { margin: 0; flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.flash.ok { border-left-color: var(--primary); }
+.flash.info { border-left-color: var(--marigold, #F2A33A); }
+.flash.bad { border-color: var(--on-error-container); border-left-color: var(--on-error-container); color: var(--on-error-container); background: var(--error-container); }
+.flash.leaving { animation: flashOut .22s ease-in both; }
+.flashClose { flex: none; display: grid; place-items: center; width: 28px; height: 28px; margin-top: -3px; border: 0; border-radius: 6px; background: transparent; color: inherit; cursor: pointer; }
+.flashClose:hover { background: rgba(0, 0, 0, .06); }
+@keyframes flashIn { from { opacity: 0; transform: translate(-50%, -12px); } to { opacity: 1; transform: translate(-50%, 0); } }
+@keyframes flashOut { to { opacity: 0; transform: translate(-50%, -12px); } }
+.ntToast.leaving { animation: flashOutSide .22s ease-in both; }
+@keyframes flashOutSide { to { opacity: 0; transform: translateY(-8px); } }
+@media (prefers-reduced-motion: reduce) { .flash, .flash.leaving, .ntToast.leaving { animation: none; } }

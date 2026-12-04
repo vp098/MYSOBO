@@ -11,6 +11,7 @@ import { ME_KEY, ROUTES } from "./session";
 import { ThemePicker } from "./theme";
 import { MyTickets, TicketForm, TicketStatus, type Ticket } from "./support";
 import { AvatarPicker } from "./ownerFlows";
+import { Flash } from "./flash";
 
 /** Resident dashboard at /sobo/resident/*: home, search, saved, offers, activity, support, profile. */
 
@@ -270,8 +271,8 @@ function Profile({ user }: { user: PortalUser }) {
             <label>{t("au.name")}<input name="name" defaultValue={user.name ?? ""} minLength={2} maxLength={150} required /></label>
             {user.email && <p className="odRowMeta">{t("au.email")}: {user.email}</p>}
             {user.mobile && <p className="odRowMeta">{t("login.mobile")}: {user.mobile}</p>}
-            {notice && <p className="successMessage">{notice}</p>}
-            {error && <p className="formError">{error}</p>}
+            <Flash message={notice} onDone={() => setNotice("")} />
+            <Flash message={error} tone="bad" onDone={() => setError("")} />
             <button className="odBtn" type="submit">{t("rd.saveName")}</button>
           </form>
         </section>

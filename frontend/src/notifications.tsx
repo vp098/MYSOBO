@@ -271,28 +271,31 @@ function NewNoteToast({ notes, onOpen }: { notes: Note[]; onOpen: (note: Note) =
   const { t } = useT();
   const known = useRef<Set<string> | null>(null);
   const [toast, setToast] = useState<Note | null>(null);
+  const [leaving, setLeaving] = useState(false);
+  // Slide out, then remove (the slide is skipped with reduced motion).
+  const close = () => { setLeaving(true); window.setTimeout(() => { setToast(null); setLeaving(false); }, 220); };
 
   useEffect(() => {
     if (!notes.length && known.current === null) return;
     if (known.current === null) { known.current = new Set(notes.map((note) => note.id)); return; }
     const fresh = notes.filter((note) => !note.read && !known.current!.has(note.id) && !POP_KINDS.has(note.kind));
     notes.forEach((note) => known.current!.add(note.id));
-    if (fresh.length) { setToast(fresh[0]); chime(); }
+    if (fresh.length) { setLeaving(false); setToast(fresh[0]); chime(); }
   }, [notes]);
 
   useEffect(() => {
     if (!toast) return;
-    const timer = window.setTimeout(() => setToast(null), TOAST_MS);
+    const timer = window.setTimeout(close, TOAST_MS);
     return () => window.clearTimeout(timer);
   }, [toast]);
 
   if (!toast) return null;
   return (
-    <div className="ntToast" role="status" aria-live="polite">
+    <div className={`ntToast${leaving ? " leaving" : ""}`} role="status" aria-live="polite">
       <Bell size={18} aria-hidden="true" />
       <div className="ntToastText"><b>{toast.title}</b>{toast.body && <span>{toast.body}</span>}</div>
-      {toast.link && <button type="button" className="odBtn small" onClick={() => { onOpen(toast); setToast(null); }}>{t("nt.open")}</button>}
-      <button type="button" className="ntToastClose" aria-label={t("close")} onClick={() => setToast(null)}><X size={16} /></button>
+      {toast.link && <button type="button" className="odBtn small" onClick={() => { onOpen(toast); close(); }}>{t("nt.open")}</button>}
+      <button type="button" className="ntToastClose" aria-label={t("close")} onClick={close}><X size={16} /></button>
     </div>
   );
 }
