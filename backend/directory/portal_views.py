@@ -1191,7 +1191,7 @@ def _payments_off_reason():
     if razorpay.enabled():
         return ""
     if razorpay.test_keys_blocked():
-        return "test keys on the live site (set live keys, or RAZORPAY_ALLOW_TEST_MODE=true for test payments)"
+        return "test keys blocked by RAZORPAY_ALLOW_TEST_MODE=false (remove it for test payments, or set live keys)"
     return "RAZORPAY_KEY_ID / RAZORPAY_KEY_SECRET not set"
 
 

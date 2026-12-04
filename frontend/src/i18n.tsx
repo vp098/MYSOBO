@@ -200,6 +200,7 @@ const messages = {
   "of.limitNote2": ["How many offers can be active at once depends on your plan (see Plans & Billing).", "એક સાથે કેટલી ઓફર ચાલુ રહે તે તમારા પ્લાન પર આધાર રાખે છે (પ્લાન અને બિલિંગ જુઓ).", "एक साथ कितने ऑफ़र सक्रिय रह सकते हैं, यह आपके प्लान पर निर्भर है (प्लान और बिलिंग देखें)।"],
   "pay.now": ["Proceed to payment · {total}", "પેમેન્ટ માટે આગળ વધો · {total}", "भुगतान के लिए आगे बढ़ें · {total}"],
   "pay.proceed": ["Proceed to payment", "પેમેન્ટ માટે આગળ વધો", "भुगतान के लिए आगे बढ़ें"],
+  "pay.howTo": ["How to pay", "કેવી રીતે ચૂકવવું", "भुगतान कैसे करें"],
   "pay.viewRequest": ["View payment request", "પેમેન્ટ રિક્વેસ્ટ જુઓ", "भुगतान अनुरोध देखें"],
   "pay.dueTitle": ["Approved – payment pending", "મંજૂર – પેમેન્ટ બાકી", "मंज़ूर – भुगतान बाकी"],
   "pay.dueBody": ["{plan} for {business}: {total} incl. GST. Your invoice is issued once the payment is confirmed.", "{business} માટે {plan}: GST સાથે {total}. પેમેન્ટ કન્ફર્મ થતાં ઇન્વૉઇસ મળશે.", "{business} के लिए {plan}: GST सहित {total}। भुगतान की पुष्टि होते ही इनवॉइस मिलेगा।"],
