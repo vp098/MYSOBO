@@ -29,6 +29,36 @@
 6. **Tax invoice PDF:** `GET /api/invoices/<id>/pdf/`. Owners get 403
    (`not_paid`) before payment; admins can see the payment-request PDF.
 
+## Same-day upgrades
+
+Bills are unique per **listing + plan + start date** (constraint
+`one_open_invoice_per_business_plan_period`, migration `billing/0009`). An owner
+who paid for Pro today and asks for Premium today gets a separate Premium bill;
+the paid Pro bill is never reopened and Pro stays on until Premium is paid.
+Before this, both plans shared one bill per start date, so the Premium request
+found the paid Pro bill and checkout never opened.
+
+## When online payment is off
+
+`razorpay.enabled()` is false when the keys are missing **or** when they are test
+keys (`rzp_test_`) on the live site (`DJANGO_DEBUG=false`) without
+`RAZORPAY_ALLOW_TEST_MODE=true`. Then:
+
+- `GET /api/owner/plans/` returns `online_payments: false`;
+- the Plans page says "Request {plan}" and the team bills by hand;
+- Invoices show **no** Pay now / Try again button, only "pay the SOBO team by UPI
+  or cash" (`inv.payNoteOffline`);
+- Admin → Payments shows *Not configured* or *Test keys blocked on the live site*.
+
+This stops owners from reaching Razorpay's demo "succeed or fail?" screen, where
+bills only ever stayed Pending.
+
+## Messages on screen
+
+Payment results (cancelled, failed, checking, paid) are shown with the sliding
+`Flash` message (`frontend/src/flash.tsx`) through `PayNoteBanner`. Success is
+shown only after the server's verify answer, never from the browser callback.
+
 ## Failure handling
 
 | Case | Behaviour |
@@ -43,8 +73,14 @@
 ## Configuration
 
 `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET`, `RAZORPAY_WEBHOOK_SECRET` (server
-only; the key id is the only value sent to the browser). Without keys the
-checkout endpoint returns 503 and the page says online payment is not set up.
+only; the key id is the only value sent to the browser), and
+`RAZORPAY_ALLOW_TEST_MODE` (staging only). Without usable keys the checkout
+endpoint returns 503 and the page says online payment is not set up.
+Webhook URL in the Razorpay Dashboard: `https://<domain>/api/payments/razorpay/webhook/`.
+
+Owner GST numbers (on the listing) are optional. Spaces, dashes and other
+symbols are dropped and the format is checked the same way in the browser and
+on the server: `^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z][0-9A-Z]{3}$`.
 
 Test mode: card `4100 2800 0000 1007` (any future expiry, any CVV; on the mock
 bank page an OTP of 4–10 digits succeeds), UPI `success@razorpay` /

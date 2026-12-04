@@ -15,7 +15,9 @@ React Router 7; icons from lucide-react; framer-motion for a few transitions.
 | `theme.tsx` | Themes on `<html data-theme>`: warm, neutral, light, dark. Stored as `mysobo-theme` |
 | `i18n.tsx` | Messages `[en, gu, hi]`, `useT()`, `LanguageSwitch`. Language stored as `mysobo-lang` and synced to the profile (`langSync.tsx`) |
 | `splash.ts`, `pwa.tsx` | Launch splash, install prompt, service worker registration |
-| `accountMenu.tsx` | Avatar menu in the top bar: Dashboard, Settings, Log out (`settingsPathFor`) |
+| `accountMenu.tsx` | Avatar menu in the top bar: Dashboard, Profile & settings, Log out (`settingsPathFor`) |
+| `flash.tsx` | `Flash`: on-screen message that slides in, hides itself (4.5/6/7 s by tone) and calls `onDone`; portal to `<body>`; reduced-motion aware |
+| `sheetSelect.tsx` | `SheetSelect`: bottom-sheet picker on phones, dropdown on wider screens, with a hidden real `<select>` for forms and drafts |
 | `notifications.tsx` | Bell with inbox, approval popup with Pay now, new-notification popup, Supabase Realtime subscription |
 | `passwordReset.tsx` | Forgot-password and new-password pages |
 
@@ -31,7 +33,7 @@ React Router 7; icons from lucide-react; framer-motion for a few transitions.
 | `/business/:slug` | `ListingPage` | `listing.tsx` |
 | `/services`, `/products`, `/categories/:slug` | `BrowseKind`, `CategoryPage` | `browse.tsx`, `App.tsx` |
 | `/sobo/resident/*` | `ResidentDashboard` | `resident.tsx` |
-| `/sobo/business-owner/*` | `OwnerDashboard` | `owner.tsx`, `ownerFlows.tsx`, `photos.tsx`, `payments.tsx` |
+| `/sobo/business-owner/*` | `OwnerDashboard` | `owner.tsx`, `ownerFlows.tsx`, `ownerReviews.tsx`, `photos.tsx`, `payments.tsx` |
 | `/sobo/admin/*` | `SuperAdminDashboard` | `superadmin.tsx`, `adminOverview.tsx`, `adminInbox.tsx`, `adminBilling.tsx` |
 
 ## Resident dashboard (`resident.tsx`)
