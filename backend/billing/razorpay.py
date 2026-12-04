@@ -21,7 +21,14 @@ class RazorpayError(Exception):
 
 
 def enabled():
-    return bool(getattr(settings, "RAZORPAY_ENABLED", False))
+    return bool(getattr(settings, "RAZORPAY_ENABLED", False)) and not test_keys_blocked()
+
+
+def test_keys_blocked():
+    """Test keys open Razorpay's demo checkout ("make this payment succeed or fail?").
+    Real customers must never reach it, so on the live site (DEBUG off) test keys
+    switch online payment off unless RAZORPAY_ALLOW_TEST_MODE=true (staging only)."""
+    return mode() == "test" and not getattr(settings, "RAZORPAY_ALLOW_TEST_MODE", False)
 
 
 def mode():

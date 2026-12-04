@@ -128,6 +128,7 @@ export function PayInvoiceButton({ invoiceId, total, onNote, autoStart = false }
         .catch(() => undefined);
     });
     setPhase("open");
+    setNote({ tone: "info", key: "pay.otp" });
     checkout.open();
   }
 
@@ -202,7 +203,7 @@ export function OwnerPayments() {
 }
 
 type AdminPayments = {
-  mode: string; enabled: boolean; webhook: boolean; rows: PaymentRow[];
+  mode: string; enabled: boolean; test_blocked?: boolean; webhook: boolean; rows: PaymentRow[];
   summary: { count: number; paid: number; paid_paise: number; failed: number; pending: number; needs_refund: number };
 };
 
@@ -221,7 +222,7 @@ export function AdminOnlinePayments() {
     <section className="odCard">
       <div className="odCardHead">
         <h2>Online payments (Razorpay)</h2>
-        {data && <span className={`odBadge ${!data.enabled ? "muted" : data.mode === "live" ? "ok" : "wait"}`}>{!data.enabled ? "Not configured" : data.mode === "live" ? "Live mode" : "Test mode"}</span>}
+        {data && <span className={`odBadge ${!data.enabled ? "muted" : data.mode === "live" ? "ok" : "wait"}`}>{data.test_blocked ? "Test keys blocked on the live site" : !data.enabled ? "Not configured" : data.mode === "live" ? "Live mode" : "Test mode"}</span>}
       </div>
       {data && !data.webhook && data.enabled && <p className="obNote">Webhook secret is not set: payments still verify at checkout, but closed-browser payments are not picked up until it is.</p>}
       {s && (

@@ -2,9 +2,7 @@
    Source of truth: the MySobo brand colours board (canvas "Colours").
    Use about 60% Paper, 22% Mint, 10% Leaf Green, 5% Marigold, 3% Indigo.
    Marigold always takes dark text; never white text on marigold.
-   Fonts (free, Google Fonts): Rasa (headings, logo), Hind Vadodara (body),
-   Baloo Bhai 2 (buttons, tags) cover Gujarati + Latin; Martel, Hind and
-   Baloo 2 cover Hindi; DM Mono for small English labels. */
+   Fonts (free, Google Fonts), by language: see "Typography" at the end of this file. */
 :root {
   /* Tonal scales (tone 10 = darkest, 99 = lightest; 40/60 = brand) */
   --green-10: #0A2615; --green-20: #0F3A22; --green-30: #1B5632; --green-40: #2B7A4B;
@@ -53,10 +51,6 @@
   --bar-bg: rgba(255, 255, 255, .96);
 
   /* Type */
-  --font-display: Rasa, Martel, "Noto Serif Gujarati", Georgia, serif;
-  --font-body: "Hind Vadodara", Hind, "Noto Sans Gujarati", "Segoe UI", Arial, sans-serif;
-  --font-ui: "Baloo Bhai 2", "Baloo 2", "Hind Vadodara", "Noto Sans Gujarati", sans-serif;
-  --font-mono: "DM Mono", ui-monospace, monospace;
 
   /* Motion (Material 3 easing) */
   --ease-standard: cubic-bezier(.2, 0, 0, 1);
@@ -82,7 +76,6 @@ button, .button, .smallButton, .statusPill, .subcategoryChip, .kindTabs button, 
 /* Gujarati script needs a little more room to stay readable */
 :lang(gu), :lang(hi) { line-height: 1.6; }
 :lang(gu) .hero h1, :lang(hi) .hero h1 { line-height: 1.2; }
-/* DM Mono has no Gujarati or Devanagari letters: use the UI face for labels */
 :lang(gu) .eyebrow, :lang(hi) .eyebrow { font-family: var(--font-ui); font-size: 13px; font-weight: 600; letter-spacing: .02em; }
 :focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
 @media (prefers-reduced-motion: reduce) {
@@ -396,7 +389,7 @@ button, .button, .smallButton, .statusPill, .subcategoryChip, .kindTabs button, 
 .ownerAvatar {
   width: 40px; height: 40px; flex: 0 0 40px; border-radius: 12px;
   display: grid; place-items: center; background: #174b34; color: white;
-  font-family: Georgia, serif; font-size: 18px;
+  font-family: var(--font-display); font-size: 18px;
 }
 .portalEmpty {
   padding: 22px 16px; border: 1px dashed #cbd8cb; border-radius: 12px;
@@ -436,7 +429,7 @@ button, .button, .smallButton, .statusPill, .subcategoryChip, .kindTabs button, 
 .ownerSteps li { display: grid; grid-template-columns: 36px 1fr; gap: 12px; align-items: start; }
 .ownerSteps li > span {
   width: 36px; height: 36px; display: grid; place-items: center; border-radius: 50%;
-  background: #174b34; color: white; font-family: Georgia, serif;
+  background: #174b34; color: white; font-family: var(--font-display);
 }
 .ownerSteps p { margin: 4px 0 0; color: #617469; line-height: 1.5; }
 .ownerHowSignedOut { margin-bottom: 48px; }
@@ -3294,11 +3287,6 @@ table.srOnly { display: block; max-width: 1px; max-height: 1px; }
    for its own sake. Applies to every theme; the dark theme keeps its own
    surfaces below.
    ===================================================================== */
-:root {
-  --font-display: "Hind Vadodara", Hind, "Noto Sans Gujarati", "Segoe UI", system-ui, sans-serif;
-  --font-ui: var(--font-display);
-  --font-body: var(--font-display);
-}
 :root:not([data-theme="dark"]) {
   --primary: #1F6B43;
   --primary-light: #3C8A5E;
@@ -3411,10 +3399,6 @@ h1, h2, h3 { letter-spacing: -.01em; }
    Martel (serif) and Hind (sans); uppercase and tracking apply to Latin only.
    ===================================================================== */
 :root {
-  --font-display: Newsreader, Rasa, Martel, Georgia, serif;
-  --font-body: "Hanken Grotesk", "Hind Vadodara", Hind, system-ui, sans-serif;
-  --font-ui: var(--font-body);
-  --font-mono: "DM Mono", ui-monospace, monospace;
   --r-card: 6px;
 }
 :root:not([data-theme="dark"]) {
@@ -3625,7 +3609,6 @@ body:has(.odSheet) .spFab { display: none; }
    (Newsreader headings, Hanken Grotesk text, Hind Vadodara / Hind).
    --font-sans is an alias for the body font, used by the controls below.
    ===================================================================== */
-:root { --font-sans: var(--font-body); }
 :lang(en) .odBtn.outline, :lang(en) .odBtn.ghost { text-transform: none; letter-spacing: 0; font-size: 14px; }
 
 /* Admin home header: plain heading, no pattern or tinted block */
@@ -3717,3 +3700,27 @@ a.auSubmit { display: flex; align-items: center; justify-content: center; text-d
 .ntToastClose:hover { background: var(--surface-container, rgba(0,0,0,.05)); }
 @media (max-width: 720px) { .ntToast { left: 12px; right: 12px; width: auto; } }
 @media (prefers-reduced-motion: reduce) { .ntToast { animation: none; } }
+
+/* =====================================================================
+   Typography (Dec 2026). One mapping everywhere: app, dashboards, admin,
+   website, forms, buttons and cards. <html lang> picks the set.
+     English   headings Newsreader   text Hanken Grotesk
+     Gujarati  headings Rasa         text Hind Vadodara
+     Hindi     headings Martel       text Hind
+   Labels that used a mono face use the text face now.
+   ===================================================================== */
+:root {
+  --font-display: Newsreader, Georgia, serif;
+  --font-body: "Hanken Grotesk", system-ui, sans-serif;
+}
+:root:lang(gu) {
+  --font-display: Rasa, "Noto Serif Gujarati", serif;
+  --font-body: "Hind Vadodara", "Noto Sans Gujarati", sans-serif;
+}
+:root:lang(hi) {
+  --font-display: Martel, "Noto Serif Devanagari", serif;
+  --font-body: Hind, "Noto Sans Devanagari", sans-serif;
+}
+:root { --font-ui: var(--font-body); --font-sans: var(--font-body); --font-mono: var(--font-body); }
+/* Form controls do not inherit the page font on their own (textareas fall back to monospace). */
+input, textarea, select, button, optgroup, option { font-family: inherit; }

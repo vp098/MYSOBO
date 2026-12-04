@@ -18,7 +18,7 @@ from .services import create_invoice, record_payment
 KEY_SECRET = "test-key-secret"
 HOOK_SECRET = "test-webhook-secret"
 RZP = dict(RAZORPAY_KEY_ID="rzp_test_abc", RAZORPAY_KEY_SECRET=KEY_SECRET, RAZORPAY_WEBHOOK_SECRET=HOOK_SECRET,
-           RAZORPAY_ENABLED=True, MEDIA_ROOT=tempfile.mkdtemp(prefix="mysobo-rzp-"))
+           RAZORPAY_ENABLED=True, RAZORPAY_ALLOW_TEST_MODE=True, MEDIA_ROOT=tempfile.mkdtemp(prefix="mysobo-rzp-"))
 
 
 def sign(secret, message):
@@ -132,6 +132,15 @@ class RazorpayTests(TestCase):
     @override_settings(RAZORPAY_ENABLED=False)
     def test_checkout_unavailable_without_keys(self):
         self.assertEqual(self.checkout().status_code, 503)
+
+    @override_settings(RAZORPAY_ALLOW_TEST_MODE=False)
+    def test_live_site_never_opens_the_test_mode_checkout(self):
+        # Test keys on the live site: no demo "succeed or fail?" checkout for real owners.
+        self.assertEqual(self.checkout().status_code, 503)
+
+    @override_settings(RAZORPAY_ALLOW_TEST_MODE=False, RAZORPAY_KEY_ID="rzp_live_abc")
+    def test_live_keys_still_work_on_the_live_site(self):
+        self.assertEqual(self.checkout().status_code, 200)
 
     def test_verified_payment_marks_invoice_paid_and_unlocks_plan(self):
         order_id = self.checkout().json()["order_id"]

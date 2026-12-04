@@ -653,22 +653,9 @@ function Footer() {
   );
 }
 
-/** Manrope (the face anedya.io uses) is loaded only while the website is open, so the app keeps its own fonts. */
-const SITE_FONT_HREF = "https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700&display=swap";
-function useSiteFont() {
-  useEffect(() => {
-    if (document.querySelector(`link[href="${SITE_FONT_HREF}"]`)) return;
-    const link = document.createElement("link");
-    link.rel = "stylesheet";
-    link.href = SITE_FONT_HREF;
-    document.head.appendChild(link);
-  }, []);
-}
-
 export function SiteHome({ user }: { user?: PortalUser; onAuthChange?: () => void }) {
   const { lang } = useT();
   const photos = usePhotoList();
-  useSiteFont();
   useEffect(() => {
     const seo = SEO[lang];
     document.title = seo.title;
