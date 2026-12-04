@@ -2736,6 +2736,8 @@ a.sorbStopInner:focus-visible .sorbLabel { box-shadow: 0 0 0 2px var(--primary);
 .lvTable td { padding: 10px 4px; border-bottom: 1px solid var(--v-border); vertical-align: top; }
 .lvTable tr:last-child td { border-bottom: 0; }
 .lvTable small { display: block; color: var(--v-muted); font-size: 12.5px; }
+.lvTable .lvGroup th { padding: 16px 4px 6px; border-bottom: 1px solid var(--v-border); text-align: left; font-family: var(--font-display); font-size: 16px; font-weight: 600; line-height: 1.3; }
+.lvTable tbody:first-child .lvGroup th { padding-top: 4px; }
 .lvPrice { font-family: var(--font-mono); text-align: right; white-space: nowrap; }
 .lvOffers { display: grid; gap: 10px; margin: 0; padding: 0; list-style: none; }
 .lvOffers li { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 12px; }
@@ -3877,6 +3879,25 @@ input, textarea, select, button, optgroup, option { font-family: inherit; }
 .btDocs { display: grid; gap: 8px; margin: 10px 0 0; padding: 0; list-style: none; }
 .btDocs li { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .btDecide { display: grid; gap: 8px; align-content: start; min-width: 200px; }
+.btListing { margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--outline-variant); }
+.btListing .btDocs { margin-top: 6px; }
+/* Add-business wizard: trusted documents sent with the listing */
+.obDocs { display: grid; gap: 10px; min-width: 0; margin: 16px 0 0; padding: 14px; border: 1px solid var(--outline-variant); border-radius: 10px; }
+.obDocs legend { padding: 0 6px; font-weight: 700; }
+.obDocs > .odSmall { margin: 0; }
+.obDocList { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.obDocList li { display: flex; align-items: center; gap: 10px; min-width: 0; padding: 8px 10px; border: 1px solid var(--outline-variant); border-radius: 8px; }
+.obDocList li > span { display: grid; flex: 1; min-width: 0; }
+.obDocList small { overflow: hidden; color: var(--on-surface-variant); text-overflow: ellipsis; white-space: nowrap; }
+.obDocPick { display: flex; align-items: flex-end; gap: 10px; flex-wrap: wrap; }
+.obDocPick > label:first-child { display: grid; flex: 1 1 200px; gap: 4px; min-width: 0; }
+.obDocPick select { width: 100%; min-height: 40px; padding: 0 10px; border: 1px solid var(--outline-variant); border-radius: 10px; background: var(--card); color: var(--on-surface); font: inherit; }
+.obDocFile { position: relative; overflow: hidden; cursor: pointer; }
+.obDocFile input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
+.obDocFile.off { opacity: .5; cursor: not-allowed; }
+.obDocFile.off input { cursor: not-allowed; }
+.ocSubPick { display: grid; gap: 4px; max-width: 560px; margin: 0 0 12px; font-size: 13px; color: var(--on-surface-variant); }
+.ocSubPick select { min-height: 40px; padding: 0 10px; border: 1px solid var(--outline-variant); border-radius: 10px; background: var(--card); color: var(--on-surface); font: inherit; font-size: 14px; }
 .aiForm { display: flex; align-items: flex-end; gap: 10px; flex-wrap: wrap; margin-bottom: 12px; }
 .aiForm .saField { flex: 1 1 240px; }
 

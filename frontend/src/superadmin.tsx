@@ -1,5 +1,5 @@
 import { Link, useParams } from "react-router-dom";
-import { AdminInvites, BadgeQueue } from "./adminTrust";
+import { AdminInvites, BadgeQueue, ListingDocuments } from "./adminTrust";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState, type FormEvent, type ReactNode } from "react";
 import { apiGet, apiPost, apiPut, type Business, type PortalUser } from "./services/api";
@@ -314,6 +314,7 @@ function Verification({ claims, pending, run }: { claims: Claim[]; pending: Admi
                     {business.phone && <div><dt>Phone</dt><dd>{business.phone}</dd></div>}
                     <div><dt>Requested</dt><dd>{when(business.approval_requested_at ?? undefined)}</dd></div>
                   </dl>
+                  <ListingDocuments businessId={business.id} run={run} />
                 </div>
                 <Decision
                   acceptLabel="Approve and put live"

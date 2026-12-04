@@ -1,4 +1,5 @@
 """Owner catalog management, admin catalog moderation and admin user management."""
+import uuid
 from decimal import Decimal, InvalidOperation
 
 from django.contrib.auth import get_user_model
@@ -11,7 +12,7 @@ from rest_framework.views import APIView
 
 from accounts.models import AdminRole, Profile
 
-from .models import AuditLog, Business, BusinessProduct, BusinessService, CatalogPhoto
+from .models import AuditLog, Business, BusinessProduct, BusinessService, CatalogPhoto, Subcategory
 from .permissions import IsSuperAdmin
 
 from billing.limits import catalog_limit, count_words  # noqa: E402
@@ -67,6 +68,8 @@ def item_row(item, kind, request=None):
         "specs": item.specs or [], "photos": photo_urls(item, request),
         "business_id": str(item.business_id), "business": item.business.name, "business_slug": item.business.slug,
         "category": item.category.name if item.category_id else "", "category_id": str(item.category_id) if item.category_id else None,
+        "subcategory": item.subcategory.name if item.subcategory_id else "",
+        "subcategory_id": str(item.subcategory_id) if item.subcategory_id else None,
         "active": item.active, "available": item.available, "updated_at": item.updated_at,
     }
     if kind == "service":
@@ -88,6 +91,14 @@ def _money(value):
     return amount
 
 
+def _is_uuid(value):
+    try:
+        uuid.UUID(str(value))
+    except ValueError:
+        return False
+    return True
+
+
 def _apply_changes(item, kind, data):
     fields = []
     for key in ("name", "description"):
@@ -105,6 +116,18 @@ def _apply_changes(item, kind, data):
                 raise ValueError(f"{key} must be true or false.")
             setattr(item, key, data[key])
             fields.append(key)
+    if "subcategory_id" in data:
+        value = data["subcategory_id"]
+        if value in (None, ""):
+            item.subcategory = None
+        else:
+            supports = "supports_services" if kind == "service" else "supports_products"
+            subcategory = Subcategory.objects.filter(
+                id=value, category_id=item.category_id, active=True, approved=True, **{supports: True}).first()                 if _is_uuid(value) else None
+            if subcategory is None:
+                raise ValueError("Choose a subcategory in this item's category.")
+            item.subcategory = subcategory
+        fields.append("subcategory")
     if "specs" in data:
         item.specs = clean_specs(data["specs"])
         fields.append("specs")
@@ -126,9 +149,9 @@ class OwnerCatalogView(APIView):
     def get(self, request):
         business = get_object_or_404(Business, id=request.query_params.get("business_id"), members__user=request.user, deleted_at__isnull=True)
         rows = [item_row(item, "service", request) for item in BusinessService.objects.filter(business=business)
-                .select_related("business", "category").prefetch_related("photos").order_by("name")]
+                .select_related("business", "category", "subcategory").prefetch_related("photos").order_by("name")]
         rows += [item_row(item, "product", request) for item in BusinessProduct.objects.filter(business=business)
-                 .select_related("business", "category").prefetch_related("photos").order_by("name")]
+                 .select_related("business", "category", "subcategory").prefetch_related("photos").order_by("name")]
         return Response(rows)
 
 
@@ -141,7 +164,7 @@ class OwnerCatalogItemView(APIView):
         model = MODELS.get(kind)
         if model is None:
             return None
-        return get_object_or_404(model.objects.select_related("business", "category"), id=item_id, business__members__user=request.user)
+        return get_object_or_404(model.objects.select_related("business", "category", "subcategory"), id=item_id, business__members__user=request.user)
 
     def patch(self, request, kind, item_id):
         item = self._item(request, kind, item_id)
@@ -174,7 +197,7 @@ class AdminCatalogView(APIView):
         wanted = request.query_params.get("status")
         rows = []
         for kind in kinds:
-            items = MODELS[kind].objects.select_related("business", "category").prefetch_related("photos").filter(business__deleted_at__isnull=True)
+            items = MODELS[kind].objects.select_related("business", "category", "subcategory").prefetch_related("photos").filter(business__deleted_at__isnull=True)
             if query:
                 items = items.filter(Q(name__icontains=query) | Q(business__name__icontains=query) | Q(category__name__icontains=query))
             if wanted == "active":
@@ -195,7 +218,7 @@ class AdminCatalogItemView(APIView):
         model = MODELS.get(kind)
         if model is None:
             return Response({"detail": "Unknown item type."}, status=status.HTTP_404_NOT_FOUND)
-        item = get_object_or_404(model.objects.select_related("business", "category"), id=item_id)
+        item = get_object_or_404(model.objects.select_related("business", "category", "subcategory"), id=item_id)
         active = request.data.get("active")
         if not isinstance(active, bool):
             return Response({"detail": "active must be true or false."}, status=status.HTTP_400_BAD_REQUEST)
@@ -372,7 +395,7 @@ class OwnerCatalogPhotosView(APIView):
             photo = CatalogPhoto(**{kind: item}, sort=item.photos.count())
             photo.path.save(content.name, content, save=False)
             photo.save()
-        item = model.objects.select_related("business", "category").prefetch_related("photos").get(id=item.id)
+        item = model.objects.select_related("business", "category", "subcategory").prefetch_related("photos").get(id=item.id)
         return Response(item_row(item, kind, request), status=status.HTTP_201_CREATED)
 
 

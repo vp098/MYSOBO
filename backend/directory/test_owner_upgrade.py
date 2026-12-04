@@ -238,3 +238,75 @@ class MarkAllReadTests(Base):
         response = self.client.post("/api/me/notifications/read/", {"all": True}, format="json")
         self.assertEqual(response.json(), {"marked": 3, "unread": 0})
         self.assertEqual(self.client.get("/api/me/notifications/").json()["unread"], 0)
+
+
+@override_settings(**MEDIA)
+class ApprovalWithDocumentsTests(Base):
+    """Item 9: documents sent with a listing for approval, and the tick given with the approval."""
+
+    def draft(self, plan):
+        Business.objects.filter(pk=self.business.pk).update(
+            plan=plan, hidden=True, verification_level=0, phone="9800000000", logo="logos/x.png")
+        self.business.refresh_from_db()
+        response = self.client.post("/api/owner/documents/", {"business_id": str(self.business.id), "kind": "gst",
+                                                               "file": SimpleUploadedFile("gst.pdf", PDF, content_type="application/pdf")},
+                                    format="multipart")
+        self.assertEqual(response.status_code, 201)
+
+
+    def submit_and_approve(self, accept=True):
+        document_id = BusinessDocument.objects.get(business=self.business).id
+        self.assertEqual(self.client.post(f"/api/owner/businesses/{self.business.id}/request-approval/").status_code, 200)
+        listed = self.admin_client.get(f"/api/admin/businesses/{self.business.id}/documents/").json()
+        self.assertEqual([row["kind"] for row in listed["documents"]], ["gst"])
+        if accept:
+            self.admin_client.post(f"/api/admin/documents/{document_id}/", {"decision": "accept"}, format="json")
+        response = self.admin_client.post(f"/api/admin/businesses/{self.business.id}/verify/", {"decision": "verify"}, format="json")
+        self.assertEqual(response.status_code, 200)
+        self.business.refresh_from_db()
+        return response.json()
+
+    def test_pro_listing_with_accepted_document_is_verified_on_approval(self):
+        self.draft("pro")
+        self.client.post(f"/api/owner/businesses/{self.business.id}/request-approval/")
+        self.business.refresh_from_db()
+        self.assertIsNotNone(self.business.badge_requested_at)  # the tick request goes with the listing
+        result = self.submit_and_approve()
+        self.assertTrue(result["verified"])
+        self.assertTrue(self.business.verified_badge)
+        self.assertIsNone(self.business.badge_requested_at)
+
+    def test_document_not_accepted_means_no_tick(self):
+        self.draft("pro")
+        result = self.submit_and_approve(accept=False)
+        self.assertFalse(result["verified"])
+        self.assertEqual(self.business.verification_level, 2)  # still approved and live
+
+    def test_free_listing_never_gets_the_tick(self):
+        self.draft("free")
+        result = self.submit_and_approve()
+        self.assertFalse(result["verified"])
+        self.assertFalse(self.business.verified_badge)
+        self.assertIsNone(self.business.badge_requested_at)
+
+    def test_only_admins_list_listing_documents(self):
+        self.draft("pro")
+        self.assertIn(self.client.get(f"/api/admin/businesses/{self.business.id}/documents/").status_code, (401, 403))
+
+
+class CatalogSubcategoryTests(Base):
+    def test_items_take_a_subcategory_of_their_own_category(self):
+        from .models import Subcategory
+        cpu = Subcategory.objects.create(category=self.category, name="Processors", slug="processors")
+        other = Subcategory.objects.create(category=self.food, name="Cakes", slug="cakes")
+        created = self.client.post("/api/products/", {"business_id": str(self.business.id), "category_id": str(self.category.id),
+                                                      "subcategory_id": str(cpu.id), "name": "CPU"}, format="json")
+        self.assertEqual(created.status_code, 201)
+        item = created.json()["id"]
+        rows = self.client.get(f"/api/owner/catalog/?business_id={self.business.id}").json()
+        self.assertEqual(rows[0]["subcategory"], "Processors")
+        wrong = self.client.patch(f"/api/owner/catalog/product/{item}/", {"subcategory_id": str(other.id)}, format="json")
+        self.assertEqual(wrong.status_code, 400)
+        cleared = self.client.patch(f"/api/owner/catalog/product/{item}/", {"subcategory_id": None}, format="json")
+        self.assertEqual(cleared.status_code, 200)
+        self.assertIsNone(BusinessProduct.objects.get(pk=item).subcategory_id)

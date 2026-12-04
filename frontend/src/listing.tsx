@@ -399,10 +399,20 @@ function directionsHref(business: ListingBusiness) {
 
 function CatalogTable({ items, full = false }: { items: (BusinessService | BusinessProduct)[]; full?: boolean }) {
   const { t } = useT();
+  // In the full catalog, items are grouped under their subcategory (e.g. Computers › CPU, mouse).
+  const groups = new Map<string, (BusinessService | BusinessProduct)[]>();
+  for (const item of items) {
+    const key = full ? item.subcategory?.name ?? "" : "";
+    groups.set(key, [...(groups.get(key) ?? []), item]);
+  }
+  const grouped = full && [...groups.keys()].some(Boolean);
+  const ordered = [...groups.entries()].sort(([a], [b]) => (a ? (b ? a.localeCompare(b) : -1) : 1));
   return (
     <table className="lvTable">
-      <tbody>
-        {items.map((item) => {
+      {ordered.map(([group, rows]) => (
+      <tbody key={group || "rest"}>
+        {grouped && <tr className="lvGroup"><th colSpan={2} scope="colgroup">{group || t("lp.otherItems")}</th></tr>}
+        {rows.map((item) => {
           const isProduct = "price" in item;
           const price = isProduct ? money((item as BusinessProduct).price) : money((item as BusinessService).price_min);
           const detail = isProduct ? [(item as BusinessProduct).brand, (item as BusinessProduct).model].filter(Boolean).join(" · ") : item.description;
@@ -424,6 +434,7 @@ function CatalogTable({ items, full = false }: { items: (BusinessService | Busin
           );
         })}
       </tbody>
+      ))}
     </table>
   );
 }

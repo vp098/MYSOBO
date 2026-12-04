@@ -150,6 +150,15 @@ class OwnerRequestApprovalView(APIView):
                 target_id=str(business.id),
                 after={"approval_requested_at": business.approval_requested_at.isoformat()},
             )
+        # Trusted documents sent with a paid plan (or a paid plan asked for) also ask for the
+        # Verified tick, so the team reviews the documents with the listing.
+        wants_paid = business.plan in PAID_PLANS or SubscriptionRequest.objects.filter(
+            business=business, status=SubscriptionRequest.Status.PENDING, requested_plan__in=PAID_PLANS).exists()
+        if (wants_paid and not business.verified_badge and business.badge_requested_at is None
+                and business.documents.exclude(status="rejected").exists()):
+            business.badge_requested_at = timezone.now()
+            business.badge_note = ""
+            business.save(update_fields=["badge_requested_at", "badge_note", "updated_at"])
         reference = application_reference(business)
         # New listings enter the queue when created, so notify on this explicit
         # submit too; the key (listing + request time) keeps it to one message.
@@ -769,10 +778,24 @@ class AdminBusinessVerifyView(APIView):
                     pass  # stays pending for the team to look at under Plan requests
             notify(business_owners(business), "application_approved", f"review:{business.id}:{stamp}",
                    f"{business.name} is approved and live", "Your listing is now visible to residents.", OWNER_APPROVALS)
+            # Approving a Pro or Premium listing whose trusted document the team accepted gives the
+            # Verified tick with it. A plan or payment alone never does; Free never shows it.
+            if (business.plan in PAID_PLANS and not business.verified_badge
+                    and business.documents.filter(status="accepted").exists()):
+                business.verified_badge = True
+                business.badge_requested_at = None
+                business.badge_note = ""
+                business.save(update_fields=["verified_badge", "badge_requested_at", "badge_note", "updated_at"])
+                AuditLog.objects.create(actor=request.user, action="badge_grant", target_type="Business",
+                                        target_id=str(business.id), after={"business": business.name, "with": "listing approval"})
+                notify(business_owners(business), "badge_granted", f"badge:{business.id}:{stamp}",
+                       f"{business.name} is now Verified", "The MySobo team checked your documents. The Verified tick shows on your listing.",
+                       "/sobo/business-owner/documents")
         else:
             notify(business_owners(business), "application_changes", f"review:{business.id}:{stamp}",
                    f"{business.name} needs changes", business.verification_note or "The team asked for changes. Open the listing to see what to fix.", OWNER_APPROVALS)
-        return Response({"id": str(business.id), "verification_level": business.verification_level, "hidden": business.hidden})
+        return Response({"id": str(business.id), "verification_level": business.verification_level, "hidden": business.hidden,
+                         "verified": business.verified_badge and business.plan in PAID_PLANS})
 
 
 def open_payment_for(plan_request, admin):

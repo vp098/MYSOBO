@@ -259,6 +259,21 @@ class AdminBadgeQueueView(APIView):
         return Response({"waiting": [admin_row(item) for item in waiting], "verified": [admin_row(item) for item in verified]})
 
 
+class AdminBusinessDocumentsView(APIView):
+    """GET: one listing's documents, for the team reviewing it in the approval queue."""
+
+    permission_classes = (IsSuperAdmin,)
+
+    def get(self, request, business_id):
+        business = get_object_or_404(Business, id=business_id, deleted_at__isnull=True)
+        rows = [document_row(item) for item in business.documents.order_by("-created_at")]
+        from billing.models import SubscriptionRequest
+        asked = SubscriptionRequest.objects.filter(business=business, status=SubscriptionRequest.Status.PENDING).values_list(
+            "requested_plan", flat=True).first()
+        return Response({"plan": business.plan, "paid": business.plan in PAID_PLANS, "requested_plan": asked or "",
+                         "verified": shows_verified(business), "documents": rows})
+
+
 class AdminDocumentReviewView(APIView):
     """POST {decision: accept|reject, note?} on one document."""
 

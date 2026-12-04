@@ -1410,6 +1410,20 @@ const messages = {
   "vf.accepted": ["Accepted", "સ્વીકાર્યું", "स्वीकार"],
   "lv.directions": ["Directions", "દિશા", "दिशा"],
   "lv.openMaps": ["Open in Google Maps", "Google Maps માં ખોલો", "Google Maps में खोलें"],
+  "ob.docsTitle": ["Trusted documents (optional)", "વિશ્વસનીય દસ્તાવેજો (વૈકલ્પિક)", "भरोसेमंद दस्तावेज़ (वैकल्पिक)"],
+  "ob.docsHint": ["Attach a GST certificate, licence or registration as PDF or photo. The MySobo team checks it with your listing; on Pro and Premium an accepted document gives the Verified tick.", "GST પ્રમાણપત્ર, લાઇસન્સ અથવા રજિસ્ટ્રેશન PDF કે ફોટો તરીકે જોડો. MySobo ટીમ લિસ્ટિંગ સાથે તે તપાસે છે; Pro અને Premium પર સ્વીકારાયેલા દસ્તાવેજથી વેરિફાઇડ ટિક મળે છે.", "GST प्रमाणपत्र, लाइसेंस या रजिस्ट्रेशन PDF या फ़ोटो के रूप में जोड़ें। MySobo टीम लिस्टिंग के साथ इसे जाँचती है; Pro और Premium पर स्वीकृत दस्तावेज़ से वेरिफ़ाइड टिक मिलता है।"],
+  "ob.docsHintFree": ["Attach a GST certificate, licence or registration as PDF or photo. The team checks it with your listing. The Verified tick is part of Pro and Premium.", "GST પ્રમાણપત્ર, લાઇસન્સ અથવા રજિસ્ટ્રેશન PDF કે ફોટો તરીકે જોડો. ટીમ લિસ્ટિંગ સાથે તે તપાસે છે. વેરિફાઇડ ટિક Pro અને Premium માં મળે છે.", "GST प्रमाणपत्र, लाइसेंस या रजिस्ट्रेशन PDF या फ़ोटो के रूप में जोड़ें। टीम लिस्टिंग के साथ इसे जाँचती है। वेरिफ़ाइड टिक Pro और Premium में मिलता है।"],
+  "ob.docAttach": ["Attach PDF or photo", "PDF કે ફોટો જોડો", "PDF या फ़ोटो जोड़ें"],
+  "ob.docRemove": ["Remove", "દૂર કરો", "हटाएँ"],
+  "ob.docTooBig": ["Each document can be up to 5 MB.", "દરેક દસ્તાવેજ 5 MB સુધીનો હોઈ શકે.", "हर दस्तावेज़ 5 MB तक का हो सकता है।"],
+  "ob.docUploading": ["Uploading document {n} of {total}…", "{total} માંથી દસ્તાવેજ {n} અપલોડ થઈ રહ્યો છે…", "{total} में से दस्तावेज़ {n} अपलोड हो रहा है…"],
+  "ob.r.docs": ["Documents", "દસ્તાવેજો", "दस्तावेज़"],
+  "oc.subcategory": ["Subcategory", "પેટા કેટેગરી", "उप-श्रेणी"],
+  "oc.noSubcategory": ["None", "કોઈ નહીં", "कोई नहीं"],
+  "oc.subcategoryHint": ["Items are grouped by subcategory on your listing.", "તમારા લિસ્ટિંગ પર વસ્તુઓ પેટા કેટેગરી મુજબ જૂથમાં દેખાય છે.", "आपकी लिस्टिंग पर चीज़ें उप-श्रेणी के अनुसार समूह में दिखती हैं।"],
+  "lp.otherItems": ["Other items", "અન્ય વસ્તુઓ", "अन्य चीज़ें"],
+  "ap.docsTitle": ["Documents sent with this listing", "આ લિસ્ટિંગ સાથે મોકલેલા દસ્તાવેજો", "इस लिस्टिंग के साथ भेजे गए दस्तावेज़"],
+  "ap.addDocs": ["Attach trusted documents", "વિશ્વસનીય દસ્તાવેજો જોડો", "भरोसेमंद दस्तावेज़ जोड़ें"],
 } as const satisfies Record<string, readonly [string, string, string]>;
 
 export type MessageKey = keyof typeof messages;

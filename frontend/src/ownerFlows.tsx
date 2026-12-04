@@ -3,7 +3,9 @@ import { SheetSelect } from "./sheetSelect";
 import { Link, useNavigate } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { ApiError, apiDelete, apiGet, apiPatch, apiPost, apiPut, apiUploadWithProgress, type Business, type PortalUser, type Spec } from "./services/api";
-import { CatalogItemDetails, useUsage, type CatalogDetailItem } from "./ownerGrowth";
+import { CatalogItemDetails, DOC_KINDS, useUsage, type CatalogDetailItem } from "./ownerGrowth";
+
+const DOC_WIZARD_LIMIT = 3; // Free keeps 3 documents; more can be added later from Documents.
 import { useT, type MessageKey } from "./i18n";
 import { BusinessForm, categoryDataFromForm, type BusinessFormDefaults, type OwnSuggestions } from "./App";
 import { clearDraftPhotos, loadDraftPhotos, saveDraftPhotos } from "./draftPhotos";
@@ -92,7 +94,9 @@ export function OnboardingWizard({ owned }: DashData) {
   const [error, setError] = useState("");
   const [busy, setBusy] = useState("");
   const [done, setDone] = useState<{ reference: string; name: string; plan: PlanKey; photos: number; businessId: string; invoiceId: string | null } | null>(null);
-  const saved = useRef<{ businessId: string; uploaded: number; planRequested: boolean; invoiceId: string | null } | null>(null);
+  const saved = useRef<{ businessId: string; uploaded: number; docsUploaded: number; planRequested: boolean; invoiceId: string | null } | null>(null);
+  const [docs, setDocs] = useState<{ kind: string; file: File }[]>([]);
+  const [docKind, setDocKind] = useState("");
   // Saved draft: restored after a refresh. Account-scoped on the server; photos stay on this device.
   const me = queryClient.getQueryData<{ id?: string }>(["me"]);
   const photoKey = `wizard-${me?.id ?? "me"}`;
@@ -213,7 +217,7 @@ export function OnboardingWizard({ owned }: DashData) {
         const name = String(draft.name);
         const slug = `${name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/(^-|-$)/g, "") || "business"}-${Date.now().toString(36)}`;
         const created = await apiPost<Business>("/businesses/", { ...draft, slug });
-        saved.current = { businessId: created.id, uploaded: 0, planRequested: false, invoiceId: null };
+        saved.current = { businessId: created.id, uploaded: 0, docsUploaded: 0, planRequested: false, invoiceId: null };
       }
       const progress = saved.current;
       for (let index = progress.uploaded; index < files.length; index += 1) {
@@ -224,6 +228,15 @@ export function OnboardingWizard({ owned }: DashData) {
           setBusy(t("ob.uploadingN", { n: index + 1, total: files.length, pct: Math.round(fraction * 100) }));
         });
         progress.uploaded = index + 1;
+      }
+      for (let index = progress.docsUploaded; index < docs.length; index += 1) {
+        const form = new FormData();
+        form.append("business_id", progress.businessId);
+        form.append("kind", docs[index].kind);
+        form.append("file", docs[index].file, docs[index].file.name);
+        setBusy(t("ob.docUploading", { n: index + 1, total: docs.length }));
+        await apiUploadWithProgress(`/owner/documents/`, form, () => undefined);
+        progress.docsUploaded = index + 1;
       }
       if (plan !== "free" && !progress.planRequested) {
         setBusy(t("ob.requestingPlan"));
@@ -398,7 +411,44 @@ export function OnboardingWizard({ owned }: DashData) {
               {Boolean(draft.email) && <div><dt>{t("ob.email")}</dt><dd>{String(draft.email)}</dd></div>}
               {Boolean(draft.gst_number) && <div><dt>{t("ob.gstShort")}</dt><dd>{String(draft.gst_number)}</dd></div>}
               <div><dt>{t("ob.r.photos")}</dt><dd>{files.length}</dd></div>
+              {docs.length > 0 && <div><dt>{t("ob.r.docs")}</dt><dd>{docs.length}</dd></div>}
             </dl>
+            <fieldset className="obDocs" disabled={Boolean(busy) || Boolean(saved.current)}>
+              <legend>{t("ob.docsTitle")}</legend>
+              <p className="odSmall">{t(plan === "free" ? "ob.docsHintFree" : "ob.docsHint")}</p>
+              {docs.length > 0 && (
+                <ul className="obDocList">
+                  {docs.map((doc, index) => (
+                    <li key={`${doc.file.name}-${index}`}>
+                      <Icon name="note" size={16} /><span><b>{t(`dc.k.${doc.kind}` as MessageKey)}</b><small>{doc.file.name}</small></span>
+                      <button type="button" className="odBtn small outline" onClick={() => setDocs((list) => list.filter((_, at) => at !== index))}>{t("ob.docRemove")}</button>
+                    </li>
+                  ))}
+                </ul>
+              )}
+              {docs.length < DOC_WIZARD_LIMIT && (
+                <div className="obDocPick">
+                  <label>{t("dc.type")}
+                    <select value={docKind} onChange={(event) => setDocKind(event.target.value)}>
+                      <option value="">{t("tk.choose")}</option>
+                      {DOC_KINDS.map((value) => <option key={value} value={value}>{t(`dc.k.${value}` as MessageKey)}</option>)}
+                    </select>
+                  </label>
+                  <label className={`odBtn outline small obDocFile${docKind ? "" : " off"}`} aria-disabled={!docKind}>
+                    <Icon name="plus" size={16} />{t("ob.docAttach")}
+                    <input type="file" accept="application/pdf,image/jpeg,image/png,image/webp" disabled={!docKind} onChange={(event) => {
+                      const file = event.target.files?.[0];
+                      event.target.value = "";
+                      if (!file) return;
+                      if (file.size > 5 * 1024 * 1024) { setError(t("ob.docTooBig")); return; }
+                      setError("");
+                      setDocs((list) => [...list, { kind: docKind, file }]);
+                      setDocKind("");
+                    }} />
+                  </label>
+                </div>
+              )}
+            </fieldset>
             <div className="wizNav">
               <button type="button" className="odBtn outline" disabled={Boolean(busy) || Boolean(saved.current)} onClick={() => setStep(3)}>{t("wiz.back")}</button>
               <button type="button" className="odBtn" disabled={Boolean(busy)} aria-busy={Boolean(busy)} onClick={() => void submit()}>{busy || (error && saved.current ? t("ob.retry") : t("ob.submit"))}</button>
@@ -436,6 +486,7 @@ export function ApprovalRequests({ owned, isLoading, perform }: DashData) {
                 )}
                 <div className="apActions">
                   <Link className="odBtn small outline" to={`${to("businesses")}?edit=${business.id}`}>{t("od.editListing")}</Link>
+                  {state !== "live" && <Link className="odBtn small outline" to={`${to("documents")}?business=${business.id}`}>{t("ap.addDocs")}</Link>}
                   {state === "draft" && (
                     <button type="button" className="odBtn small" onClick={() => void perform(() => apiPost(`/owner/businesses/${business.id}/request-approval/`), t("od.approvalSent", { name: business.name }))}>
                       {changes ? t("ap.resubmit") : t("ap.send")}
@@ -724,9 +775,13 @@ export function OwnerInvoices() {
 
 
 type CatalogItem = CatalogDetailItem & {
-  business_id: string; category: string; category_id: string | null; active: boolean; available: boolean;
+  business_id: string; category: string; category_id: string | null; subcategory?: string; subcategory_id?: string | null;
+  active: boolean; available: boolean;
   price?: string | null; price_min?: string | null; price_max?: string | null;
 };
+
+type CatalogSubcategory = { id: string; name: string; active?: boolean; approved?: boolean; supports_services: boolean; supports_products: boolean };
+type CatalogCategory = { id: string; name: string; supports_services: boolean; supports_products: boolean; subcategories?: CatalogSubcategory[] };
 
 /** Services & products of one listing: add, edit price, switch on/off, delete. */
 export function OwnerCatalog({ owned, perform }: DashData) {
@@ -740,7 +795,8 @@ export function OwnerCatalog({ owned, perform }: DashData) {
     queryFn: () => apiGet<CatalogItem[]>(`/owner/catalog/?business_id=${business!.id}`),
     enabled: Boolean(business),
   });
-  const { data: categories = [] } = useQuery({ queryKey: ["categories", "all"], queryFn: () => apiGet<{ id: string; name: string; supports_services: boolean; supports_products: boolean }[]>("/categories/?kind=all") });
+  const { data: categories = [] } = useQuery({ queryKey: ["categories", "all"], queryFn: () => apiGet<CatalogCategory[]>("/categories/?kind=all") });
+  const [categoryId, setCategoryId] = useState("");
   const kinds: ("service" | "product")[] = business?.kind === "product" ? ["product"] : business?.kind === "service" ? ["service"] : ["service", "product"];
   const [kind, setKind] = useState<"service" | "product">("service");
   const addKind = kinds.includes(kind) ? kind : kinds[0];
@@ -757,13 +813,17 @@ export function OwnerCatalog({ owned, perform }: DashData) {
   const photoLimit = usage?.limits.max_item_photos ?? 1;
 
   if (!business) return <><PageHead title={t("oc.title")} copy={t("oc.copy")} /><p className="mutedText">{t("od.addToPost")}</p></>;
+  const chosenCategory = categoryId || business.category?.id || "";
+  const supports = (item: { supports_services: boolean; supports_products: boolean }) => (addKind === "service" ? item.supports_services : item.supports_products);
+  const subcategories = (categories.find((item) => item.id === chosenCategory)?.subcategories ?? [])
+    .filter((item) => item.active !== false && item.approved !== false && supports(item));
 
   async function add(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const form = new FormData(event.currentTarget);
     const price = String(form.get("price") ?? "").trim();
     const body: Record<string, unknown> = {
-      business_id: business!.id, category_id: form.get("category_id"),
+      business_id: business!.id, category_id: form.get("category_id"), subcategory_id: form.get("subcategory_id") || null,
       name: form.get("name"), description: form.get("description") ?? "",
       specs: specs.filter((row) => row.label.trim() || row.value.trim()),
     };
@@ -802,7 +862,7 @@ export function OwnerCatalog({ owned, perform }: DashData) {
                     return (
                       <Fragment key={`${item.type}-${item.id}`}>
                       <tr>
-                        <td><b>{item.name}</b><small>{t(item.type === "service" ? "kind.service" : "kind.product")} · {item.category}{item.photos?.length ? ` · ${t("oc.photoCount", { n: item.photos.length })}` : ""}{item.specs?.length ? ` · ${t("oc.specCount", { n: item.specs.length })}` : ""}</small>
+                        <td><b>{item.name}</b><small>{t(item.type === "service" ? "kind.service" : "kind.product")} · {item.category}{item.subcategory ? ` › ${item.subcategory}` : ""}{item.photos?.length ? ` · ${t("oc.photoCount", { n: item.photos.length })}` : ""}{item.specs?.length ? ` · ${t("oc.specCount", { n: item.specs.length })}` : ""}</small>
                           <button type="button" className="ocToggle" aria-expanded={open === item.id} onClick={() => setOpen((current) => (current === item.id ? "" : item.id))}>{t(open === item.id ? "oc.hideDetails" : "oc.details")}</button></td>
                         <td>
                           <input className="ocPrice" type="number" min="0" step="1" defaultValue={price ?? ""} aria-label={t("oc.price")}
@@ -822,6 +882,18 @@ export function OwnerCatalog({ owned, perform }: DashData) {
                       </tr>
                       {open === item.id && (
                         <tr className="ocDetailRow"><td colSpan={4}>
+                          {(() => {
+                            const options = (categories.find((entry) => entry.id === item.category_id)?.subcategories ?? [])
+                              .filter((entry) => entry.active !== false && entry.approved !== false && (item.type === "service" ? entry.supports_services : entry.supports_products));
+                            return options.length > 0 && (
+                              <label className="ocSubPick">{t("oc.subcategory")}
+                                <select value={item.subcategory_id ?? ""} onChange={(event) => void change(item, { subcategory_id: event.target.value || null }, t("oc.saved")).then(refresh)}>
+                                  <option value="">{t("oc.noSubcategory")}</option>
+                                  {options.map((entry) => <option key={entry.id} value={entry.id}>{entry.name}</option>)}
+                                </select>
+                              </label>
+                            );
+                          })()}
                           <CatalogItemDetails key={`${item.id}-${(item.specs ?? []).length}`} item={item} photoLimit={photoLimit} perform={perform} onChanged={refresh} />
                         </td></tr>
                       )}
@@ -846,11 +918,20 @@ export function OwnerCatalog({ owned, perform }: DashData) {
             )}
             <label>{t("oc.name")} *<input name="name" required minLength={2} maxLength={200} /></label>
             <label>{t("cat.category")} *
-              <select name="category_id" required defaultValue={business.category?.id ?? ""}>
+              <select name="category_id" required value={chosenCategory} onChange={(event) => setCategoryId(event.target.value)}>
                 <option value="" disabled>{t("tk.choose")}</option>
-                {categories.filter((item) => (addKind === "service" ? item.supports_services : item.supports_products)).map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
+                {categories.filter(supports).map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
               </select>
             </label>
+            {subcategories.length > 0 && (
+              <label>{t("oc.subcategory")}
+                <select name="subcategory_id" defaultValue="" key={chosenCategory + addKind}>
+                  <option value="">{t("oc.noSubcategory")}</option>
+                  {subcategories.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
+                </select>
+                <small className="odSmall">{t("oc.subcategoryHint")}</small>
+              </label>
+            )}
             <label>{addKind === "service" ? t("oc.priceFrom") : t("oc.price")}<input name="price" type="number" min="0" step="1" /></label>
             <label>{t("form.description")}<textarea name="description" rows={3} maxLength={4000} /></label>
             <fieldset className="ocSpecs">
