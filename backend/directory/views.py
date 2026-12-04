@@ -2,6 +2,8 @@ from django.db import IntegrityError, transaction
 from django.db.models import Avg, Count, Exists, OuterRef, Prefetch, Q
 from django.core.exceptions import ValidationError
 from django.utils import timezone
+from billing.limits import PAID_PLANS
+from directory.serializers import shows_verified
 from rest_framework import filters, permissions, viewsets
 from rest_framework.decorators import action
 from rest_framework.permissions import BasePermission, SAFE_METHODS
@@ -9,7 +11,7 @@ from rest_framework.parsers import FormParser, JSONParser, MultiPartParser
 from rest_framework.response import Response
 from rest_framework.views import APIView
 from rest_framework.throttling import ScopedRateThrottle
-from rest_framework.exceptions import ValidationError as APIValidationError
+from rest_framework.exceptions import APIException, ValidationError as APIValidationError
 
 from .models import (
     BusinessPost,
@@ -260,6 +262,28 @@ class AdminCategoryFieldViewSet(viewsets.ModelViewSet):
         instance.save(update_fields=("active",))
 
 
+class CatalogLimitReached(APIException):
+    status_code = 403
+    default_code = "catalog_limit"
+
+
+def enforce_catalog_limit(business, user):
+    """Owners add as many products and services as their plan allows (admins are not limited).
+    After a downgrade existing items stay; only new ones are refused."""
+    from billing.limits import catalog_limit
+
+    from .manage_views import catalog_count
+
+    if is_super_admin(user):
+        return
+    Business.objects.select_for_update().filter(pk=business.pk).first()  # one add at a time per business
+    limit = catalog_limit(business.plan)
+    if catalog_count(business) >= limit:
+        error = CatalogLimitReached({"detail": f"Your {business.get_plan_display()} plan allows {limit} products and services. "
+                                               "Upgrade your plan to add more.", "code": "catalog_limit", "limit": limit})
+        raise error
+
+
 class CanManageCatalogRecord(BasePermission):
     def has_permission(self, request, view):
         return request.method in SAFE_METHODS or request.user.is_authenticated
@@ -278,7 +302,7 @@ class BusinessProductViewSet(viewsets.ModelViewSet):
         user = self.request.user
         queryset = BusinessProduct.objects.select_related(
             "business", "category", "subcategory", "business__category"
-        ).annotate(
+        ).prefetch_related("photos").annotate(
             average_rating=Avg("business__reviews__rating"),
             review_count=Count("business__reviews", distinct=True),
         )
@@ -333,7 +357,7 @@ class BusinessProductViewSet(viewsets.ModelViewSet):
                 | Q(business__society__name__icontains=location)
             )
         if self.request.query_params.get("verified") == "true":
-            queryset = queryset.filter(business__verification_level__gte=2)
+            queryset = queryset.filter(business__verified_badge=True, business__plan__in=PAID_PLANS)
         if self.request.query_params.get("available") in ("true", "false"):
             queryset = queryset.filter(available=(self.request.query_params["available"] == "true"))
         minimum_price = self.request.query_params.get("min_price")
@@ -372,7 +396,9 @@ class BusinessProductViewSet(viewsets.ModelViewSet):
         ).exists():
             from rest_framework.exceptions import PermissionDenied
             raise PermissionDenied("You can only add products to a business you manage.")
-        serializer.save()
+        with transaction.atomic():
+            enforce_catalog_limit(business, self.request.user)
+            serializer.save()
 
     def perform_destroy(self, instance):
         instance.active = False
@@ -387,7 +413,7 @@ class BusinessServiceViewSet(viewsets.ModelViewSet):
         user = self.request.user
         queryset = BusinessService.objects.select_related(
             "business", "category", "subcategory", "business__category"
-        ).annotate(
+        ).prefetch_related("photos").annotate(
             average_rating=Avg("business__reviews__rating"),
             review_count=Count("business__reviews", distinct=True),
         )
@@ -442,7 +468,7 @@ class BusinessServiceViewSet(viewsets.ModelViewSet):
                 | Q(service_area__icontains=location)
             )
         if self.request.query_params.get("verified") == "true":
-            queryset = queryset.filter(business__verification_level__gte=2)
+            queryset = queryset.filter(business__verified_badge=True, business__plan__in=PAID_PLANS)
         if self.request.query_params.get("available") in ("true", "false"):
             queryset = queryset.filter(available=(self.request.query_params["available"] == "true"))
         minimum_price = self.request.query_params.get("min_price")
@@ -481,7 +507,9 @@ class BusinessServiceViewSet(viewsets.ModelViewSet):
         ).exists():
             from rest_framework.exceptions import PermissionDenied
             raise PermissionDenied("You can only add services to a business you manage.")
-        serializer.save()
+        with transaction.atomic():
+            enforce_catalog_limit(business, self.request.user)
+            serializer.save()
 
     def perform_destroy(self, instance):
         instance.active = False
@@ -561,7 +589,7 @@ class BusinessViewSet(viewsets.ModelViewSet):
             elif kind == "product":
                 qs = qs.filter(subcategory__supports_products=True)
         if self.request.query_params.get("verified") == "true":
-            qs = qs.filter(verification_level__gte=2)
+            qs = qs.filter(verified_badge=True, plan__in=PAID_PLANS)
         minimum_rating = self.request.query_params.get("min_rating")
         if minimum_rating:
             try:
@@ -635,8 +663,8 @@ class BusinessViewSet(viewsets.ModelViewSet):
     def events(self, request, pk=None):
         business = self.get_object()
         event_type = request.data.get("type")
-        if event_type not in ("call", "whatsapp", "view"):
-            raise APIValidationError({"type": "Choose view, call or whatsapp."})
+        if event_type not in ("call", "whatsapp", "view", "website", "directions", "share"):
+            raise APIValidationError({"type": "Choose view, call, whatsapp, website, directions or share."})
         Event.objects.create(
             business=business,
             user=request.user if request.user.is_authenticated else None,
@@ -750,7 +778,7 @@ class SearchSuggestView(APIView):
             "slug": item.slug, "name": item.name, "kind": item.kind,
             "category": item.category.name if item.category_id else "",
             "subcategory": item.subcategory.name if item.subcategory_id else "",
-            "verified": item.verification_level >= 2,
+            "verified": shows_verified(item),
         } for item in qs[:6]]
         from .search import expand
         category_q = Q()

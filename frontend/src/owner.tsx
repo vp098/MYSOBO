@@ -4,6 +4,7 @@ import { SheetSelect } from "./sheetSelect";
 import { MyTickets, TicketForm } from "./support";
 import { ThemePicker } from "./theme";
 import { ApprovalRequests, AvatarPicker, BusinessExtraFields, OffersManager, OnboardingWizard, OwnerCatalog, OwnerInvoices, normalizeGst, normalizeWebsite } from "./ownerFlows";
+import { OwnerDocuments, OwnerEnquiries, OwnerInsights, PlanUsage, SocialLinksFields, socialLinksFromForm } from "./ownerGrowth";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { IconBadge } from "./iconBadge";
 import { PhotoLibrary } from "./photos";
@@ -29,7 +30,8 @@ import { Flash } from "./flash";
 export type PlanKey = "free" | "pro" | "premium";
 type ListingState = "live" | "waiting" | "draft";
 export type OwnerPlans = {
-  plans: { plan: string; monthly_price: number; max_photos: number; max_active_offers: number }[];
+  plans: { plan: string; monthly_price: number; max_photos: number; max_active_offers: number;
+    max_catalog_items?: number; max_item_photos?: number; description_words?: number; max_documents?: number }[];
   subscriptions: { id: string; business_id: string; plan: string; status: string; expires_on: string | null }[];
   requests: { id?: string; business_id: string; requested_plan: string; status: string; created_at?: string;
     /** pending_admin_approval, payment_pending, payment_processing, payment_successful, invoice_generated, payment_failed, rejected */
@@ -49,12 +51,14 @@ const GROUPS: { label?: MessageKey; items: Section[] }[] = [
     { path: "add", key: "od.nav.add", icon: "plus" },
     { path: "photos", key: "ph.nav", icon: "image" },
     { path: "verify", key: "vf.nav", icon: "shield" },
+    { path: "documents", key: "dc.nav", icon: "note" },
   ] },
   { label: "od.group.grow", items: [
     { path: "offers", key: "od.nav.offers", icon: "tag" },
+    { path: "enquiries", key: "en.nav", icon: "chat" },
     { path: "reviews", key: "rv.nav", icon: "star" },
     { path: "plans", key: "od.nav.plans", icon: "card" },
-    { path: "invoices", key: "r3.invoices", icon: "note" },
+    { path: "invoices", key: "od.nav.myInvoices", icon: "note" },
   ] },
   { label: "od.group.account", items: [
     { path: "profile", key: "od.nav.profile", icon: "user" },
@@ -261,12 +265,12 @@ export function OwnerDashboard({ user, onAuthChange }: { user?: PortalUser; onAu
       <Link to={to("offers")} className={active.path === "offers" ? "active" : ""} aria-current={active.path === "offers" ? "page" : undefined} onClick={clear}>
         <Icon name="tag" size={22} /><span>{t("od.tab.offers")}</span>
       </Link>
-      <button type="button" className={["approvals", "catalog", "photos", "reviews", "plans", "invoices", "profile", "help"].includes(active.path) ? "active" : ""} aria-expanded={moreOpen} onClick={() => setMoreOpen((open) => !open)}>
+      <button type="button" className={["approvals", "catalog", "photos", "documents", "enquiries", "reviews", "plans", "invoices", "profile", "help"].includes(active.path) ? "active" : ""} aria-expanded={moreOpen} onClick={() => setMoreOpen((open) => !open)}>
         <Icon name="more" size={22} /><span>{t("od.tab.more")}</span>
       </button>
       {moreOpen && (
         <div className="odSheet" role="menu">
-          {(["approvals", "catalog", "photos", "reviews", "plans", "invoices", "profile"] as const).map((path) => {
+          {(["enquiries", "approvals", "catalog", "photos", "documents", "reviews", "plans", "invoices", "profile"] as const).map((path) => {
             const item = SECTIONS.find((entry) => entry.path === path)!;
             return <Link role="menuitem" key={path} to={to(path)} onClick={clear}><Icon name={item.icon} />{t(item.key)}</Link>;
           })}
@@ -329,9 +333,11 @@ export function OwnerDashboard({ user, onAuthChange }: { user?: PortalUser; onAu
           {active.path === "add" && <OnboardingWizard {...data} />}
           {active.path === "approvals" && <ApprovalRequests {...data} />}
           {active.path === "catalog" && <OwnerCatalog {...data} />}
-          {active.path === "invoices" && <><PageHead title={t("r3.invoices")} copy={t("inv.copy")} /><OwnerInvoices /></>}
+          {active.path === "invoices" && <><PageHead title={t("od.nav.myInvoices")} copy={t("inv.copy")} /><OwnerInvoices /></>}
           {active.path === "photos" && <PhotoLibrary owned={owned} />}
           {active.path === "verify" && <VerifyListing />}
+          {active.path === "documents" && <OwnerDocuments {...data} />}
+          {active.path === "enquiries" && <OwnerEnquiries {...data} />}
           {active.path === "offers" && <OffersManager {...data} />}
           {active.path === "reviews" && <OwnerReviews />}
           {active.path === "plans" && <Plans {...data} />}
@@ -589,6 +595,8 @@ function Overview({ user, owned, plans, posts, isLoading, askApproval }: DashDat
         </article>
         <Link className="ovCta" to="/sobo/business-owner/offers"><Icon name="tag" size={20} /><span>{t("vf.weekendOffer")}</span><Icon name="arrow" size={16} /></Link>
       </section>
+
+      {owned.length > 0 && <OwnerInsights />}
 
       <div className="ovGrid">
         <section className="ovCard ovChartCard" aria-labelledby="ov-chart-title">
@@ -899,7 +907,7 @@ function VerifyListing() {
               {requests.map((item) => (
                 <li key={item.id}>
                   <div className="odRowText"><p className="odRowTitle">{item.business}</p><p className="odRowMeta">{date(item.created_at)}{item.note ? ` · ${item.note}` : ""}</p></div>
-                  {item.status === "approved" ? <span className="odBadge ok">✓ {t("vf.verified")}</span>
+                  {item.status === "approved" ? <span className="odBadge ok">{t("vf.accepted")}</span>
                     : item.status === "rejected" ? <span className="odBadge bad">{t("od.status.rejected")}</span>
                       : <span className="odBadge wait">{t("vf.requested")}</span>}
                 </li>
@@ -961,7 +969,8 @@ function MyBusinesses({ owned, isLoading, perform, askApproval }: DashData) {
           <div className="odCardHead"><h2>{t("od.editing", { name: editingBusiness.name })}</h2><button type="button" className="odBtn outline small" onClick={() => setEditing("")}>{t("close")}</button></div>
           <EditBusinessForm
             business={editingBusiness}
-            extra={<BusinessExtraFields business={editingBusiness} />}
+            wordLimit
+            extra={<><BusinessExtraFields business={editingBusiness} /><SocialLinksFields business={editingBusiness} /></>}
             open
             pending={saving}
             onSubmit={async (event) => {
@@ -983,6 +992,7 @@ function MyBusinesses({ owned, isLoading, perform, askApproval }: DashData) {
                 gst_number: normalizeGst(form.get("gst_number")),
                 home_visit: form.get("home_visit") === "on",
                 onsite_visit: form.get("onsite_visit") === "on",
+                social_links: socialLinksFromForm(form),
               }), t("owner.updated"));
               setSaving(false);
               document.querySelector(".app.dash .odMain")?.scrollTo({ top: 0, behavior: "smooth" });
@@ -1103,7 +1113,7 @@ function Plans({ owned, plans, perform }: DashData) {
   const listingOptions = useListingOptions(owned);
   const current = business ? planOf(business) : "free";
   const prices = useMemo(() => Object.fromEntries((plans?.plans ?? []).map((item) => [item.plan, item.monthly_price])), [plans]);
-  const limits = useMemo(() => Object.fromEntries((plans?.plans ?? []).map((item) => [item.plan, item])), [plans]) as Partial<Record<PlanKey, { max_photos: number; max_active_offers: number }>>;
+  const limits = useMemo(() => Object.fromEntries((plans?.plans ?? []).map((item) => [item.plan, item])), [plans]) as Partial<Record<PlanKey, { max_photos: number; max_active_offers: number; max_catalog_items?: number; max_item_photos?: number; description_words?: number }>>;
   const pendingFor = (plans?.requests ?? []).find((item) => item.business_id === business?.id && item.status === "pending");
   const nameOf = (id: string) => owned.find((item) => item.id === id)?.name ?? "";
 
@@ -1124,6 +1134,7 @@ function Plans({ owned, plans, perform }: DashData) {
         <div><p className="odRowMeta">{t("od.currentPlanFor", { name: business?.name ?? "" })}</p><p className="odRowTitle">{t(`od.plan.${current}` as MessageKey)}{prices[current] !== undefined && <small> · ₹{prices[current]}/{t("od.month")}</small>}</p></div>
         {business?.plan_expires_on && <p className="odRowMeta">{t("od.renews", { date: date(business.plan_expires_on) })}</p>}
       </section>
+      {business && <PlanUsage business={business} />}
       <section className="odPlans">
         {(["free", "pro", "premium"] as PlanKey[]).map((plan) => {
           const isCurrent = plan === current;
@@ -1137,6 +1148,9 @@ function Plans({ owned, plans, perform }: DashData) {
               <ul>
                 {limits[plan] && <li><Icon name="live" size={16} />{t("lim.photos", { n: limits[plan].max_photos })}</li>}
                 {limits[plan] && <li><Icon name="live" size={16} />{limits[plan].max_active_offers === 1 ? t("lim.offer1") : t("lim.offers", { n: limits[plan].max_active_offers })}</li>}
+                {limits[plan]?.max_catalog_items !== undefined && <li><Icon name="live" size={16} />{t("lim.items", { n: limits[plan].max_catalog_items!, photos: limits[plan].max_item_photos ?? 1 })}</li>}
+                {limits[plan]?.description_words !== undefined && <li><Icon name="live" size={16} />{limits[plan].description_words ? t("lim.words", { n: limits[plan].description_words! }) : t("lim.wordsAll")}</li>}
+                {plan !== "free" && <li><Icon name="shield" size={16} />{t("lim.badge")}</li>}
                 {PLAN_FEATURES[plan].map((feature) => <li key={feature}><Icon name="live" size={16} />{t(feature)}</li>)}
               </ul>
               {isCurrent ? <button type="button" className="odBtn ghost odFull" disabled>{t("od.currentlyActive")}</button>
@@ -1180,7 +1194,10 @@ function Plans({ owned, plans, perform }: DashData) {
 /* ---------- Plan comparison table ---------- */
 type Cell = "inc" | "no" | MessageKey;
 const COMPARE: { key: MessageKey; cells: [Cell, Cell, Cell] }[] = [
-  { key: "pt.badge", cells: ["inc", "inc", "inc"] },
+  { key: "pt.badge", cells: ["no", "pt.v.withDocs", "pt.v.withDocs"] },
+  { key: "pt.catalog", cells: ["pt.v.items3", "pt.v.items10", "pt.v.items50"] },
+  { key: "pt.words", cells: ["pt.v.words200", "pt.v.words1000", "pt.v.wordsAll"] },
+  { key: "pt.enquiries", cells: ["inc", "inc", "inc"] },
   { key: "pt.oneTap", cells: ["inc", "inc", "inc"] },
   { key: "pt.search", cells: ["inc", "inc", "inc"] },
   { key: "pt.hide", cells: ["inc", "inc", "inc"] },

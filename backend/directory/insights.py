@@ -4,6 +4,7 @@ from datetime import timedelta
 from django.contrib.auth import get_user_model
 from django.db.models import Count, Q, Sum
 from django.utils import timezone
+from billing.limits import PAID_PLANS
 from rest_framework import permissions, status
 from rest_framework.response import Response
 from rest_framework.views import APIView
@@ -61,7 +62,7 @@ class AdminOverviewView(APIView):
             "generated_at": now,
             "businesses": {
                 "total": alive.count(), "live": live.count(), "hidden": alive.filter(hidden=True).count(),
-                "verified": live.filter(verification_level__gte=2).count(), "new_7d": alive.filter(created_at__gte=week).count(),
+                "verified": live.filter(verified_badge=True, plan__in=PAID_PLANS).count(), "new_7d": alive.filter(created_at__gte=week).count(),
                 "service": alive.filter(kind="service").count(), "product": alive.filter(kind="product").count(),
                 "both": alive.filter(kind="both").count(),
                 "services": BusinessService.objects.filter(active=True, business__deleted_at__isnull=True).count(),

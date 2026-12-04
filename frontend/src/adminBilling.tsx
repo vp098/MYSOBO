@@ -9,7 +9,16 @@ import { apiGet, apiPost, apiPut } from "./services/api";
  */
 
 type Run = (action: () => Promise<unknown>, success: string) => Promise<void>;
-export type AdminPlan = { plan: string; monthly_price: number; active: boolean; max_photos: number; max_active_offers: number };
+export type AdminPlan = { plan: string; monthly_price: number; active: boolean; max_photos: number; max_active_offers: number;
+  max_catalog_items: number; max_item_photos: number; description_words: number; max_documents: number };
+const LIMIT_FIELDS: { key: keyof AdminPlan; label: string; hint?: string }[] = [
+  { key: "max_photos", label: "Photos per listing" },
+  { key: "max_active_offers", label: "Active offers per listing" },
+  { key: "max_catalog_items", label: "Products and services per listing" },
+  { key: "max_item_photos", label: "Photos per product or service" },
+  { key: "description_words", label: "Description words", hint: "0 = no limit" },
+  { key: "max_documents", label: "Verification documents kept" },
+];
 export type InvoiceRow = {
   id: string; number: string; business_id: string; business: string; plan: string;
   period_start: string; period_end: string; issued_on: string; due_on: string;
@@ -30,7 +39,7 @@ export function AdminPricing({ plans, run }: { plans: AdminPlan[]; run: Run }) {
   const rows = [...plans].sort((a, b) => order.indexOf(a.plan) - order.indexOf(b.plan));
   return (
     <>
-      <Head title="Pricing and plan limits" copy="Monthly prices before 18% GST, and what each plan allows. Limits are enforced by the server." />
+      <Head title="Pricing and plan limits" copy="Monthly prices before 18% GST, and what each plan allows. Limits are enforced by the server. After a downgrade, owners keep what they have but cannot add more until they are under the new limit." />
       <section className="odPlans">
         {rows.map((plan) => (
           <form key={plan.plan} className={`odPlanCard ${plan.plan}`} onSubmit={(event) => {
@@ -39,16 +48,17 @@ export function AdminPricing({ plans, run }: { plans: AdminPlan[]; run: Run }) {
             void run(() => apiPut("/admin/plans/", {
               plan: plan.plan,
               monthly_price: Number(form.get("price")),
-              max_photos: Number(form.get("max_photos")),
-              max_active_offers: Number(form.get("max_active_offers")),
+              ...Object.fromEntries(LIMIT_FIELDS.map(({ key }) => [key, Number(form.get(key))])),
               active: form.get("active") === "on",
             }), `${plan.plan} plan saved.`);
           }}>
             <div className="odPlanHead"><h2 style={{ textTransform: "capitalize" }}>{plan.plan}</h2></div>
             <label className="saField">Monthly price (₹, before GST)<input name="price" type="number" min="0" step="1" defaultValue={plan.monthly_price} required /></label>
             <p className="odRowMeta">With 18% GST: {money(Math.round(plan.monthly_price * 100 * 1.18))}</p>
-            <label className="saField">Photos per listing<input name="max_photos" type="number" min="0" step="1" defaultValue={plan.max_photos} required /></label>
-            <label className="saField">Active offers per listing<input name="max_active_offers" type="number" min="0" step="1" defaultValue={plan.max_active_offers} required /></label>
+            {LIMIT_FIELDS.map(({ key, label, hint }) => (
+              <label key={key} className="saField">{label}{hint && <small className="odRowMeta"> ({hint})</small>}
+                <input name={key} type="number" min="0" step="1" defaultValue={Number(plan[key] ?? 0)} required /></label>
+            ))}
             <label className="saCheck"><input name="active" type="checkbox" defaultChecked={plan.active} /> Available to owners</label>
             <button className={`odBtn odFull ${plan.plan === "premium" ? "add" : ""}`} type="submit">Save</button>
           </form>

@@ -1,8 +1,9 @@
-import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
+import { Fragment, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { SheetSelect } from "./sheetSelect";
 import { Link, useNavigate } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { ApiError, apiDelete, apiGet, apiPatch, apiPost, apiPut, apiUploadWithProgress, type Business, type PortalUser } from "./services/api";
+import { ApiError, apiDelete, apiGet, apiPatch, apiPost, apiPut, apiUploadWithProgress, type Business, type PortalUser, type Spec } from "./services/api";
+import { CatalogItemDetails, useUsage, type CatalogDetailItem } from "./ownerGrowth";
 import { useT, type MessageKey } from "./i18n";
 import { BusinessForm, categoryDataFromForm, type BusinessFormDefaults, type OwnSuggestions } from "./App";
 import { clearDraftPhotos, loadDraftPhotos, saveDraftPhotos } from "./draftPhotos";
@@ -338,7 +339,7 @@ export function OnboardingWizard({ owned }: DashData) {
             <h1>{t("ob.infoTitle")}</h1>
             <p className="wizHint">{t("od.addCopy")}</p>
             <section className="odCard wizForm">
-              <BusinessForm key={formKey} defaultKind={kind || "service"} onSubmit={saveDetails} formId="ob-details" hideSubmit
+              <BusinessForm key={formKey} wordLimit defaultKind={kind || "service"} onSubmit={saveDetails} formId="ob-details" hideSubmit
                 defaults={formValues} suggestions={suggestions} onFormInput={captureForm}
                 extra={<BusinessExtraFields key={formKey} emails={suggestions?.emails ?? []} business={{
                   email: String(formValues.email ?? ""), website: String(formValues.website ?? ""), gst_number: String(formValues.gst_number ?? ""),
@@ -683,7 +684,7 @@ export function OwnerInvoices() {
   return (
     <>
     <section className="odCard billCard">
-      <div className="odCardHead"><h2>{t("r3.invoices")}</h2></div>
+      <div className="odCardHead"><h2>{t("od.nav.myInvoices")}</h2></div>
       <PayNoteBanner note={payNote} onDone={() => setPayNote(null)} />
       {open.length > 0 && <p className="obNote"><Icon name="clock" size={16} />{t(online || !planInfo ? "inv.payNote" : "inv.payNoteOffline", { n: open.length, total: rupees(open.reduce((sum, item) => sum + item.total_paise, 0)) })}</p>}
       {isLoading ? <p className="mutedText">{t("home.finding")}</p> : data.length ? (
@@ -722,9 +723,8 @@ export function OwnerInvoices() {
 }
 
 
-type CatalogItem = {
-  id: string; type: "service" | "product"; name: string; description: string; business_id: string;
-  category: string; category_id: string | null; active: boolean; available: boolean;
+type CatalogItem = CatalogDetailItem & {
+  business_id: string; category: string; category_id: string | null; active: boolean; available: boolean;
   price?: string | null; price_min?: string | null; price_max?: string | null;
 };
 
@@ -744,6 +744,17 @@ export function OwnerCatalog({ owned, perform }: DashData) {
   const kinds: ("service" | "product")[] = business?.kind === "product" ? ["product"] : business?.kind === "service" ? ["service"] : ["service", "product"];
   const [kind, setKind] = useState<"service" | "product">("service");
   const addKind = kinds.includes(kind) ? kind : kinds[0];
+  const [open, setOpen] = useState("");
+  const [specs, setSpecs] = useState<Spec[]>([{ label: "", value: "" }]);
+  const queryClient = useQueryClient();
+  const { data: usage } = useUsage(business?.id);
+  const refresh = () => {
+    void queryClient.invalidateQueries({ queryKey: ["owner-catalog", business?.id] });
+    void queryClient.invalidateQueries({ queryKey: ["owner-usage", business?.id] });
+  };
+  const itemLimit = usage?.limits.max_catalog_items;
+  const atLimit = itemLimit !== undefined && items.length >= itemLimit;
+  const photoLimit = usage?.limits.max_item_photos ?? 1;
 
   if (!business) return <><PageHead title={t("oc.title")} copy={t("oc.copy")} /><p className="mutedText">{t("od.addToPost")}</p></>;
 
@@ -754,10 +765,16 @@ export function OwnerCatalog({ owned, perform }: DashData) {
     const body: Record<string, unknown> = {
       business_id: business!.id, category_id: form.get("category_id"),
       name: form.get("name"), description: form.get("description") ?? "",
+      specs: specs.filter((row) => row.label.trim() || row.value.trim()),
     };
     if (addKind === "service") body.price_min = price || null; else body.price = price || null;
-    const ok = await perform(() => apiPost(addKind === "service" ? "/services/" : "/products/", body), t("oc.added"));
-    if (ok !== null) setFormKey((key) => key + 1);
+    const ok = await perform(() => apiPost<CatalogDetailItem>(addKind === "service" ? "/services/" : "/products/", body), t("oc.added"));
+    if (ok !== null) {
+      setFormKey((key) => key + 1);
+      setSpecs([{ label: "", value: "" }]);
+      setOpen(ok.id);
+      refresh();
+    }
   }
 
   const change = (item: CatalogItem, data: Record<string, unknown>, success: string) =>
@@ -774,17 +791,19 @@ export function OwnerCatalog({ owned, perform }: DashData) {
       </PageHead>
       <div className="odSplit wideLeft">
         <section className="odCard">
-          <div className="odCardHead"><h2>{t("oc.list", { n: items.length })}</h2></div>
+          <div className="odCardHead"><h2>{t("oc.list", { n: items.length })}</h2>{itemLimit !== undefined && <span className={`odBadge ${atLimit ? "wait" : "muted"}`}>{t("pu.usedOf", { n: items.length, limit: itemLimit })}</span>}</div>
           {isLoading ? <p className="mutedText">{t("home.finding")}</p> : items.length ? (
             <div className="odTableWrap">
-              <table className="odTable">
+              <table className="odTable ocTable">
                 <thead><tr><th>{t("oc.name")}</th><th>{t("oc.price")}</th><th>{t("od.status")}</th><th aria-label={t("oc.actions")} /></tr></thead>
                 <tbody>
                   {items.map((item) => {
                     const price = item.type === "service" ? item.price_min : item.price;
                     return (
-                      <tr key={`${item.type}-${item.id}`}>
-                        <td><b>{item.name}</b><small>{t(item.type === "service" ? "kind.service" : "kind.product")} · {item.category}</small></td>
+                      <Fragment key={`${item.type}-${item.id}`}>
+                      <tr>
+                        <td><b>{item.name}</b><small>{t(item.type === "service" ? "kind.service" : "kind.product")} · {item.category}{item.photos?.length ? ` · ${t("oc.photoCount", { n: item.photos.length })}` : ""}{item.specs?.length ? ` · ${t("oc.specCount", { n: item.specs.length })}` : ""}</small>
+                          <button type="button" className="ocToggle" aria-expanded={open === item.id} onClick={() => setOpen((current) => (current === item.id ? "" : item.id))}>{t(open === item.id ? "oc.hideDetails" : "oc.details")}</button></td>
                         <td>
                           <input className="ocPrice" type="number" min="0" step="1" defaultValue={price ?? ""} aria-label={t("oc.price")}
                             onBlur={(event) => {
@@ -798,9 +817,15 @@ export function OwnerCatalog({ owned, perform }: DashData) {
                           <label className="checkLabel"><input type="checkbox" checked={item.available} onChange={(event) => void change(item, { available: event.target.checked }, t("oc.saved"))} />{t("oc.available")}</label>
                         </td>
                         <td><button type="button" className="odBtn small outline danger" onClick={() => {
-                          if (window.confirm(t("oc.confirmDelete", { name: item.name }))) void perform(() => apiDelete(`/owner/catalog/${item.type}/${item.id}/`), t("oc.deleted"));
+                          if (window.confirm(t("oc.confirmDelete", { name: item.name }))) void perform(() => apiDelete(`/owner/catalog/${item.type}/${item.id}/`), t("oc.deleted")).then(refresh);
                         }}>{t("of.delete")}</button></td>
                       </tr>
+                      {open === item.id && (
+                        <tr className="ocDetailRow"><td colSpan={4}>
+                          <CatalogItemDetails key={`${item.id}-${(item.specs ?? []).length}`} item={item} photoLimit={photoLimit} perform={perform} onChanged={refresh} />
+                        </td></tr>
+                      )}
+                      </Fragment>
                     );
                   })}
                 </tbody>
@@ -810,6 +835,9 @@ export function OwnerCatalog({ owned, perform }: DashData) {
         </section>
         <section className="odCard">
           <h2>{t("oc.add")}</h2>
+          {atLimit ? (
+            <p className="puUpgrade"><Icon name="card" size={16} />{t("oc.limitReached", { n: itemLimit ?? 0 })} {usage?.plan !== "premium" && <Link to="/sobo/business-owner/plans">{t("pu.seePlans")}</Link>}</p>
+          ) : (
           <form key={`${formKey}-${categories.length}-${business.id}`} className="stackForm" onSubmit={add}>
             {kinds.length > 1 && (
               <div className="ofTabs" role="tablist">
@@ -825,8 +853,23 @@ export function OwnerCatalog({ owned, perform }: DashData) {
             </label>
             <label>{addKind === "service" ? t("oc.priceFrom") : t("oc.price")}<input name="price" type="number" min="0" step="1" /></label>
             <label>{t("form.description")}<textarea name="description" rows={3} maxLength={4000} /></label>
+            <fieldset className="ocSpecs">
+              <legend>{t("oc.specs")}</legend>
+              {specs.map((row, index) => (
+                <div className="ocSpecRow" key={index}>
+                  <input aria-label={t("oc.specName")} placeholder={t("oc.specName")} maxLength={60} value={row.label}
+                    onChange={(event) => setSpecs((rows) => rows.map((entry, at) => (at === index ? { ...entry, label: event.target.value } : entry)))} />
+                  <input aria-label={t("oc.specValue")} placeholder={t("oc.specValue")} maxLength={200} value={row.value}
+                    onChange={(event) => setSpecs((rows) => rows.map((entry, at) => (at === index ? { ...entry, value: event.target.value } : entry)))} />
+                  {specs.length > 1 && <button type="button" className="odBtn small outline" aria-label={t("oc.removeSpec")} onClick={() => setSpecs((rows) => rows.filter((_, at) => at !== index))}><Icon name="close" size={14} /></button>}
+                </div>
+              ))}
+              {specs.length < 20 && <button type="button" className="odBtn small outline" onClick={() => setSpecs((rows) => [...rows, { label: "", value: "" }])}><Icon name="plus" size={16} />{t("oc.addSpec")}</button>}
+            </fieldset>
+            <p className="odSmall">{t("oc.photosAfter")}</p>
             <button className="odBtn" type="submit">{t("oc.add")}</button>
           </form>
+          )}
         </section>
       </div>
     </>

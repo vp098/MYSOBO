@@ -9,6 +9,7 @@ from django.db.models import Avg, Count, Q, Sum
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
 from django.utils.text import slugify
+from billing.limits import PAID_PLANS
 from rest_framework import permissions, status
 from rest_framework.parsers import FormParser, MultiPartParser
 from rest_framework.authtoken.models import Token
@@ -350,7 +351,9 @@ class PublicPlansView(APIView):
             "gst_percent": GST_PERCENT,
             "plans": [
                 {"plan": row.plan, "monthly_price": row.monthly_price, "monthly_total": with_gst(row.monthly_price),
-                 "max_photos": row.max_photos, "max_active_offers": row.max_active_offers}
+                 "max_photos": row.max_photos, "max_active_offers": row.max_active_offers,
+                 "max_catalog_items": row.max_catalog_items, "max_item_photos": row.max_item_photos,
+                 "description_words": row.description_words, "max_documents": row.max_documents}
                 for row in rows
             ],
         })
@@ -361,7 +364,7 @@ class OwnerPlansView(APIView):
 
     def get(self, request):
         businesses = Business.objects.filter(members__user=request.user).distinct()
-        prices = list(PlanPrice.objects.filter(active=True).values("plan", "monthly_price", "max_photos", "max_active_offers"))
+        prices = list(PlanPrice.objects.filter(active=True).values("plan", "monthly_price", "max_photos", "max_active_offers", "max_catalog_items", "max_item_photos", "description_words", "max_documents"))
         subscriptions = list(Subscription.objects.filter(
             business__in=businesses
         ).values("id", "business_id", "plan", "status", "expires_on"))
@@ -456,7 +459,7 @@ class AdminDashboardView(APIView):
             "pending_reports": Report.objects.filter(status="open").count(),
             "revenue_paise": Payment.objects.filter(status="paid").aggregate(total=Sum("amount_paise"))["total"] or 0,
             "verified": Business.objects.filter(
-                deleted_at__isnull=True, hidden=False, verification_level__gte=2
+                deleted_at__isnull=True, hidden=False, verified_badge=True, plan__in=PAID_PLANS
             ).count(),
         })
 
@@ -849,7 +852,7 @@ class AdminPlansView(APIView):
 
     def get(self, request):
         return Response(list(PlanPrice.objects.order_by("monthly_price").values(
-            "plan", "monthly_price", "active", "max_photos", "max_active_offers"
+            "plan", "monthly_price", "active", "max_photos", "max_active_offers", "max_catalog_items", "max_item_photos", "description_words", "max_documents"
         )))
 
     def put(self, request):
@@ -858,7 +861,7 @@ class AdminPlansView(APIView):
             return Response({"detail": "Choose a valid plan."}, status=status.HTTP_400_BAD_REQUEST)
         current = PlanPrice.objects.filter(plan=plan).first()
         values = {}
-        for field in ("monthly_price", "max_photos", "max_active_offers"):
+        for field in ("monthly_price", "max_photos", "max_active_offers", "max_catalog_items", "max_item_photos", "description_words", "max_documents"):
             value = request.data.get(field, getattr(current, field, None))
             if not isinstance(value, int) or isinstance(value, bool) or not 0 <= value <= 1_000_000:
                 return Response({"detail": f"{field} must be a whole number of 0 or more."}, status=status.HTTP_400_BAD_REQUEST)

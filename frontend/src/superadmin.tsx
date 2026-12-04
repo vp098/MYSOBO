@@ -1,4 +1,5 @@
 import { Link, useParams } from "react-router-dom";
+import { AdminInvites, BadgeQueue } from "./adminTrust";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState, type FormEvent, type ReactNode } from "react";
 import { apiGet, apiPost, apiPut, type Business, type PortalUser } from "./services/api";
@@ -63,7 +64,16 @@ const isVerified = (business: Business) => !business.hidden && (business.verific
 const ACTION_TEXT: Record<string, string> = {
   listing_request_approved: "accepted a listing request",
   listing_request_rejected: "rejected a listing request",
-  business_verify: "verified a business",
+  business_verify: "approved a business",
+  badge_grant: "gave the Verified tick",
+  badge_reject: "declined a Verified tick request",
+  badge_revoke: "removed a Verified tick",
+  badge_requested: "asked for the Verified tick",
+  document_accept: "accepted a document",
+  document_reject: "rejected a document",
+  admin_invited: "invited an admin",
+  admin_invite_revoked: "cancelled an admin invitation",
+  admin_invite_accepted: "joined as an admin",
   business_reject: "rejected a business",
   offer_approved: "approved an offer",
   offer_rejected: "rejected an offer",
@@ -195,7 +205,7 @@ export function SuperAdminDashboard({ user, onAuthChange }: { user?: PortalUser;
             </>
           )}
 
-          {active.path === "verification" && <Verification claims={claims} pending={pendingApprovals} run={run} />}
+          {active.path === "verification" && <><Verification claims={claims} pending={pendingApprovals} run={run} /><BadgeQueue run={run} /></>}
           {active.path === "businesses" && <AllBusinesses businesses={businesses} run={run} />}
           {active.path === "categories" && <><SaHead title="Categories & subcategories" copy="Main categories, nested subcategories, listing type, order, icons and images." /><OwnerAddedCategories /><section className="odCard"><CategoryManager run={run} /></section></>}
           {active.path === "catalog" && <><AdminCatalog run={run} /><SaHead title="Category fields" copy="Custom fields per category: label, key, type (text, number, yes/no, choice), show as filter and required. Open a category below and use its fields section." /><section className="odCard"><CategoryManager run={run} /></section></>}
@@ -205,7 +215,7 @@ export function SuperAdminDashboard({ user, onAuthChange }: { user?: PortalUser;
           {active.path === "payments" && <><AdminInvoices run={run} /><AdminOnlinePayments /><PaymentLedger payments={payments} /></>}
           {active.path === "audit" && <><SaHead title="Admin activity / audit history" copy="Every approval, rejection, payment and settings change, newest first." /><section className="odCard"><AuditList rows={audit} /></section></>}
           {active.path === "support" && <AdminInbox />}
-          {active.path === "users" && <AdminUsers me={user.id} />}
+          {active.path === "users" && <><AdminInvites run={run} /><AdminUsers me={user.id} /></>}
           {active.path === "settings" && <><SettingsForm settings={settings} run={run} /><section className="odCard saTheme"><ThemePicker user={user} /></section></>}
         </div>
       </div>
@@ -239,7 +249,7 @@ function AuditList({ rows }: { rows: AuditRow[] }) {
   );
 }
 
-function Decision({ onAccept, onReject, acceptLabel = "Accept request & verify ✓" }: { onAccept: () => void; onReject: (note: string) => void; acceptLabel?: string }) {
+function Decision({ onAccept, onReject, acceptLabel = "Accept request" }: { onAccept: () => void; onReject: (note: string) => void; acceptLabel?: string }) {
   const [rejecting, setRejecting] = useState(false);
   const [note, setNote] = useState("");
   return rejecting ? (
@@ -259,7 +269,7 @@ function Decision({ onAccept, onReject, acceptLabel = "Accept request & verify �
 function Verification({ claims, pending, run }: { claims: Claim[]; pending: AdminBusiness[]; run: Run }) {
   return (
     <>
-      <SaHead title="Business verification" copy="Listing approval requests from owners, and new listings waiting to go live. Accepting verifies the listing and shows Verified ✓ to residents and the owner." />
+      <SaHead title="Business verification" copy="Listing approval requests from owners, new listings waiting to go live, and requests for the Verified tick. Approving a listing puts it live; the Verified tick is separate and needs a paid plan and an accepted document." />
       <section className="odCard">
         <div className="odCardHead"><h2>Listing approval requests</h2><span className="saCount">{claims.length}</span></div>
         <p className="mutedText saIntro">An owner asked to manage an existing listing.</p>
@@ -279,7 +289,7 @@ function Verification({ claims, pending, run }: { claims: Claim[]; pending: Admi
                   </dl>
                 </div>
                 <Decision
-                  onAccept={() => run(() => apiPost("/admin/claims/", { claim_id: claim.id, decision: "approved" }), `Accepted. ${claim.business} is now Verified ✓.`)}
+                  onAccept={() => run(() => apiPost("/admin/claims/", { claim_id: claim.id, decision: "approved" }), `Accepted. The owner now manages ${claim.business}.`)}
                   onReject={(note) => run(() => apiPost("/admin/claims/", { claim_id: claim.id, decision: "rejected", note }), "Listing request rejected.")}
                 />
               </li>
@@ -306,8 +316,8 @@ function Verification({ claims, pending, run }: { claims: Claim[]; pending: Admi
                   </dl>
                 </div>
                 <Decision
-                  acceptLabel="Verify & accept ✓"
-                  onAccept={() => run(() => apiPost(`/admin/businesses/${business.id}/verify/`, { decision: "verify" }), `${business.name} is live and Verified ✓.`)}
+                  acceptLabel="Approve and put live"
+                  onAccept={() => run(() => apiPost(`/admin/businesses/${business.id}/verify/`, { decision: "verify" }), `${business.name} is approved and live.`)}
                   onReject={(note) => run(() => apiPost(`/admin/businesses/${business.id}/verify/`, { decision: "reject", note }), "Listing sent back to the owner.")}
                 />
               </li>
@@ -348,7 +358,7 @@ function AllBusinesses({ businesses, run }: { businesses: AdminBusiness[]; run: 
       <SaHead title="All businesses" copy={`${businesses.length} listings in the directory.`} />
       <section className="odCard odFilters">
         <label className="odSearch"><span className="srOnly">Search</span><input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search by name, category, owner or area" /></label>
-        <label><span className="srOnly">Status</span><select value={status} onChange={(event) => setStatus(event.target.value)}><option value="">All statuses</option><option value="verified">Verified ✓</option><option value="pending">Pending</option><option value="hidden">Hidden</option></select></label>
+        <label><span className="srOnly">Status</span><select value={status} onChange={(event) => setStatus(event.target.value)}><option value="">All statuses</option><option value="verified">Live</option><option value="pending">Pending</option><option value="hidden">Hidden</option></select></label>
       </section>
       <section className="odCard">
         <div className="odTableWrap">
@@ -359,11 +369,11 @@ function AllBusinesses({ businesses, run }: { businesses: AdminBusiness[]; run: 
                 <tr key={b.id}>
                   <td><b>{b.name}</b><small>{b.address ?? ""}</small></td>
                   <td>{b.category?.name ?? "—"}</td>
-                  <td>{isVerified(b) ? <span className="odBadge ok">Verified ✓</span> : b.hidden ? <span className="odBadge muted">Hidden</span> : <span className="odBadge wait">Pending</span>}</td>
+                  <td>{isVerified(b) ? <><span className="odBadge ok">Live</span>{b.verified && <span className="odBadge ok">✓ Verified</span>}</> : b.hidden ? <span className="odBadge muted">Hidden</span> : <span className="odBadge wait">Pending</span>}</td>
                   <td><span className={`odPlan ${b.plan ?? "free"}`}>{b.plan ?? "free"}</span></td>
                   <td>{b.owner_name || "—"}</td>
                   <td className="saRowActions">
-                    {!isVerified(b) && <button type="button" className="saBtn ok small" onClick={() => run(() => apiPost(`/admin/businesses/${b.id}/verify/`, { decision: "verify" }), `${b.name} verified ✓.`)}>Verify ✓</button>}
+                    {!isVerified(b) && <button type="button" className="saBtn ok small" onClick={() => run(() => apiPost(`/admin/businesses/${b.id}/verify/`, { decision: "verify" }), `${b.name} is approved and live.`)}>Approve</button>}
                     {!b.hidden && <button type="button" className="saBtn dangerOutline small" onClick={() => run(() => apiPost(`/admin/businesses/${b.id}/verify/`, { decision: "reject", note: "Hidden by admin" }), `${b.name} hidden.`)}>Hide</button>}
                     {!b.hidden && <a className="saBtn ghost small" href={`/business/${b.slug}`} aria-label={`Open ${b.name}`}><Icon name="ext" size={14} /></a>}
                   </td>

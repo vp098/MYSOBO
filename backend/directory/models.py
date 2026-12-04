@@ -135,6 +135,13 @@ class Business(models.Model):
     verified_on = models.DateTimeField(null=True, blank=True)
     verification_note = models.TextField(blank=True)
     approval_requested_at = models.DateTimeField(null=True, blank=True)
+    # The Verified tick. Separate from approval (verification_level 2 = approved and live):
+    # given only by an admin, on a Pro or Premium plan, with an accepted supporting document.
+    verified_badge = models.BooleanField(default=False, db_default=False)
+    badge_requested_at = models.DateTimeField(null=True, blank=True)
+    badge_note = models.TextField(blank=True, default="", db_default="")
+    # {"instagram": url, "facebook": url, "youtube": url, "google": url}
+    social_links = models.JSONField(default=dict, blank=True, db_default={})
     source = models.CharField(max_length=50)
     created_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
     hidden = models.BooleanField(default=False)
@@ -180,6 +187,8 @@ class BusinessProduct(models.Model):
     active = models.BooleanField(default=True)
     image = models.FileField(upload_to="products/", blank=True)
     category_data = models.JSONField(default=dict, blank=True)
+    # [{"label": "RAM", "value": "16 GB"}, ...]
+    specs = models.JSONField(default=list, blank=True, db_default=[])
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
@@ -204,12 +213,106 @@ class BusinessService(models.Model):
     available = models.BooleanField(default=True)
     active = models.BooleanField(default=True)
     category_data = models.JSONField(default=dict, blank=True)
+    specs = models.JSONField(default=list, blank=True, db_default=[])
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
     class Meta:
         ordering = ("name",)
         indexes = [models.Index(fields=("category", "active", "available"))]
+
+
+class CatalogPhoto(models.Model):
+    """A photo of one product or one service (exactly one of the two is set)."""
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    product = models.ForeignKey(BusinessProduct, null=True, blank=True, on_delete=models.CASCADE, related_name="photos")
+    service = models.ForeignKey(BusinessService, null=True, blank=True, on_delete=models.CASCADE, related_name="photos")
+    path = models.ImageField(upload_to="catalog-photos/")
+    sort = models.IntegerField(default=0)
+    created_at = models.DateTimeField(default=timezone.now)
+
+    class Meta:
+        ordering = ("sort", "created_at")
+        constraints = [
+            models.CheckConstraint(
+                condition=(models.Q(product__isnull=False, service__isnull=True) | models.Q(product__isnull=True, service__isnull=False)),
+                name="catalog_photo_one_item",
+            ),
+        ]
+
+
+class BusinessDocument(models.Model):
+    """A supporting document (GST certificate, licence, registration) an owner uploads
+    for verification. Private: only the business's members and admins can open it."""
+
+    class Kind(models.TextChoices):
+        GST = "gst", "GST registration certificate"
+        UDYAM = "udyam", "Udyam (MSME) registration"
+        SHOP = "shop", "Shop and establishment registration"
+        TRADE = "trade", "Trade licence"
+        FSSAI = "fssai", "FSSAI food licence or registration"
+        DRUG = "drug", "Drug licence"
+        CLINIC = "clinic", "Clinical establishment registration"
+        MEDICAL = "medical", "Medical or professional council registration"
+        FACTORY = "factory", "Factory licence"
+        POLLUTION = "pollution", "Pollution control consent"
+        FIRE = "fire", "Fire safety NOC"
+        PROFESSIONAL = "professional", "Professional registration or certificate"
+        EDUCATION = "education", "School or institute registration"
+        OTHER = "other", "Other registration or licence"
+
+    class Status(models.TextChoices):
+        PENDING = "pending", "Waiting for review"
+        ACCEPTED = "accepted", "Accepted"
+        REJECTED = "rejected", "Not accepted"
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    business = models.ForeignKey(Business, on_delete=models.CASCADE, related_name="documents")
+    kind = models.CharField(max_length=20, choices=Kind.choices)
+    number = models.CharField(max_length=60, blank=True)
+    file = models.FileField(upload_to="business-documents/")
+    original_name = models.CharField(max_length=200, blank=True)
+    content_type = models.CharField(max_length=60, blank=True)
+    size = models.PositiveIntegerField(default=0)
+    status = models.CharField(max_length=10, choices=Status.choices, default=Status.PENDING)
+    note = models.TextField(blank=True)
+    uploaded_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
+    reviewed_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
+    reviewed_at = models.DateTimeField(null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ("-created_at",)
+
+
+class Enquiry(models.Model):
+    """A resident's enquiry to a business, and the owner's follow-up on it (a simple lead tracker)."""
+
+    class Status(models.TextChoices):
+        NEW = "new", "New"
+        CONTACTED = "contacted", "Contacted"
+        FOLLOW_UP = "follow_up", "Follow up"
+        WON = "won", "Converted"
+        LOST = "lost", "Closed"
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    business = models.ForeignKey(Business, on_delete=models.CASCADE, related_name="enquiries")
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="enquiries")
+    product = models.ForeignKey(BusinessProduct, null=True, blank=True, on_delete=models.SET_NULL, related_name="enquiries")
+    service = models.ForeignKey(BusinessService, null=True, blank=True, on_delete=models.SET_NULL, related_name="enquiries")
+    name = models.CharField(max_length=120)
+    phone = models.CharField(max_length=15)
+    message = models.TextField(max_length=1000)
+    status = models.CharField(max_length=10, choices=Status.choices, default=Status.NEW)
+    owner_note = models.TextField(blank=True)
+    follow_up_on = models.DateField(null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ("-created_at",)
+        indexes = [models.Index(fields=["business", "status", "-created_at"], name="enquiry_business_status_idx")]
 
 
 class BusinessMember(models.Model):

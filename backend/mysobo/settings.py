@@ -509,6 +509,7 @@ REST_FRAMEWORK = {
         "email_auth": "20/min",
         "support": "20/hour",
         "payment": "30/hour",
+        "enquiry": "10/hour",
     },
 }
 

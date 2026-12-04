@@ -14,7 +14,17 @@ from rest_framework.authtoken.views import obtain_auth_token
 from accounts.views import AuthConfigView, DemoEmailLoginView, EmailLoginView, EmailRegisterView, GoogleLoginView, OTPRequestView, OTPVerifyView
 from support.views import AdminTicketActionView, AdminTicketsView, TicketAttachmentView, TicketDetailView, TicketReplyView, TicketsView
 from directory.views import SearchSuggestView
-from directory.manage_views import AdminCatalogItemView, AdminCatalogView, AdminUserUpdateView, OwnerCatalogItemView, OwnerCatalogView
+from directory.manage_views import (
+    AdminCatalogItemView, AdminCatalogView, AdminInviteDetailView, AdminInvitesView, AdminUserUpdateView, OwnerCatalogItemView,
+    OwnerCatalogPhotoView, OwnerCatalogPhotosView, OwnerCatalogView,
+)
+from directory.enquiry_views import (
+    OwnerEnquiriesView, OwnerEnquiryView, OwnerInsightsView, OwnerUsageView, SendEnquiryView,
+)
+from directory.verification_views import (
+    AdminBadgeQueueView, AdminBadgeView, AdminDocumentReviewView, DocumentFileView, OwnerBadgeRequestView, OwnerDocumentView,
+    OwnerDocumentsView,
+)
 from directory.insights import AdminOverviewView, AdminUsersView, MyActivityView, MyProfileView, OffersFeedView
 from billing.views import AdminInvoicePayView, AdminInvoicesView, BillingCronView, InvoiceEmailView, InvoicePdfView, OwnerInvoicesView
 from billing.payment_views import (
@@ -88,10 +98,26 @@ urlpatterns = [
     path("api/admin/overview/", AdminOverviewView.as_view(), name="admin-overview"),
     path("api/admin/users/", AdminUsersView.as_view(), name="admin-users"),
     path("api/admin/users/<uuid:user_id>/", AdminUserUpdateView.as_view(), name="admin-user-update"),
+    path("api/admin/invites/", AdminInvitesView.as_view(), name="admin-invites"),
+    path("api/admin/invites/<uuid:invite_id>/", AdminInviteDetailView.as_view(), name="admin-invite"),
     path("api/admin/catalog/", AdminCatalogView.as_view(), name="admin-catalog"),
     path("api/admin/catalog/<str:kind>/<uuid:item_id>/", AdminCatalogItemView.as_view(), name="admin-catalog-item"),
     path("api/owner/catalog/", OwnerCatalogView.as_view(), name="owner-catalog"),
     path("api/owner/catalog/<str:kind>/<uuid:item_id>/", OwnerCatalogItemView.as_view(), name="owner-catalog-item"),
+    path("api/owner/catalog/<str:kind>/<uuid:item_id>/photos/", OwnerCatalogPhotosView.as_view(), name="owner-catalog-photos"),
+    path("api/owner/catalog/<str:kind>/<uuid:item_id>/photos/<uuid:photo_id>/", OwnerCatalogPhotoView.as_view(), name="owner-catalog-photo"),
+    path("api/owner/usage/", OwnerUsageView.as_view(), name="owner-usage"),
+    path("api/owner/insights/", OwnerInsightsView.as_view(), name="owner-insights"),
+    path("api/owner/enquiries/", OwnerEnquiriesView.as_view(), name="owner-enquiries"),
+    path("api/owner/enquiries/<uuid:enquiry_id>/", OwnerEnquiryView.as_view(), name="owner-enquiry"),
+    path("api/businesses/<uuid:business_id>/enquiries/", SendEnquiryView.as_view(), name="business-enquiry"),
+    path("api/owner/documents/", OwnerDocumentsView.as_view(), name="owner-documents"),
+    path("api/owner/documents/<uuid:document_id>/", OwnerDocumentView.as_view(), name="owner-document"),
+    path("api/owner/badge/", OwnerBadgeRequestView.as_view(), name="owner-badge"),
+    path("api/documents/<uuid:document_id>/file/", DocumentFileView.as_view(), name="document-file"),
+    path("api/admin/badges/", AdminBadgeQueueView.as_view(), name="admin-badges"),
+    path("api/admin/badges/<uuid:business_id>/", AdminBadgeView.as_view(), name="admin-badge"),
+    path("api/admin/documents/<uuid:document_id>/", AdminDocumentReviewView.as_view(), name="admin-document"),
     path("api/support/tickets/", TicketsView.as_view(), name="support-tickets"),
     path("api/support/tickets/<uuid:ticket_id>/", TicketDetailView.as_view(), name="support-ticket"),
     path("api/support/tickets/<uuid:ticket_id>/reply/", TicketReplyView.as_view(), name="support-ticket-reply"),

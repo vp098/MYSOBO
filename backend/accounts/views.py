@@ -322,9 +322,10 @@ class GoogleLoginView(APIView):
             profile.consent_version = "google-signin"
             profile.save(update_fields=("consent_at", "consent_version"))
 
-        from .admin_bootstrap import ensure_bootstrap_superadmin
+        from .admin_bootstrap import accept_admin_invites, ensure_bootstrap_superadmin
 
         ensure_bootstrap_superadmin(user, email)
+        accept_admin_invites(user, email)
         identity.email = email
         identity.email_verified = True
         identity.name = full_name
