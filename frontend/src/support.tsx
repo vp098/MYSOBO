@@ -8,6 +8,7 @@ import { CircleCheck, FileText, MessageCircle, Paperclip, Send, X } from "lucide
 import { apiGet, apiPost, apiUpload, type Business, type PortalUser } from "./services/api";
 import { useT, type MessageKey } from "./i18n";
 import { DraftNote, useFormDraft } from "./formDraft";
+import { Flash } from "./flash";
 
 /*
  * Support: a floating chat that opens tickets (it first asks which plan the
@@ -134,8 +135,9 @@ export function TicketThread({ ticketId, staff = false, onBack }: { ticketId: st
     else if (body.trim()) void send();
   }
 
+  // Resolving does not need a new reply: the user's notification then carries the team's last answer,
+  // or says plainly that the request is resolved.
   function sendAndResolve() {
-    if (!body.trim()) { setError("Write the solution for the user first. They receive it in their notification."); return; }
     void send({ status: "resolved" });
   }
 
@@ -188,7 +190,7 @@ export function TicketThread({ ticketId, staff = false, onBack }: { ticketId: st
           </div>
           <div className="spReplyRow">
             <button type="submit" className="odBtn small outline" disabled={busy || (!body.trim() && !nextStatus)}><Send size={15} />{nextStatus ? "Save" : "Send reply"}</button>
-            <button type="button" className="odBtn small" disabled={busy} onClick={sendAndResolve}><CircleCheck size={15} />Send &amp; mark resolved</button>
+            <button type="button" className="odBtn small" disabled={busy} onClick={sendAndResolve}><CircleCheck size={15} />{body.trim() ? "Send & mark resolved" : "Mark resolved"}</button>
           </div>
         </form>
       ) : (
@@ -201,7 +203,7 @@ export function TicketThread({ ticketId, staff = false, onBack }: { ticketId: st
           </div>
         </form>
       )}
-      {error && <p className="formError">{error}</p>}
+      <Flash message={error} tone="bad" onDone={() => setError("")} />
     </div>
   );
 }

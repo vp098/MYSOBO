@@ -27,7 +27,8 @@ Django model `App.Model` is stored in table `app_model` (e.g. `directory.Busines
 | `BusinessHour`, `BusinessPhoto` | Opening hours; photos with order and role (cover, logo) |
 | `BusinessPost` | Offers and updates; status pending/approved/rejected; validity dates |
 | `CivicUpdate` | Neighbourhood updates |
-| `SavedBusiness`, `Review`, `Report` | Resident actions |
+| `SavedBusiness`, `Report` | Resident actions |
+| `Review` | Resident rating and text; `reply` and `replied_at` hold the owner's public reply (migration `0018`) |
 | `BusinessDraft` | The add-business wizard's saved progress |
 | `Event`, `EventDaily` | Views, calls, WhatsApp clicks (raw and daily totals) for owner stats |
 | `AuditLog` | actor, action, target, before/after JSON |
@@ -39,7 +40,7 @@ Django model `App.Model` is stored in table `app_model` (e.g. `directory.Busines
 | `PlanPrice` | free / pro / premium monthly price, limits (photos, active offers) |
 | `Subscription` | business, plan, period, status |
 | `SubscriptionRequest` | Owner asks for a plan (one pending per business). With online payment on, a payment request is opened at once; the request becomes approved when the payment is verified (or when an admin approves it) |
-| `Invoice` | seq (null until paid), number (REQ-… unpaid, MS-YYYY-NNNNN paid), amounts in paise, GST, status pending/paid/overdue/cancelled, period, due_on, paid_on, payment |
+| `Invoice` | seq (null until paid), number (REQ-… unpaid, MS-YYYY-NNNNN paid), amounts in paise, GST, status pending/paid/overdue/cancelled, period, due_on, paid_on, payment. One bill per listing + plan + start date (`one_open_invoice_per_business_plan_period`, migration `0009`) |
 | `Payment` | method (upi, cash, razorpay), reference, amount, admin who recorded it |
 | `RazorpayOrder` | Razorpay order per invoice attempt, status, payment id, refund info |
 | `RazorpayWebhookEvent` | Event id (idempotency), payload |

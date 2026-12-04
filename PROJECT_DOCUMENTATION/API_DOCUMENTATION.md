@@ -31,7 +31,7 @@ Swagger at `/api/docs/`). Session auth with CSRF for the web app.
 
 **Owner:** `owner/businesses/` (+ request-approval, hours, photos, photo order/role),
 `owner/claimable/`, `owner/claims/`, `owner/posts/` (+ detail),
-`owner/catalog/` (+ item), `owner/plans/`, `owner/invoices/`, `owner/payments/`,
+`owner/catalog/` (+ item), `owner/reviews/` (+ `<review_id>/reply/`), `owner/plans/`, `owner/invoices/`, `owner/payments/`,
 `owner/stats/`, `owner/draft/`, `owner/suggestions/`, `owner/categories/`,
 `invoices/<id>/checkout/`, `invoices/<id>/pdf/` (paid only).
 

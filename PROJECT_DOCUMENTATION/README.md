@@ -5,8 +5,8 @@ Residents find checked local businesses; owners list and grow theirs; the
 MySobo team verifies listings, approves offers and plans, and handles billing
 and support.
 
-Everything here was checked against the code on branch `feat/platform-upgrade`
-(December 2026). File paths are relative to the repository root.
+Everything here was checked against the code on `main` (December 2026, after
+PR #46). **New features in plain words: [RECENT_CHANGES.md](RECENT_CHANGES.md).** File paths are relative to the repository root.
 
 | File | What it covers |
 |---|---|
@@ -24,5 +24,7 @@ Everything here was checked against the code on branch `feat/platform-upgrade`
 | [FILE_STORAGE_AND_UPLOADS.md](FILE_STORAGE_AND_UPLOADS.md) | Where images and documents live, upload checks |
 | [DATA_STORAGE_AND_BACKUP_GUIDE.md](DATA_STORAGE_AND_BACKUP_GUIDE.md) | Where each kind of data is, inspecting, exporting, restoring, outages |
 | [DEPLOYMENT_AND_ENVIRONMENT_CONFIGURATION.md](DEPLOYMENT_AND_ENVIRONMENT_CONFIGURATION.md) | Vercel, environment variables, CI, release steps |
+| [RECENT_CHANGES.md](RECENT_CHANGES.md) | Every recent feature and fix explained: what you see, why, how it works, files, tests |
+| [../docs/SELF_HOSTING.md](../docs/SELF_HOSTING.md) | Running the whole site on your own server if Vercel is down; where to keep the real settings |
 
 Related: `AGENTS.md` (rules and commands), `docs/BACKUPS.md`, `UX_FOCUS/`, `WEBSITE_REFERENCES/`.
