@@ -38,6 +38,7 @@ export function NotificationBell() {
   });
   const unread = data?.unread ?? 0;
   const notes = data?.results ?? [];
+  const online = useOnlinePayments(notes.some((note) => PAY_KINDS.has(note.kind)));
   useRealtimeNotes();
 
   useEffect(() => {
@@ -66,7 +67,7 @@ export function NotificationBell() {
 
   return (
     <>
-    <ApprovalPopup notes={notes} onRead={(id) => void mark({ ids: [id] })} />
+    <ApprovalPopup notes={notes} online={online} onRead={(id) => void mark({ ids: [id] })} />
     <NewNoteToast notes={notes} onOpen={openNote} />
     <div className="ntWrap" ref={root}>
       <button type="button" className="ntBell" aria-label={unread ? t("nt.labelUnread", { n: unread }) : t("nt.label")} aria-expanded={open} onClick={() => setOpen((value) => !value)}>
@@ -95,7 +96,7 @@ export function NotificationBell() {
                   {note.kind === "invoice_created" && note.link && (
                     <div className="ntActions">
                       <button type="button" className="odBtn small outline" onClick={() => openNote(note)}>{t("nt.viewInvoice")}</button>
-                      <button type="button" className="odBtn small" onClick={() => openNote(note, `${note.link}${note.link.includes("?") ? "&" : "?"}pay=1`)}>{t("nt.payNow")}</button>
+                      {online && <button type="button" className="odBtn small" onClick={() => openNote(note, `${note.link}${note.link.includes("?") ? "&" : "?"}pay=1`)}>{t("nt.payNow")}</button>}
                     </div>
                   )}
                 </li>
@@ -148,7 +149,21 @@ function chime() {
 
 type OpenInvoice = { id: string; status: string; total_paise: number };
 
-function ApprovalPopup({ notes, onRead }: { notes: Note[]; onRead: (id: string) => void }) {
+/* Pay Now only makes sense when the server can take an online payment. When it
+   can't (no Razorpay keys, or test keys on the live site), the buttons open the
+   bill instead, where the owner reads how to pay the team by UPI or cash. */
+const PAY_KINDS = new Set(["invoice_created", "application_approved"]);
+function useOnlinePayments(needed: boolean) {
+  const { data } = useQuery({
+    queryKey: ["owner-plans"],
+    queryFn: () => apiGet<{ online_payments?: boolean }>("/owner/plans/"),
+    enabled: needed,
+    staleTime: 60_000,
+  });
+  return data?.online_payments === true;
+}
+
+function ApprovalPopup({ notes, online, onRead }: { notes: Note[]; online: boolean; onRead: (id: string) => void }) {
   const { t } = useT();
   const navigate = useNavigate();
   const [shown, setShown] = useState<Note | null>(null);
@@ -190,9 +205,10 @@ function ApprovalPopup({ notes, onRead }: { notes: Note[]; onRead: (id: string) 
   if (!shown) return null;
   const approved = shown.kind === "application_approved";
   // Pay Now goes to a real open bill; with none yet, the owner picks a plan first.
+  const pay = online ? "&pay=1" : "";
   const target = approved
-    ? (openInvoice ? `/sobo/business-owner/invoices?invoice=${openInvoice.id}&pay=1` : "/sobo/business-owner/plans")
-    : `${shown.link}${shown.link.includes("?") ? "&" : "?"}pay=1`;
+    ? (openInvoice ? `/sobo/business-owner/invoices?invoice=${openInvoice.id}${pay}` : "/sobo/business-owner/plans")
+    : online ? `${shown.link}${shown.link.includes("?") ? "&" : "?"}pay=1` : shown.link;
   const go = () => { onRead(shown.id); setShown(null); navigate(target); };
   return (
     <div className="apPop" role="alertdialog" aria-modal="false" aria-labelledby="apPopTitle" aria-describedby="apPopBody">
@@ -201,7 +217,7 @@ function ApprovalPopup({ notes, onRead }: { notes: Note[]; onRead: (id: string) 
       <p id="apPopBody">{approved ? t("ap.approvedBody") : shown.title}</p>
       <div className="apActions">
         <button type="button" className="odBtn small outline" onClick={() => setShown(null)}>{t("ap.later")}</button>
-        <button type="button" className="odBtn small" ref={button} onClick={go}>{approved && !openInvoice ? t("ap.choosePlan") : t("nt.payNow")}</button>
+        <button type="button" className="odBtn small" ref={button} onClick={go}>{approved && !openInvoice ? t("ap.choosePlan") : t(online ? "nt.payNow" : "nt.viewInvoice")}</button>
       </div>
     </div>
   );

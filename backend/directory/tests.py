@@ -926,6 +926,20 @@ class ResilienceTests(TestCase):
         self.assertIn("media_uploads", data)
         self.assertIn("google_sign_in", data)
 
+    def test_health_says_why_payments_are_off_and_whether_realtime_is_on(self):
+        from django.test import override_settings
+        with override_settings(RAZORPAY_ENABLED=True, RAZORPAY_KEY_ID="rzp_test_x", RAZORPAY_KEY_SECRET="s",
+                               RAZORPAY_ALLOW_TEST_MODE=False, SUPABASE_URL="", SUPABASE_ANON_KEY="", SUPABASE_JWT_SECRET=""):
+            data = APIClient().get("/api/health/").json()
+        self.assertEqual(data["payments"], "off")
+        self.assertIn("test keys", data["payments_off_reason"])
+        self.assertNotIn("rzp_test_x", str(data))
+        self.assertIs(data["realtime"], False)
+        with override_settings(RAZORPAY_ENABLED=True, RAZORPAY_KEY_ID="rzp_test_x", RAZORPAY_KEY_SECRET="s", RAZORPAY_ALLOW_TEST_MODE=True,
+                               SUPABASE_URL="https://x.supabase.co", SUPABASE_ANON_KEY="a", SUPABASE_JWT_SECRET="j"):
+            data = APIClient().get("/api/health/").json()
+        self.assertEqual((data["payments"], data["payments_off_reason"], data["realtime"]), ("test", "", True))
+
     def test_handler_turns_database_errors_into_json(self):
         from django.db import DatabaseError, IntegrityError, OperationalError
         from mysobo.exceptions import api_exception_handler
