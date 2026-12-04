@@ -19,7 +19,8 @@ They are created only through `accounts.notify.notify(users, kind, key, title, b
 | Listing sent for approval | `application_submitted` / `application_received` | Admins / owner | `directory/portal_views.py` |
 | Listing approved or needs changes | `application_approved` / `application_changes` | Owner | `directory/portal_views.py` |
 | Owner asks for Pro or Premium | `plan_requested` | Admins, immediately | `OwnerPlansView.post` |
-| Payment request issued | `invoice_created` | Owner | `billing/services.py` |
+| Plan request approved (amount, Proceed to payment) | `plan_approved` | Owner (pop-up too) | `billing.services.notify_plan_approved` |
+| Renewal payment request issued | `invoice_created` | Owner | `billing/services.py` |
 | Payment attempt failed | `payment_failed` | Owner (once per attempt) | `billing/payments.py` |
 | Payment verified, plan on | `invoice_paid` / `plan_paid` | Owner / admins | `billing.services.settle_invoice` |
 | Owner adds a category | `category_added` | Admins | `directory/category_views.py` |

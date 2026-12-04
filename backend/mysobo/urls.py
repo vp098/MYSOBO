@@ -16,7 +16,7 @@ from support.views import AdminTicketActionView, AdminTicketsView, TicketAttachm
 from directory.views import SearchSuggestView
 from directory.manage_views import AdminCatalogItemView, AdminCatalogView, AdminUserUpdateView, OwnerCatalogItemView, OwnerCatalogView
 from directory.insights import AdminOverviewView, AdminUsersView, MyActivityView, MyProfileView, OffersFeedView
-from billing.views import AdminInvoicePayView, AdminInvoicesView, BillingCronView, InvoicePdfView, OwnerInvoicesView
+from billing.views import AdminInvoicePayView, AdminInvoicesView, BillingCronView, InvoiceEmailView, InvoicePdfView, OwnerInvoicesView
 from billing.payment_views import (
     AdminOnlinePaymentsView, InvoiceCheckoutView, OwnerPaymentsView, RazorpayFailedView, RazorpayVerifyView, RazorpayWebhookView,
 )
@@ -99,6 +99,7 @@ urlpatterns = [
     path("api/admin/tickets/", AdminTicketsView.as_view(), name="admin-tickets"),
     path("api/admin/tickets/<uuid:ticket_id>/", AdminTicketActionView.as_view(), name="admin-ticket-action"),
     path("api/invoices/<uuid:invoice_id>/pdf/", InvoicePdfView.as_view(), name="invoice-pdf"),
+    path("api/invoices/<uuid:invoice_id>/email/", InvoiceEmailView.as_view(), name="invoice-email"),
     path("api/admin/invoices/", AdminInvoicesView.as_view(), name="admin-invoices"),
     path("api/admin/invoices/<uuid:invoice_id>/pay/", AdminInvoicePayView.as_view(), name="admin-invoice-pay"),
     path("api/cron/billing/", BillingCronView.as_view(), name="cron-billing"),

@@ -31,8 +31,10 @@ type ListingState = "live" | "waiting" | "draft";
 export type OwnerPlans = {
   plans: { plan: string; monthly_price: number; max_photos: number; max_active_offers: number }[];
   subscriptions: { id: string; business_id: string; plan: string; status: string; expires_on: string | null }[];
-  requests: { id?: string; business_id: string; requested_plan: string; status: string; created_at?: string }[];
-  /** Razorpay is on: the owner pays when choosing a plan. */
+  requests: { id?: string; business_id: string; requested_plan: string; status: string; created_at?: string;
+    /** pending_admin_approval, payment_pending, payment_processing, payment_successful, invoice_generated, payment_failed, rejected */
+    stage?: string; invoice_id?: string | null; total_paise?: number; business?: string }[];
+  /** Razorpay is on: after approval the owner proceeds to payment online. */
   online_payments?: boolean;
 };
 export type OwnerPost = { id: string; business: string; title: string; body: string; status: string; starts_on?: string | null; expires_on?: string | null; created_at?: string };
@@ -140,15 +142,54 @@ export function StateBadge({ state }: { state: ListingState }) {
   return <span className={`odBadge ${item.cls}`}><Icon name={item.icon} size={14} />{t(item.key)}</span>;
 }
 
-function RequestBadge({ status }: { status: string }) {
+function RequestBadge({ status, stage }: { status: string; stage?: string }) {
   const { t } = useT();
   const map: Record<string, { cls: string; key: MessageKey }> = {
     approved: { cls: "ok", key: "od.status.approved" },
     rejected: { cls: "bad", key: "od.status.rejected" },
     pending: { cls: "wait", key: "od.status.pending" },
   };
+  if (stage && STAGE_BADGE[stage]) return <span className={`odBadge ${STAGE_BADGE[stage].cls}`}>{t(STAGE_BADGE[stage].key)}</span>;
   const item = map[status] ?? map.pending;
   return <span className={`odBadge ${item.cls}`}>{t(item.key)}</span>;
+}
+
+/** Each step of "request a plan -> pay -> invoice", as the server reports it. */
+export const STAGE_BADGE: Record<string, { cls: string; key: MessageKey }> = {
+  pending_admin_approval: { cls: "wait", key: "st.pending_admin_approval" },
+  approved: { cls: "ok", key: "st.approved" },
+  payment_pending: { cls: "wait", key: "st.payment_pending" },
+  payment_processing: { cls: "wait", key: "st.payment_processing" },
+  payment_successful: { cls: "ok", key: "st.payment_successful" },
+  invoice_generated: { cls: "ok", key: "st.invoice_generated" },
+  payment_failed: { cls: "bad", key: "st.payment_failed" },
+  rejected: { cls: "bad", key: "st.rejected" },
+  cancelled: { cls: "muted", key: "st.cancelled" },
+};
+
+/** Approved plan requests that still need paying: one clear "Proceed to payment" each. */
+function PaymentDue({ owned, plans }: Pick<DashData, "owned" | "plans">) {
+  const { t } = useT();
+  const due = (plans?.requests ?? []).filter((item) => item.invoice_id && (item.stage === "payment_pending" || item.stage === "payment_failed"));
+  if (!due.length) return null;
+  const online = plans?.online_payments === true;
+  const rupees = (paise: number) => `₹${(paise / 100).toLocaleString("en-IN", { minimumFractionDigits: paise % 100 ? 2 : 0, maximumFractionDigits: 2 })}`;
+  return (
+    <div className="payDueList">
+      {due.map((item) => (
+        <section key={item.id ?? item.invoice_id} className="payDue" aria-label={t("pay.dueTitle")}>
+          <div>
+            <p className="payDueTitle"><RequestBadge status={item.status} stage={item.stage} /></p>
+            <p>{t("pay.dueBody", { plan: t(`od.plan.${item.requested_plan}` as MessageKey), business: item.business ?? owned.find((b) => b.id === item.business_id)?.name ?? "", total: rupees(item.total_paise ?? 0) })}</p>
+            {!online && <p className="odRowMeta">{t("pay.dueOffline")}</p>}
+          </div>
+          <Link className={`odBtn ${online ? "" : "outline"}`} to={`/sobo/business-owner/invoices?invoice=${item.invoice_id}${online ? "&pay=1" : ""}`}>
+            {t(online ? "pay.proceed" : "pay.viewRequest")}
+          </Link>
+        </section>
+      ))}
+    </div>
+  );
 }
 
 export function OfferBadge({ post }: { post: OwnerPost }) {
@@ -520,6 +561,8 @@ function Overview({ user, owned, plans, posts, isLoading, askApproval }: DashDat
           </div>
         </div>
       </header>
+
+      <PaymentDue owned={owned} plans={plans} />
 
       <section className="ovKpis" aria-label={t("od.summary")}>
         {kpis.map((kpi) => {
@@ -1050,11 +1093,9 @@ const PLAN_FEATURES: Record<PlanKey, MessageKey[]> = {
 
 function Plans({ owned, plans, perform }: DashData) {
   const { t } = useT();
-  const navigate = useNavigate();
-  // With online payment on, the server opens a payment request at once: go straight to Razorpay checkout.
+  // The request goes to the team first; the owner proceeds to payment once it is approved.
   async function requestPlan(businessId: string, plan: PlanKey) {
-    const made = await perform(() => apiPost<{ invoice_id: string | null }>("/owner/plans/", { business_id: businessId, plan }), t("owner.planSubmitted"));
-    if (made?.invoice_id) navigate(`/sobo/business-owner/invoices?invoice=${made.invoice_id}&pay=1`);
+    await perform(() => apiPost("/owner/plans/", { business_id: businessId, plan }), t("owner.planSubmitted"));
   }
   const date = useDate();
   const [selected, setSelected] = useState("");
@@ -1067,7 +1108,7 @@ function Plans({ owned, plans, perform }: DashData) {
   const nameOf = (id: string) => owned.find((item) => item.id === id)?.name ?? "";
 
   if (!owned.length) {
-    return <><PageHead title={t("od.nav.plans")} copy={t("od.plansCopy")} /><Empty text={t("od.addBeforePlan")} to="add" cta={t("od.nav.add")} /></>;
+    return <><PageHead title={t("od.nav.plans")} copy={t("od.plansCopy")} /><PaymentDue owned={owned} plans={plans} /><Empty text={t("od.addBeforePlan")} to="add" cta={t("od.nav.add")} /></>;
   }
 
   return (
@@ -1077,6 +1118,7 @@ function Plans({ owned, plans, perform }: DashData) {
           <SheetSelect className="odPicker" value={business?.id ?? ""} onChange={setSelected} options={listingOptions} label={t("od.selectListing")} />
         </label>
       </PageHead>
+      <PaymentDue owned={owned} plans={plans} />
       <section className="odCard odCurrent">
         <img className="odThumb" src={business ? coverFor(business) : "/covers/shop.svg"} alt="" />
         <div><p className="odRowMeta">{t("od.currentPlanFor", { name: business?.name ?? "" })}</p><p className="odRowTitle">{t(`od.plan.${current}` as MessageKey)}{prices[current] !== undefined && <small> · ₹{prices[current]}/{t("od.month")}</small>}</p></div>
@@ -1104,7 +1146,7 @@ function Plans({ owned, plans, perform }: DashData) {
                       className={`odBtn odFull ${plan === "premium" ? "add" : ""}`}
                       disabled={price === undefined || Boolean(pendingFor)}
                       onClick={() => business && void requestPlan(business.id, plan)}
-                    >{t(plans?.online_payments ? "od.upgradePay" : "od.requestPlan", { plan: t(`od.plan.${plan}` as MessageKey) })}</button>}
+                    >{t("od.requestPlan", { plan: t(`od.plan.${plan}` as MessageKey) })}</button>}
             </article>
           );
         })}
@@ -1123,7 +1165,7 @@ function Plans({ owned, plans, perform }: DashData) {
                   <td data-label={t("owner.business")}>{nameOf(item.business_id)}</td>
                   <td data-label={t("od.requestedPlan")}>{t(`od.plan.${item.requested_plan}` as MessageKey)}</td>
                   <td data-label={t("od.submitted")}>{date(item.created_at)}</td>
-                  <td data-label={t("od.status")}><RequestBadge status={item.status} /></td>
+                  <td data-label={t("od.status")}><RequestBadge status={item.status} stage={item.stage} /></td>
                 </tr>
               ))}</tbody>
             </table>

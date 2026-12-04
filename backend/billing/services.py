@@ -64,8 +64,11 @@ def request_number(today):
 
 
 @transaction.atomic
-def create_invoice(business, plan, period_start, actor=None):
-    """Idempotent: returns the existing open/paid invoice for this business, plan and period if there is one."""
+def create_invoice(business, plan, period_start, actor=None, notify_owner=True):
+    """Idempotent: returns the existing open/paid invoice for this business, plan and period if there is one.
+
+    The row is a payment request (REQ- number, no PDF) until it is paid. notify_owner=False
+    when the caller sends its own message (an approved plan request says "proceed to payment")."""
     if plan not in PAID_PLANS:
         raise BillingError("Only Pro and Premium are billed.")
     existing = Invoice.objects.filter(business=business, plan=plan, period_start=period_start).exclude(
@@ -103,8 +106,26 @@ def create_invoice(business, plan, period_start, actor=None):
         after={"number": invoice.number, "business": business.name, "plan": plan, "total_paise": invoice.total_paise},
     )
     # No PDF is stored for a payment request: the tax invoice PDF is made when the payment is verified.
-    _notify_invoice(invoice)
+    if notify_owner:
+        _notify_invoice(invoice)
     return invoice, True
+
+
+def notify_plan_approved(invoice, request_id):
+    """The owner's plan request is approved: one message with the amount and a way to pay."""
+    from accounts.notify import OWNER_INVOICES, business_owners, notify, rupees
+    from . import razorpay
+
+    plan = invoice.get_plan_display()
+    how = ("Proceed to payment to switch it on. Your invoice is issued as soon as the payment is confirmed."
+           if razorpay.enabled() else
+           "Pay the SOBO team by UPI or cash; the plan starts and your invoice is issued once they confirm it.")
+    notify(
+        business_owners(invoice.business), "plan_approved", f"plan-approved:{request_id}",
+        f"Approved: {plan} for {invoice.business_name}",
+        f"Amount to pay: {rupees(invoice.total_paise)} (incl. GST), for {invoice.period_start:%d %b} to {invoice.period_end:%d %b %Y}. {how}",
+        f"{OWNER_INVOICES}?invoice={invoice.id}",
+    )
 
 
 def _notify_invoice(invoice):

@@ -3794,3 +3794,13 @@ input, textarea, select, button, optgroup, option { font-family: inherit; }
 .ntToast.leaving { animation: flashOutSide .22s ease-in both; }
 @keyframes flashOutSide { to { opacity: 0; transform: translateY(-8px); } }
 @media (prefers-reduced-motion: reduce) { .flash, .flash.leaving, .ntToast.leaving { animation: none; } }
+
+/* "Approved – payment pending": one card per approved plan request, with Proceed to payment. */
+.payDueList { display: grid; gap: 10px; margin: 0 0 16px; }
+.payDue { display: flex; align-items: center; justify-content: space-between; gap: 12px 20px; flex-wrap: wrap; padding: 14px 16px; border: 1px solid var(--outline-variant); border-left: 3px solid var(--primary); border-radius: 10px; background: var(--surface); color: var(--on-surface); }
+.payDue > div { min-width: 0; flex: 1 1 240px; }
+.payDue p { margin: 0; overflow-wrap: anywhere; }
+.payDue p + p { margin-top: 6px; }
+.payDueTitle { margin-bottom: 6px !important; }
+.payDue .odBtn { flex: none; }
+@media (max-width: 520px) { .payDue .odBtn { width: 100%; justify-content: center; } }

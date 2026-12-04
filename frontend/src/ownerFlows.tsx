@@ -6,7 +6,7 @@ import { ApiError, apiDelete, apiGet, apiPatch, apiPost, apiPut, apiUploadWithPr
 import { useT, type MessageKey } from "./i18n";
 import { BusinessForm, categoryDataFromForm, type BusinessFormDefaults, type OwnSuggestions } from "./App";
 import { clearDraftPhotos, loadDraftPhotos, saveDraftPhotos } from "./draftPhotos";
-import { Icon, OfferBadge, PageHead, StateBadge, listingState, useDate, useListingOptions, type DashData, type OwnerPost, type PlanKey } from "./owner";
+import { Icon, OfferBadge, PageHead, STAGE_BADGE, StateBadge, listingState, useDate, useListingOptions, type DashData, type OwnerPost, type PlanKey } from "./owner";
 import { ME_KEY, ROUTES } from "./session";
 import { DraftNote, useFormDraft } from "./formDraft";
 import { OwnerPayments, PayInvoiceButton, PayNoteBanner, type PayNote } from "./payments";
@@ -634,7 +634,27 @@ type OwnerInvoice = {
   id: string; number: string; business: string; plan: PlanKey; period_start: string; period_end: string;
   issued_on: string; due_on: string; amount_paise: number; gst_percent: number; gst_paise: number; total_paise: number;
   status: "pending" | "paid" | "overdue" | "cancelled"; paid_on: string | null; method: string; pdf_url: string;
+  /** payment_pending, payment_processing, payment_successful, invoice_generated, payment_failed, cancelled */
+  stage?: string; kind?: "invoice" | "payment_request"; can_email?: boolean;
 };
+
+/** "Email invoice": the server sends the paid tax invoice PDF to the owner's own address. */
+function EmailInvoiceButton({ invoice, onNote }: { invoice: OwnerInvoice; onNote: (note: PayNote | null) => void }) {
+  const { t } = useT();
+  const [busy, setBusy] = useState(false);
+  async function send() {
+    setBusy(true);
+    try {
+      const result = await apiPost<{ sent: boolean; email: string }>(`/invoices/${invoice.id}/email/`);
+      onNote({ tone: "ok", key: "inv.emailed", vars: { number: invoice.number, email: result.email } });
+    } catch (cause) {
+      onNote({ tone: "bad", key: "err.raw", vars: { message: cause instanceof Error ? cause.message : t("err.request") } });
+    } finally {
+      setBusy(false);
+    }
+  }
+  return <button type="button" className="odBtn small outline" onClick={() => void send()} disabled={busy} aria-busy={busy}>{t(busy ? "inv.emailing" : "inv.email")}</button>;
+}
 
 const INVOICE_BADGE: Record<OwnerInvoice["status"], { cls: string; key: MessageKey }> = {
   pending: { cls: "wait", key: "inv.s.pending" },
@@ -673,17 +693,20 @@ export function OwnerInvoices() {
             <tbody>
               {data.map((item) => (
                 <tr key={item.id} id={`inv-${item.id}`} className={item.id === focus ? "invFocus" : undefined}>
-                  <td data-label={t("inv.number")}><code>{item.number}</code><br /><small className="odRowMeta">{t(`od.plan.${item.plan}` as MessageKey)}</small></td>
+                  <td data-label={t("inv.number")}>{item.status !== "paid" && <><small className="odRowMeta">{t("inv.request")}</small><br /></>}<code>{item.number}</code><br /><small className="odRowMeta">{t(`od.plan.${item.plan}` as MessageKey)}</small></td>
                   <td data-label={t("owner.business")}>{item.business}</td>
                   <td data-label={t("inv.period")}>{date(item.period_start)} – {date(item.period_end)}</td>
                   <td data-label={t("inv.total")} className="num">{rupees(item.total_paise)}<br /><small className="odRowMeta">{t("inv.split", { base: rupees(item.amount_paise), gst: rupees(item.gst_paise), pct: item.gst_percent })}</small></td>
                   <td data-label={t("inv.due")}>{date(item.due_on)}</td>
-                  <td data-label={t("od.status")}><span className={`odBadge ${INVOICE_BADGE[item.status].cls}`}>{t(INVOICE_BADGE[item.status].key)}</span>{item.paid_on && <><br /><small className="odRowMeta">{date(item.paid_on)}</small></>}</td>
+                  <td data-label={t("od.status")}>{item.stage && STAGE_BADGE[item.stage] && item.status !== "overdue"
+                    ? <span className={`odBadge ${STAGE_BADGE[item.stage].cls}`}>{t(STAGE_BADGE[item.stage].key)}</span>
+                    : <span className={`odBadge ${INVOICE_BADGE[item.status].cls}`}>{t(INVOICE_BADGE[item.status].key)}</span>}{item.paid_on && <><br /><small className="odRowMeta">{date(item.paid_on)}</small></>}</td>
                   <td className="invActions rActions">
                     {online && (item.status === "pending" || item.status === "overdue") && <PayInvoiceButton invoiceId={item.id} total={item.total_paise} onNote={setPayNote} autoStart={payFocus && item.id === focus} />}
                     {item.pdf_url
                       ? <a className="odBtn small outline" href={item.pdf_url}>{t("inv.pdf")}</a>
                       : <small className="odRowMeta">{t("inv.afterPay")}</small>}
+                    {item.can_email && <EmailInvoiceButton invoice={item} onNote={setPayNote} />}
                   </td>
                 </tr>
               ))}

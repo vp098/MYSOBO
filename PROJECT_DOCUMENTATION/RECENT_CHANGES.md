@@ -7,6 +7,31 @@ this page is the story in one place.
 
 ---
 
+## 0. Pay after approval, with clear statuses (December 2026)
+
+**What you see.** An owner asks for Pro or Premium and sees *Pending admin
+approval*; nothing is billed. When the team approves (the plan request, or
+the listing it came with), the owner gets "Your plan request is approved" with
+the amount and a **Proceed to payment** button (pop-up, bell, dashboard home,
+Plans & billing). Razorpay Checkout opens; the server verifies the payment
+(signature + Razorpay API + webhook), and only then is the tax invoice issued,
+ready to download or **Email invoice**. A failed or closed payment creates no
+invoice and the button reads *Try again*.
+
+**Why.** Owners were sent to pay before anyone had approved the request, and
+the bill looked like an invoice before it was paid.
+
+**How it works.** See PAYMENT_AND_INVOICE_WORKFLOW.md → Lifecycle and
+"Statuses the owner sees". Key code: `open_payment_for()` and
+`OwnerPlansView` (`directory/portal_views.py`), `notify_plan_approved()`
+(`billing/services.py`), `payment_stage()` and `InvoiceEmailView`
+(`billing/views.py`), `PaymentDue` (`frontend/src/owner.tsx`),
+`EmailInvoiceButton` (`frontend/src/ownerFlows.tsx`).
+**Tests.** `billing/test_razorpay.py` (approval-first flow, failed attempt,
+listing approval, email).
+
+---
+
 ## 1. Support: "Mark resolved" no longer needs a typed answer
 
 **What you see.** In Admin → Support, opening a ticket shows a reply box and a
