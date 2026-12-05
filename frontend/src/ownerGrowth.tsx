@@ -1,7 +1,7 @@
 import { useRef, useState, type FormEvent } from "react";
 import { Link } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { apiDelete, apiGet, apiPatch, apiPost, apiUpload, SOCIAL_KEYS, type Business, type CatalogPhoto, type SocialKey, type Spec } from "./services/api";
+import { apiDelete, apiGet, apiPatch, apiPost, apiUpload, apiUrl, SOCIAL_KEYS, type Business, type CatalogPhoto, type SocialKey, type Spec } from "./services/api";
 import { SOCIAL_LABEL } from "./listingExtras";
 import { useT, type MessageKey } from "./i18n";
 import { Icon, PageHead, useDate, useListingOptions, type DashData, type Perform } from "./owner";
@@ -387,7 +387,7 @@ export function CatalogItemDetails({ item, photoLimit, perform, onChanged }: {
         <ul>
           {photos.map((photo) => (
             <li key={photo.id}>
-              <img src={photo.url} alt="" loading="lazy" />
+              <img src={apiUrl(photo.url)} alt="" loading="lazy" />
               <button type="button" className="odBtn small outline danger" aria-label={t("oc.removePhoto")}
                 onClick={() => void perform(() => apiDelete(`${base}photos/${photo.id}/`), t("oc.photoRemoved")).then((done) => { if (done !== null) onChanged(); })}>
                 <Icon name="close" size={14} />

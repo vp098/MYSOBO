@@ -17,7 +17,7 @@ import { LANGUAGES, useT, type MessageKey } from "./i18n";
 import { EditBusinessForm, Shell, categoryDataFromForm } from "./App";
 import { coverFor } from "./covers";
 import { BrandMark } from "./logo";
-import { ME_KEY } from "./session";
+import { ME_KEY, ROUTES } from "./session";
 import { Flash } from "./flash";
 
 /*
@@ -438,7 +438,7 @@ function OwnerWelcome() {
         <BrandMark size={60} />
         <h2>{t("od.startTitle")}</h2>
         <p>{t("od.startText")}</p>
-        <a className="odBtn odFull" href="/sobo/business-owner?dialog=login">{t("od.startButtonGoogle")}</a>
+        <Link className="odBtn odFull" to={`${ROUTES.owner}?dialog=login`}>{t("od.startButtonGoogle")}</Link>
       </aside>
       <div className="odWelcomeWide"><PricingTable /></div>
     </section>
@@ -1034,7 +1034,7 @@ function MyBusinesses({ owned, isLoading, perform, askApproval }: DashData) {
                   {current === "draft"
                     ? <button type="button" className="odBtn small" onClick={() => askApproval(business)}><Icon name="send" size={16} />{t("od.sendApproval")}</button>
                     : current === "live"
-                      ? <a className="odBtn small" href={`/business/${business.slug}`}>{t("od.viewPublic")} <Icon name="arrow" size={16} /></a>
+                      ? <Link className="odBtn small" to={ROUTES.business(business.slug)}>{t("od.viewPublic")} <Icon name="arrow" size={16} /></Link>
                       : <span className="odRowMeta">{t("od.waitingShort")}</span>}
                 </div>
               </article>

@@ -15,6 +15,7 @@ import { OwnerAddedCategories } from "./categoryPicker";
 import { DashTabbar, useScrollMainToTop } from "./dashboard";
 import { ThemePicker } from "./theme";
 import { Flash } from "./flash";
+import { ROUTES } from "./session";
 
 /*
  * Super Admin operations centre at /sobo/admin/*.
@@ -120,7 +121,7 @@ export function SuperAdminDashboard({ user, onAuthChange }: { user?: PortalUser;
   if (!user?.is_superadmin) {
     return (
       <Shell user={user} onAuthChange={onAuthChange} bottomNav={null}>
-        <section className="section saGate"><BrandMark size={56} /><h1>Super admin only</h1><p className="mutedText">Sign in with an account that has the super admin role.</p>{!user && <a className="odBtn" href="/sobo/admin?dialog=login">Log in</a>}</section>
+        <section className="section saGate"><BrandMark size={56} /><h1>Super admin only</h1><p className="mutedText">Sign in with an account that has the super admin role.</p>{!user && <Link className="odBtn" to={`${ROUTES.admin}?dialog=login`}>Log in</Link>}</section>
       </Shell>
     );
   }
@@ -376,7 +377,7 @@ function AllBusinesses({ businesses, run }: { businesses: AdminBusiness[]; run: 
                   <td className="saRowActions">
                     {!isVerified(b) && <button type="button" className="saBtn ok small" onClick={() => run(() => apiPost(`/admin/businesses/${b.id}/verify/`, { decision: "verify" }), `${b.name} is approved and live.`)}>Approve</button>}
                     {!b.hidden && <button type="button" className="saBtn dangerOutline small" onClick={() => run(() => apiPost(`/admin/businesses/${b.id}/verify/`, { decision: "reject", note: "Hidden by admin" }), `${b.name} hidden.`)}>Hide</button>}
-                    {!b.hidden && <a className="saBtn ghost small" href={`/business/${b.slug}`} aria-label={`Open ${b.name}`}><Icon name="ext" size={14} /></a>}
+                    {!b.hidden && <Link className="saBtn ghost small" to={ROUTES.business(b.slug)} aria-label={`Open ${b.name}`}><Icon name="ext" size={14} /></Link>}
                   </td>
                 </tr>
               ))}

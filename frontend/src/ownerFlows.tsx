@@ -100,6 +100,7 @@ export function OnboardingWizard({ owned }: DashData) {
   // Saved draft: restored after a refresh. Account-scoped on the server; photos stay on this device.
   const me = queryClient.getQueryData<{ id?: string }>(["me"]);
   const photoKey = `wizard-${me?.id ?? "me"}`;
+  const draftKey = `wizard-draft-${me?.id ?? "me"}`;
   const [formValues, setFormValues] = useState<BusinessFormDefaults & Record<string, unknown>>({});
   // The same listing added twice is the most common mix-up: point to the one that exists.
   const typedName = String(formValues.name ?? "").trim().toLowerCase();
@@ -109,21 +110,52 @@ export function OnboardingWizard({ owned }: DashData) {
   const [draftReady, setDraftReady] = useState(false);
   const saveTimer = useRef<number | undefined>(undefined);
   const { data: suggestions } = useQuery({ queryKey: ["owner-suggestions"], queryFn: () => apiGet<OwnSuggestions>("/owner/suggestions/"), staleTime: 5 * 60_000 });
+
+  async function applyDraft(found: { step: number; data: Record<string, unknown> }) {
+    const data = found.data as { kind?: Business["kind"]; plan?: PlanKey; draft?: Draft | null; form?: Record<string, unknown> };
+    if (data.kind) setKind(data.kind);
+    if (data.plan) setPlan(data.plan);
+    if (data.draft) setDraft(data.draft);
+    setFormValues((data.form as BusinessFormDefaults) ?? {});
+    setFormKey((key) => key + 1);
+    const photos = await loadDraftPhotos(photoKey);
+    if (photos.length) setFiles(photos);
+    setStep(found.step >= 3 && !data.draft ? 2 : found.step);
+    setResume(null);
+  }
+
   useEffect(() => {
     let alive = true;
+    let local: { step: number; data: Record<string, unknown> } | null = null;
+    try {
+      const raw = sessionStorage.getItem(draftKey);
+      if (raw) local = JSON.parse(raw) as { step: number; data: Record<string, unknown> };
+    } catch { /* ignore */ }
+    if (local && (local.step > 0 || Object.keys((local.data?.form as Record<string, unknown> | undefined) ?? {}).length)) {
+      void applyDraft(local).finally(() => { if (alive) setDraftReady(true); });
+      return () => { alive = false; };
+    }
     apiGet<{ draft: { step: number; data: Record<string, unknown>; updated_at: string } | null }>("/owner/draft/")
-      .then(({ draft: found }) => { if (alive && found && (found.step > 0 || Object.keys(found.data.form ?? {}).length)) setResume(found); })
+      .then(async ({ draft: found }) => {
+        if (alive && found && (found.step > 0 || Object.keys(found.data.form ?? {}).length)) {
+          await applyDraft(found);
+        }
+      })
       .catch(() => undefined)
       .finally(() => { if (alive) setDraftReady(true); });
     return () => { alive = false; };
-  }, []);
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   function persist(next: { step?: number; kind?: string; plan?: string; draft?: Draft | null; form?: Record<string, unknown> }) {
     if (!draftReady || resume || done) return;
+    const payload = {
+      step: Math.min(next.step ?? step, 4),
+      data: { kind: next.kind ?? kind, plan: next.plan ?? plan, draft: next.draft === undefined ? draft : next.draft, form: next.form ?? formValues },
+    };
+    try { sessionStorage.setItem(draftKey, JSON.stringify(payload)); } catch { /* ignore */ }
     window.clearTimeout(saveTimer.current);
     saveTimer.current = window.setTimeout(() => {
-      const data = { kind: next.kind ?? kind, plan: next.plan ?? plan, draft: next.draft === undefined ? draft : next.draft, form: next.form ?? formValues };
-      void apiPut("/owner/draft/", { step: Math.min(next.step ?? step, 4), data }).catch(() => undefined);
+      void apiPut("/owner/draft/", payload).catch(() => undefined);
     }, 700);
   }
   useEffect(() => { persist({}); }, [step, kind, plan, draft]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -142,21 +174,12 @@ export function OnboardingWizard({ owned }: DashData) {
 
   async function continueDraft() {
     if (!resume) return;
-    const data = resume.data as { kind?: Business["kind"]; plan?: PlanKey; draft?: Draft | null; form?: Record<string, unknown> };
-    if (data.kind) setKind(data.kind);
-    if (data.plan) setPlan(data.plan);
-    if (data.draft) setDraft(data.draft);
-    setFormValues((data.form as BusinessFormDefaults) ?? {});
-    setFormKey((key) => key + 1);
-    const photos = await loadDraftPhotos(photoKey);
-    if (photos.length) setFiles(photos);
-    // Without the details the review step cannot show anything: resume at the details step.
-    setStep(resume.step >= 3 && !data.draft ? 2 : resume.step);
-    setResume(null);
+    await applyDraft(resume);
   }
 
   async function discardDraft() {
     setResume(null);
+    try { sessionStorage.removeItem(draftKey); } catch { /* ignore */ }
     await Promise.all([apiDelete("/owner/draft/").catch(() => undefined), clearDraftPhotos(photoKey)]);
   }
   const { data: pricing } = useQuery({ queryKey: ["public-plans"], queryFn: () => apiGet<PublicPlans>("/plans/") });
@@ -254,6 +277,7 @@ export function OnboardingWizard({ owned }: DashData) {
       await queryClient.invalidateQueries();
       setDone({ reference: result.reference, name: String(draft.name), plan, photos: files.length, businessId: progress.businessId, invoiceId: progress.invoiceId });
       window.clearTimeout(saveTimer.current);
+      try { sessionStorage.removeItem(draftKey); } catch { /* ignore */ }
       await Promise.all([apiDelete("/owner/draft/").catch(() => undefined), clearDraftPhotos(photoKey)]);
       document.querySelector(".app.dash .odMain")?.scrollTo({ top: 0 });
     } catch (cause) {
@@ -492,7 +516,7 @@ export function ApprovalRequests({ owned, isLoading, perform }: DashData) {
                       {changes ? t("ap.resubmit") : t("ap.send")}
                     </button>
                   )}
-                  {state === "live" && <a className="odBtn small outline" href={ROUTES.business(business.slug)}>{t("od.viewPublic")}</a>}
+                  {state === "live" && <Link className="odBtn small outline" to={ROUTES.business(business.slug)}>{t("od.viewPublic")}</Link>}
                 </div>
               </li>
             );

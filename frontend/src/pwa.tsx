@@ -118,7 +118,7 @@ export function InstallButton() {
   const [help, setHelp] = useState(false);
   if (status === "standalone" || status === "installed") return null;
   if (status === "manual") {
-    return <a className="navInstall" href="/mysobo#install"><Download size={16} /><span>{t("install.button")}</span></a>;
+    return <a className="navInstall" href={`${import.meta.env.BASE_URL}mysobo#install`}><Download size={16} /><span>{t("install.button")}</span></a>;
   }
   return (
     <>
