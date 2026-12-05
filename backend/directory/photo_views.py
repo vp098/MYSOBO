@@ -56,26 +56,25 @@ def clean_image(upload):
             if image.width * image.height > MAX_PIXELS:
                 raise PhotoError(f"{name}: the image is too large.")
             image.load()
+            image = ImageOps.exif_transpose(image)
+            image.thumbnail((MAX_EDGE, MAX_EDGE), Image.Resampling.LANCZOS)
+            out = io.BytesIO()
+            if fmt == "JPEG":
+                # Quality 90 with full-resolution colour (no 4:2:0 subsampling) keeps text, logos and edges crisp.
+                image.convert("RGB").save(out, "JPEG", quality=90, optimize=True, progressive=True, subsampling=0)
+            elif fmt == "PNG":
+                image.save(out, "PNG", optimize=True)
+            else:
+                image.save(out, "WEBP", quality=90, method=6)
     except PhotoError:
         raise
-    except (UnidentifiedImageError, OSError, SyntaxError, ValueError, Image.DecompressionBombError, Image.DecompressionBombWarning):
+    except (UnidentifiedImageError, OSError, SyntaxError, ValueError, TypeError, Image.DecompressionBombError, Image.DecompressionBombWarning):
         raise PhotoError(f"{name}: this file is not a readable image.")
-
-    image = ImageOps.exif_transpose(image)
-    image.thumbnail((MAX_EDGE, MAX_EDGE), Image.Resampling.LANCZOS)
-    out = io.BytesIO()
-    if fmt == "JPEG":
-        # Quality 90 with full-resolution colour (no 4:2:0 subsampling) keeps text, logos and edges crisp.
-        image.convert("RGB").save(out, "JPEG", quality=90, optimize=True, progressive=True, subsampling=0)
-    elif fmt == "PNG":
-        image.save(out, "PNG", optimize=True)
-    else:
-        image.save(out, "WEBP", quality=90, method=6)
     return ContentFile(out.getvalue(), name=f"{uuid.uuid4().hex}{FORMAT_EXTENSION[fmt]}")
 
 
 def owned_business(request, business_id, lock=False):
-    queryset = Business.objects.select_for_update() if lock else Business.objects.all()
+    queryset = Business.objects.select_for_update(of=("self",)) if lock else Business.objects.all()
     return get_object_or_404(queryset, id=business_id, deleted_at__isnull=True, members__user=request.user)
 
 
@@ -103,7 +102,7 @@ class PhotoSerializer(serializers.ModelSerializer):
     def get_size(self, photo):
         try:
             return photo.path.size
-        except (OSError, ValueError, NotImplementedError):
+        except Exception:
             return None
 
 
