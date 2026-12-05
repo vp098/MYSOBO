@@ -40,15 +40,21 @@ async function csrfToken(): Promise<string> {
 
 const UNSAFE = new Set(["POST", "PUT", "PATCH", "DELETE"]);
 
-export async function apiRequest<T>(path: string, init: RequestInit = {}): Promise<T> {
+export async function apiRequest<T>(path: string, init: RequestInit = {}, retriedCsrf = false): Promise<T> {
   const headers = new Headers(init.headers);
   if (init.body instanceof FormData) headers.delete("Content-Type");
   else headers.set("Content-Type", "application/json");
   const method = (init.method ?? "GET").toUpperCase();
+  const cleanPath = path.replace(/^\/+/, "");
   if (UNSAFE.has(method)) headers.set("X-CSRFToken", await csrfToken());
-  const response = await fetch(`${API_BASE}/${path.replace(/^\/+/, "")}`, { ...init, headers, credentials: "include" });
+  const response = await fetch(`${API_BASE}/${cleanPath}`, { ...init, headers, credentials: "include" });
+  if (UNSAFE.has(method) && cleanPath.startsWith("auth/")) cachedCsrf = "";
   if (!response.ok) {
     const body = await response.json().catch(() => null) as { detail?: string; code?: string; field?: string } | null;
+    if (response.status === 403 && !retriedCsrf && UNSAFE.has(method) && /csrf/i.test(body?.detail ?? "")) {
+      cachedCsrf = "";
+      return apiRequest<T>(path, init, true);
+    }
     throw new ApiError(body?.detail ?? `API request failed: ${response.status}`, response.status, body?.code ?? "", body?.field ?? "");
   }
   if (response.status === 204) return undefined as T;
