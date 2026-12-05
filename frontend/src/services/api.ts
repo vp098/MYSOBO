@@ -4,6 +4,13 @@ export const API_BASE = import.meta.env.DEV
   ? "/api"
   : ((import.meta.env.VITE_API_BASE as string | undefined) || "https://mysobo-u467.vercel.app/api").replace(/\/+$/, "");
 
+/** Resolves a relative API path (like `/api/invoices/.../pdf/`) against `API_BASE`. */
+export function apiUrl(pathOrUrl: string): string {
+  if (/^https?:\/\//i.test(pathOrUrl)) return pathOrUrl;
+  const clean = pathOrUrl.replace(/^\/+/, "");
+  return `${API_BASE}/${clean.startsWith("api/") ? clean.slice(4) : clean}`;
+}
+
 export class ApiError extends Error {
   status: number;
   /** Machine-readable reason from the API, e.g. "no_account" or "exists". */

@@ -2,7 +2,7 @@ import { Fragment, useEffect, useMemo, useRef, useState, type FormEvent } from "
 import { SheetSelect } from "./sheetSelect";
 import { Link, useNavigate } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { ApiError, apiDelete, apiGet, apiPatch, apiPost, apiPut, apiUploadWithProgress, type Business, type PortalUser, type Spec } from "./services/api";
+import { ApiError, apiDelete, apiGet, apiPatch, apiPost, apiPut, apiUploadWithProgress, apiUrl, type Business, type PortalUser, type Spec } from "./services/api";
 import { CatalogItemDetails, DOC_KINDS, useUsage, type CatalogDetailItem } from "./ownerGrowth";
 
 const DOC_WIZARD_LIMIT = 3; // Free keeps 3 documents; more can be added later from Documents.
@@ -756,7 +756,7 @@ export function OwnerInvoices() {
                   <td className="invActions rActions">
                     {online && (item.status === "pending" || item.status === "overdue") && <PayInvoiceButton invoiceId={item.id} total={item.total_paise} onNote={setPayNote} autoStart={payFocus && item.id === focus} />}
                     {item.pdf_url
-                      ? <a className="odBtn small outline" href={item.pdf_url}>{t("inv.pdf")}</a>
+                      ? <a className="odBtn small outline" href={apiUrl(item.pdf_url)} target="_blank" rel="noopener noreferrer">{t("inv.pdf")}</a>
                       : <small className="odRowMeta">{t("inv.afterPay")}</small>}
                     {item.can_email && <EmailInvoiceButton invoice={item} onNote={setPayNote} />}
                   </td>
