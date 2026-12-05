@@ -68,7 +68,7 @@ def clean_image(upload):
                 image.save(out, "WEBP", quality=90, method=6)
     except PhotoError:
         raise
-    except (UnidentifiedImageError, OSError, SyntaxError, ValueError, TypeError, Image.DecompressionBombError, Image.DecompressionBombWarning):
+    except Exception:
         raise PhotoError(f"{name}: this file is not a readable image.")
     return ContentFile(out.getvalue(), name=f"{uuid.uuid4().hex}{FORMAT_EXTENSION[fmt]}")
 
