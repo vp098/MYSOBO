@@ -21,6 +21,7 @@ from mysobo.uploads import uploads_unavailable
 from accounts.models import AdminRole, Profile
 from accounts.realtime import realtime_enabled
 from accounts.sessions import home_for, is_super_admin, refresh_session, sign_out
+from django.middleware.csrf import get_token
 from django.utils.decorators import method_decorator
 from django.views.decorators.csrf import ensure_csrf_cookie
 from billing.models import AppSetting, Invoice, Payment, PlanPrice, Subscription, SubscriptionRequest
@@ -37,7 +38,7 @@ class CsrfView(APIView):
 
     @method_decorator(ensure_csrf_cookie)
     def get(self, request):
-        return Response({"ok": True})
+        return Response({"ok": True, "csrfToken": get_token(request)})
 
 
 class CurrentUserView(APIView):
