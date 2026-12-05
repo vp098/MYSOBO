@@ -96,7 +96,7 @@ export function PayInvoiceButton({ invoiceId, total, onNote, autoStart = false }
       currency: order.currency,
       name: "MYSOBO",
       description: order.description,
-      image: `${window.location.origin}/icons/icon-192.png`,
+      image: `${window.location.origin}${import.meta.env.BASE_URL}icons/icon-192.png`,
       prefill: order.prefill,
       notes: { invoice: order.invoice },
       theme: { color: "#287A4B" },

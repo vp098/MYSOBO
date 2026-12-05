@@ -1,6 +1,6 @@
 import { Fragment, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { apiGet, apiPost, apiPut } from "./services/api";
+import { API_BASE, apiGet, apiPost, apiPut } from "./services/api";
 
 /*
  * Admin billing: plan prices and limits, invoices, and recording UPI or cash
@@ -137,7 +137,7 @@ export function AdminInvoices({ run }: { run: Run }) {
                       <td>{day(item.due_on)}</td>
                       <td><span className={`odBadge ${STATUS_CLASS[item.status]}`} style={{ textTransform: "capitalize" }}>{item.status}</span>{item.paid_on && <><br /><small className="odRowMeta">{day(item.paid_on)} · {item.method.toUpperCase()}</small></>}</td>
                       <td className="biActions">
-                        <a className="saBtn ghost small" href={`/api/invoices/${item.id}/pdf/`}>{item.status === "paid" ? "PDF" : "Request PDF"}</a>
+                        <a className="saBtn ghost small" href={`${API_BASE}/invoices/${item.id}/pdf/`}>{item.status === "paid" ? "PDF" : "Request PDF"}</a>
                         {(item.status === "pending" || item.status === "overdue") && <button type="button" className="saBtn ok small" onClick={() => setPaying(item.id)}>Record payment</button>}
                       </td>
                     </tr>

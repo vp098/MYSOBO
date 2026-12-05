@@ -37,7 +37,7 @@ if (typeof window !== "undefined") {
 export function registerServiceWorker() {
   if (!import.meta.env.PROD || !("serviceWorker" in navigator)) return;
   window.addEventListener("load", () => {
-    navigator.serviceWorker.register("/sw.js").catch(() => {
+    navigator.serviceWorker.register(`${import.meta.env.BASE_URL}sw.js`).catch(() => {
       // The app works without it; installing just is not offered.
     });
   });
@@ -98,7 +98,7 @@ function IosSteps({ onClose }: { onClose: () => void }) {
   return (
     <div className="modalBackdrop" role="presentation" onClick={onClose}>
       <div className="installHelp" role="dialog" aria-modal="true" aria-labelledby="install-help-title" onClick={(event) => event.stopPropagation()}>
-        <img src="/icons/icon-192.png" alt="" width="72" height="72" />
+        <img src={`${import.meta.env.BASE_URL}icons/icon-192.png`} alt="" width="72" height="72" />
         <h2 id="install-help-title">{t("install.iosTitle")}</h2>
         <ol>
           <li><Share size={16} /> {t("install.iosStep1")}</li>
@@ -140,7 +140,7 @@ export function InstallCard() {
   if (status === "standalone") return null; // already running as the installed app
   return (
     <section className="installCard" aria-labelledby="install-card-title">
-      <img src="/icons/icon-192.png" alt="" width="64" height="64" className="installCardIcon" />
+      <img src={`${import.meta.env.BASE_URL}icons/icon-192.png`} alt="" width="64" height="64" className="installCardIcon" />
       <div className="installCardText">
         <h2 id="install-card-title">{status === "installed" ? t("install.doneTitle") : t("install.cardTitle")}</h2>
         <p>{status === "installed" ? t("install.doneText")

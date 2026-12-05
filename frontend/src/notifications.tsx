@@ -3,7 +3,7 @@ import type { RealtimeChannel, SupabaseClient } from "@supabase/supabase-js";
 import { useNavigate } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Bell, CheckCheck, X } from "lucide-react";
-import { apiGet, apiPost } from "./services/api";
+import { API_BASE, apiGet, apiPost } from "./services/api";
 import { useT } from "./i18n";
 
 /* In-app notifications: new invoices, payments, application updates and
@@ -113,7 +113,7 @@ export function NotificationBell() {
                   {note.kind === "invoice_paid" && note.link && (
                     <div className="ntActions">
                       <button type="button" className="odBtn small outline" onClick={() => openNote(note)}>{t("inv.view")}</button>
-                      {invoiceIdOf(note.link) && <a className="odBtn small" href={`/api/invoices/${invoiceIdOf(note.link)}/pdf/`} onClick={() => { void mark({ ids: [note.id] }); setOpen(false); }}>{t("inv.pdf")}</a>}
+                      {invoiceIdOf(note.link) && <a className="odBtn small" href={`${API_BASE}/invoices/${invoiceIdOf(note.link)}/pdf/`} onClick={() => { void mark({ ids: [note.id] }); setOpen(false); }}>{t("inv.pdf")}</a>}
                     </div>
                   )}
                   {(note.kind === "invoice_created" || note.kind === "plan_approved") && note.link && (

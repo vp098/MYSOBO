@@ -11,11 +11,12 @@ const WORD_RATIO = 501 / 96;
 
 function BrandImg({ name, height, width, onDark, className }: { name: string; height: number; width: number; onDark?: boolean; className: string }) {
   const size = { width: Math.round(width), height: Math.round(height) };
-  if (onDark) return <img className={className} src={`/brand/${name}-dark.webp`} alt="" {...size} />;
+  const base = import.meta.env.BASE_URL;
+  if (onDark) return <img className={className} src={`${base}brand/${name}-dark.webp`} alt="" {...size} />;
   return (
     <>
-      <img className={`${className} brandLight`} src={`/brand/${name}.webp`} alt="" {...size} />
-      <img className={`${className} brandDark`} src={`/brand/${name}-dark.webp`} alt="" {...size} />
+      <img className={`${className} brandLight`} src={`${base}brand/${name}.webp`} alt="" {...size} />
+      <img className={`${className} brandDark`} src={`${base}brand/${name}-dark.webp`} alt="" {...size} />
     </>
   );
 }

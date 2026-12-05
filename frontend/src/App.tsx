@@ -1445,6 +1445,7 @@ export default function App() {
     <Suspense fallback={<div className="pageLoading" aria-busy="true" />}>
     <Routes>
       <Route path="/" element={<Navigate to={ROUTES.landing} replace />} />
+      <Route path="/index.html" element={<Navigate to={ROUTES.landing} replace />} />
       <Route path="/sobo" element={<SiteHome user={user} onAuthChange={authChanged} />} />
       {/* The previous homepage, kept for comparison and easy rollback. */}
       <Route path="/sobo/classic" element={<Landing user={user} onAuthChange={authChanged} />} />

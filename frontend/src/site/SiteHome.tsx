@@ -44,7 +44,7 @@ function usePhotoList() {
   const [list, setList] = useState<Set<string> | null>(null);
   useEffect(() => {
     let alive = true;
-    fetch("/site/photos/photos.json", { cache: "no-cache" })
+    fetch(`${import.meta.env.BASE_URL}site/photos/photos.json`, { cache: "no-cache" })
       .then((response) => (response.ok ? response.json() : { available: [] }))
       .catch(() => ({ available: [] }))
       .then((body: { available?: string[] }) => { if (alive) setList(new Set(body.available ?? [])); });
@@ -59,7 +59,7 @@ function Photo({ name, alt, fallback, className = "" }: { name: string; alt: str
   const has = list?.has(name);
   return (
     <div className={`msPhoto ${has ? "real" : "fallback"} ${className}`} data-photo={name}>
-      {has ? <img src={`/site/photos/${name}.webp`} alt={alt} loading="lazy" decoding="async" /> : fallback}
+      {has ? <img src={`${import.meta.env.BASE_URL}site/photos/${name}.webp`} alt={alt} loading="lazy" decoding="async" /> : fallback}
     </div>
   );
 }

@@ -1,7 +1,8 @@
 import { ImageTooLargeError, ImageUnreadableError, prepareForm } from "../imageUpload";
 
-/** Always same-origin: Vite proxies /api locally, Vercel rewrites it in production, so the session cookie is first-party. */
-const API_BASE = "/api";
+export const API_BASE = import.meta.env.DEV
+  ? "/api"
+  : ((import.meta.env.VITE_API_BASE as string | undefined) || "https://mysobo-u467.vercel.app/api").replace(/\/+$/, "");
 
 export class ApiError extends Error {
   status: number;
@@ -22,13 +23,17 @@ function readCookie(name: string) {
   return match ? decodeURIComponent(match[1]) : "";
 }
 
+let cachedCsrf = "";
 let csrfPromise: Promise<string> | null = null;
 async function csrfToken(): Promise<string> {
-  const existing = readCookie("csrftoken");
+  const existing = readCookie("csrftoken") || cachedCsrf;
   if (existing) return existing;
-  csrfPromise ??= fetch(`${API_BASE}/auth/csrf/`, { credentials: "same-origin" })
+  csrfPromise ??= fetch(`${API_BASE}/auth/csrf/`, { credentials: "include" })
     .then((response) => response.json().catch(() => null) as Promise<{ csrfToken?: string } | null>)
-    .then((body) => readCookie("csrftoken") || body?.csrfToken || "")
+    .then((body) => {
+      cachedCsrf = readCookie("csrftoken") || body?.csrfToken || "";
+      return cachedCsrf;
+    })
     .finally(() => { csrfPromise = null; });
   return csrfPromise;
 }
@@ -41,7 +46,7 @@ export async function apiRequest<T>(path: string, init: RequestInit = {}): Promi
   else headers.set("Content-Type", "application/json");
   const method = (init.method ?? "GET").toUpperCase();
   if (UNSAFE.has(method)) headers.set("X-CSRFToken", await csrfToken());
-  const response = await fetch(`${API_BASE}/${path.replace(/^\/+/, "")}`, { ...init, headers, credentials: "same-origin" });
+  const response = await fetch(`${API_BASE}/${path.replace(/^\/+/, "")}`, { ...init, headers, credentials: "include" });
   if (!response.ok) {
     const body = await response.json().catch(() => null) as { detail?: string; code?: string; field?: string } | null;
     throw new ApiError(body?.detail ?? `API request failed: ${response.status}`, response.status, body?.code ?? "", body?.field ?? "");

@@ -1,0 +1,14 @@
+Options -MultiViews
+DirectoryIndex index.html
+
+RewriteEngine On
+
+# Forward API requests to Vercel backend
+RewriteRule ^api/(.*)$ https://mysobo-u467.vercel.app/api/$1 [P,L]
+
+# React frontend routing
+RewriteCond %{REQUEST_FILENAME} -f [OR]
+RewriteCond %{REQUEST_FILENAME} -d
+RewriteRule ^ - [L]
+
+RewriteRule ^ index.html [L]

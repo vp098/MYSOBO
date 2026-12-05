@@ -454,12 +454,14 @@ DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 # CORS CONFIGURATION
 # --------------------------------------------------
 
+CORS_ALLOW_CREDENTIALS = True
+
 CORS_ALLOWED_ORIGINS = [
     origin.strip().rstrip("/")
     for origin in env(
         "CORS_ALLOWED_ORIGINS",
         "http://localhost:5173,http://127.0.0.1:5173"
-        if DEBUG else "",
+        if DEBUG else "https://southbopal.com,https://www.southbopal.com,https://mysobo.vercel.app",
     ).split(",")
     if origin.strip()
 ]
@@ -587,7 +589,7 @@ INVOICE_SELLER_PHONE = (env("INVOICE_SELLER_PHONE", "") or "").strip()
 # The app is served from the Vercel address and, once DNS points there, from
 # FRONTEND_URL (custom domain, with and without www). Trust all of them so
 # switching domains never breaks logout or saves with "CSRF Failed".
-_frontend_origins = [FRONTEND_URL, "https://mysobo.vercel.app"]
+_frontend_origins = [FRONTEND_URL, "https://mysobo.vercel.app", "https://southbopal.com", "https://www.southbopal.com"]
 _frontend_host = urlparse(FRONTEND_URL).hostname or ""
 if _frontend_host and not _frontend_host.endswith(".vercel.app") and not _frontend_host.startswith(("localhost", "127.")):
     _bare = _frontend_host.removeprefix("www.")
@@ -613,6 +615,10 @@ if not DEBUG:
     SESSION_COOKIE_SECURE = True
 
     CSRF_COOKIE_SECURE = True
+
+    SESSION_COOKIE_SAMESITE = "None"
+
+    CSRF_COOKIE_SAMESITE = "None"
 
     SECURE_CONTENT_TYPE_NOSNIFF = True
 

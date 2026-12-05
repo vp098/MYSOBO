@@ -9,9 +9,12 @@ import { registerServiceWorker } from "./pwa";
 import { hideSplash, hideSplashAfterFirstPaint } from "./splash";
 import "./styles.css";
 
+const BASE = import.meta.env.BASE_URL;
+const BASENAME = BASE.replace(/\/+$/, "");
+
 // Apps installed before 30 Nov 2026 still launch at /mysobo?source=app. The app always opens on /sobo.
-if (window.location.pathname === "/mysobo" && new URLSearchParams(window.location.search).get("source") === "app") {
-  window.history.replaceState(null, "", "/sobo");
+if (window.location.pathname === `${BASENAME}/mysobo` && new URLSearchParams(window.location.search).get("source") === "app") {
+  window.history.replaceState(null, "", `${BASENAME}/sobo`);
 }
 
 // After a deploy, a page opened earlier can ask for a code chunk that no longer exists.
@@ -40,7 +43,7 @@ createRoot(document.getElementById("root")!).render(
     <QueryClientProvider client={queryClient}>
       <LanguageProvider>
         <LanguageSync />
-        <BrowserRouter>
+        <BrowserRouter basename={BASENAME || undefined}>
           <App />
           <SplashDone />
         </BrowserRouter>

@@ -517,7 +517,7 @@ function Overview({ user, owned, plans, posts, isLoading, askApproval }: DashDat
   const today = new Date().toLocaleDateString(locale, { weekday: "long", day: "numeric", month: "long" });
 
   async function copyLink(business: Business) {
-    const url = `${window.location.origin}/business/${business.slug}`;
+    const url = `${window.location.origin}${import.meta.env.BASE_URL}business/${business.slug}`;
     try { await navigator.clipboard.writeText(url); } catch { window.prompt(t("cd.copyLink"), url); }
     setCopied(business.id);
     setShared(true);

@@ -1,0 +1,27 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "backend-test-sqlite",
+      "runtimeExecutable": "C:\\Users\\SANIYA\\OneDrive\\Desktop\\sobo\\backend\\.venv\\Scripts\\python.exe",
+      "runtimeArgs": [
+        "C:\\Users\\SANIYA\\AppData\\Local\\Temp\\claude\\da160938c4d8867c\\c4417a40-26fa-4710-abd0-b149df0b5d57\\scratchpad\\testdb\\run_test_backend.py",
+        "runserver",
+        "127.0.0.1:8000",
+        "--noreload"
+      ],
+      "port": 8000
+    },
+    {
+      "name": "main-frontend-preview",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": [
+        "--prefix",
+        "C:\\Users\\SANIYA\\OneDrive\\Desktop\\sobo\\frontend",
+        "run",
+        "preview"
+      ],
+      "port": 4173
+    }
+  ]
+}
